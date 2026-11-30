@@ -7,11 +7,15 @@ import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudio } from './tune-audio';
 import { setupTuneDrums } from './tune-drums';
+import { setupTuneInstrumentPicker } from './tune-instrument-picker';
+import type { VoiceSound } from './voice-sound';
 
 type EditKind = 'pitch' | 'switch';
 type Comparison = 'before' | 'after';
 
-export function setupTuneView(copy: typeof en, language: string, backToDemo: () => void) {
+export function setupTuneView(
+  copy: typeof en, language: string, backToDemo: () => void, sessionVoice: () => VoiceSound | undefined,
+) {
   const section = document.querySelector<HTMLElement>('#tune')!;
   const heading = section.querySelector<HTMLElement>('#tune-heading')!;
   const editor = section.querySelector<HTMLElement>('#tune-editor')!;
@@ -107,6 +111,15 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
     void audio.setDrumLoop(loop).catch(showAudioError);
   });
 
+  const instruments = setupTuneInstrumentPicker(section, copy, sessionVoice, selection => {
+    void audio.selectInstrument(selection).catch(showAudioError);
+  });
+
+  function showAudioError(error: unknown) {
+    console.error('Tune playback failed', error);
+    audioStatus.textContent = copy.instrumentDemo.audioError;
+  }
+
   function drawTune() {
     const score = comparison === 'before' && lastEdit ? lastEdit.before : tune;
     const positions = drawTuneStaff(art, tuneMeasures(score));
@@ -156,11 +169,6 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
     }
   }
 
-  function showAudioError(error: unknown) {
-    console.error('Tune playback failed', error);
-    audioStatus.textContent = copy.instrumentDemo.audioError;
-  }
-
   function endComparison() {
     if (!comparison) return;
     comparison = undefined;
@@ -202,13 +210,18 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
   after.addEventListener('click', () => compare('after'));
   play.addEventListener('click', playTune);
   stop.addEventListener('click', stopTune);
-  back.addEventListener('click', () => {
+  function close() {
+    instruments.close();
     stopTune();
+  }
+
+  back.addEventListener('click', () => {
+    close();
     drums.reset();
     section.hidden = true;
     backToDemo();
   });
-  window.addEventListener('pagehide', stopTune);
+  window.addEventListener('pagehide', close);
 
   function open() {
     void audio.setDrumLoop();
@@ -216,6 +229,7 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
       if (kept) return audio.prepareDrums();
     });
     tune = freshTune();
+    instruments.open();
     selected = undefined;
     clearEditHistory();
     section.hidden = false;

@@ -262,6 +262,12 @@
           <button id="tune-before" type="button" aria-pressed="false" hidden></button>
           <button id="tune-after" type="button" aria-pressed="false" hidden></button>
         </div>
+        <fieldset class="demo-instruments" id="tune-instruments">
+          <legend></legend>
+          <label><input type="radio" name="tune-instrument" value="piano" checked><span></span></label>
+          <label><input type="radio" name="tune-instrument" value="marimba"><span></span></label>
+          <label hidden><input type="radio" name="tune-instrument" value="voice"><span></span></label>
+        </fieldset>
         <fieldset id="tune-drums" class="demo-instruments" role="radiogroup"><legend></legend></fieldset>
         <p id="tune-audio-status" role="status"></p>
         <button id="tune-back" type="button"></button>

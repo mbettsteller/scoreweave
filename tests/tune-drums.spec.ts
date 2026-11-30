@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { drumOutputSteps, drumOutputStepTone, observeOutput } from './web-audio';
+import { installVoiceMicrophone } from './voice-microphone';
+import { drumOutputSteps, drumOutputStepTone, expectPianoPitch, observeOutput } from './web-audio';
 
 async function keepDrumLoop(page: Page, picture: string, code: string) {
   const drums = page.getByRole('region', { name: 'Build a beat' });
@@ -95,5 +96,44 @@ test('Before and After start the selected Drum Loop with the Tune for two Measur
     const [nextDownbeat, afterBoundary] = await drumOutputSteps(page, 32, 2);
     expect(nextDownbeat.rms).toBeLessThan(0.005);
     expect(afterBoundary.rms).toBeLessThan(0.001);
+  }
+});
+
+test('uses an instrument chosen while the starting Drum Loop loads', async ({ page }) => {
+  await installVoiceMicrophone(page);
+  await observeOutput(page, true);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
+  await keepDrumLoop(page, 'Cat', '$: s("~ cp")');
+  await page.reload();
+
+  let releaseClap!: () => void;
+  const clapReady = new Promise<void>(resolve => { releaseClap = resolve; });
+  await page.route(/\/cp(?:-[^/]+)?\.wav$/, async route => {
+    await clapReady;
+    await route.continue();
+  });
+
+  try {
+    await page.getByRole('button', { name: 'My voice', exact: true }).click();
+    await page.getByRole('button', { name: 'Use it', exact: true }).click();
+    await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+    const tune = page.getByRole('region', { name: 'Write a tune' });
+    await expectPianoPitch(page, 261.63);
+    await tune.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
+    await tune.getByRole('button', { name: 'Measure 1, beat 1, C4' }).press('Space');
+    const up = tune.getByRole('button', { name: 'Move note up' });
+    for (let i = 0; i < 4; i++) await up.press('Space');
+    await expect(tune.getByRole('button', { name: 'Measure 1, beat 1, G4' })).toBeVisible();
+    await tune.getByRole('radio', { name: 'Cat' }).check();
+    await tune.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+    await tune.getByRole('radio', { name: 'My voice' }).check();
+    releaseClap();
+    // The test microphone supplies a sine wave. The piano also has strong overtones.
+    const fundamental = await drumOutputStepTone(page, 0, 392);
+    const overtone = await drumOutputStepTone(page, 0, 784);
+    expect(fundamental).toBeGreaterThan(overtone * 8);
+  } finally {
+    releaseClap();
   }
 });

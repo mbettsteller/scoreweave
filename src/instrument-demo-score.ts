@@ -3,7 +3,6 @@ import type { WrittenPitch } from './naming';
 export const demoSecondsPerBeat = 60 / 112;
 export const demoPitches = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4'] as const;
 export type DemoPitch = typeof demoPitches[number];
-export const semitonesAboveC: Record<DemoPitch, number> = { C4: 0, D4: 2, E4: 4, F4: 5, G4: 7, A4: 9 };
 
 export function writtenDemoPitch(pitch: DemoPitch): WrittenPitch {
   return { step: pitch[0], octave: Number(pitch.slice(1)) };
