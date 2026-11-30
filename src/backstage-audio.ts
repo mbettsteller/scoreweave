@@ -30,11 +30,13 @@ export function createBackstageAudio(
   let generation = 0;
   let melody: ReturnType<typeof createMelodyBuffers> | undefined;
   let release: (() => void) | undefined;
+  let selectMelody: ReturnType<typeof startMelody>['select'] | undefined;
 
   function stop() {
     generation++;
     release?.();
     release = undefined;
+    selectMelody = undefined;
     follow();
   }
 
@@ -55,6 +57,7 @@ export function createBackstageAudio(
     drums.connect(output);
     const start = context.currentTime + 0.06;
     const player = startMelody(context, output, melody, start, tuneDuration, selection, follow);
+    selectMelody = player.select;
     drums.start(start);
     output.connect(context.destination);
     release = () => {
@@ -65,5 +68,5 @@ export function createBackstageAudio(
     };
   }
 
-  return { play, stop };
+  return { play, stop, select: (selection: MelodySelection) => selectMelody?.(selection) };
 }

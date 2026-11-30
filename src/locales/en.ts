@@ -24,6 +24,8 @@ export const en = {
     hearVoice: 'Hear your sound change pitch.',
     starting: 'Getting the beat ready…',
     stop: 'Stop',
+    echo: 'Echo',
+    retake: 'Another take',
     replay: 'Play again',
     activities: 'More activities',
     exercises: 'Exercises',

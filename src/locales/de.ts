@@ -25,6 +25,8 @@ export const de = {
     hearVoice: 'Hör, wie sich die Tonhöhe deiner Stimme verändert.',
     starting: 'Der Beat wird vorbereitet …',
     stop: 'Stopp',
+    echo: 'Echo',
+    retake: 'Nochmal aufnehmen',
     replay: 'Erneut abspielen',
     activities: 'Weitere Aktivitäten',
     exercises: 'Übungen',
