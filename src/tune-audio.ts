@@ -28,7 +28,13 @@ export function renderTuneMelody(context: BaseAudioContext, tune: Tune, notes: T
   return buffer;
 }
 
+interface TunePlayOptions {
+  once?: boolean;
+  onComplete?: () => void;
+}
+
 interface TunePlayback {
+  once: boolean;
   context: AudioContext;
   start: number;
   output: GainNode;
@@ -73,7 +79,7 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     scheduleMelody(playback);
   }
 
-  async function play(tune: Tune) {
+  async function play(tune: Tune, { once = false, onComplete }: TunePlayOptions = {}) {
     stop();
     currentTune = tune;
     const current = generation;
@@ -89,13 +95,14 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
       } while (selection !== instrument);
 
       selectedNotes = notes;
-      const buffer = renderTuneMelody(context, currentTune, notes);
+      const score = once ? tune : currentTune;
+      const buffer = renderTuneMelody(context, score, notes);
       const start = context.currentTime + 0.06;
       const output = context.createGain();
       output.connect(context.destination);
-      const track = createTuneTrack(output, start);
-      const scores = [{ beat: 0, tune: currentTune }];
-      playback = { context, start, output, track, scores, notes };
+      const track = createTuneTrack(output, start, once ? tuneBeatCount : undefined);
+      const scores = [{ beat: 0, tune: score }];
+      playback = { once, context, start, notes, output, track, scores };
       track.replace(0, buffer, tuneBeatCount);
 
       const outputTime = createOutputClock(context);
@@ -103,6 +110,11 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
         const now = outputTime();
         if (now !== undefined && now >= start) {
           const elapsedBeats = Math.floor((now - start) / tuneBeatDuration);
+          if (once && elapsedBeats >= tuneBeatCount) {
+            stop();
+            onComplete?.();
+            return;
+          }
           while (scores[1]?.beat <= elapsedBeats) scores.shift();
           const beat = elapsedBeats % tuneBeatCount;
           onBeat(scores[0].tune[beat].rest ? undefined : beat);
@@ -119,7 +131,7 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
 
   function update(tune: Tune) {
     currentTune = tune;
-    if (!playback) return;
+    if (!playback || playback.once) return;
     const { context, start, scores } = playback;
     const beat = nextTuneMeasure(start, context);
     const superseded = scores.findIndex(score => score.beat >= beat);
@@ -144,7 +156,7 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     };
     let instrumentBeat = Infinity;
     if (selectedNotes && selectedNotes !== audio.notes) {
-      const end = Math.max(earliest, scores.at(-1)!.beat) + tuneBeatCount;
+      const end = audio.once ? tuneBeatCount : Math.max(earliest, scores.at(-1)!.beat) + tuneBeatCount;
       for (let beat = earliest; beat < end; beat++) {
         if (scoreAt(beat)[beat % tuneBeatCount].rest) continue;
         instrumentBeat = beat;
@@ -169,7 +181,7 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
 
       // A Voice Sound arriving mid-Tune must not start with reflections from notes it never played.
       const repeat = beat + tuneBeatCount - position;
-      if (firstBeat > 0 && repeat < (handoffs[index + 1] ?? Infinity)) {
+      if (!audio.once && firstBeat > 0 && repeat < (handoffs[index + 1] ?? Infinity)) {
         track.replace(repeat, renderTuneMelody(context, tune, notes), tuneBeatCount);
       }
     }

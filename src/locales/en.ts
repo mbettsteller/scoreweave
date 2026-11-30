@@ -27,6 +27,9 @@ export const en = {
     staff: 'Two measures in 4/4',
     beat: (measure: number, beat: number, symbol: string) => `Measure ${measure}, beat ${beat}, ${symbol}`,
     rest: 'rest',
+    before: 'Before',
+    after: 'After',
+    changedBeat: (beat: string) => `Changed beat: ${beat}`,
   },
   drumLoop: {
     nextMeasure: 'Next measure',
@@ -132,6 +135,11 @@ export const en = {
       instruction: 'Choose a note, then move it up or down.',
       up: 'Move note up',
       down: 'Move note down',
+      prompt: 'How does the second note compare to the first?',
+      comparisons: { higher: 'Higher', lower: 'Lower', same: 'Same' },
+      result: { higher: 'higher', lower: 'lower', same: 'the same' },
+      original: 'Hear the original',
+      changed: 'Hear my change',
       fresh: 'Try again',
     },
     practice: {

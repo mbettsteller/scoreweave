@@ -28,6 +28,9 @@ export const de = {
     staff: 'Zwei Takte im Viervierteltakt',
     beat: (measure: number, beat: number, symbol: string) => `Takt ${measure}, Schlag ${beat}, ${symbol}`,
     rest: 'Pause',
+    before: 'Vorher',
+    after: 'Nachher',
+    changedBeat: (beat: string) => `Geänderter Schlag: ${beat}`,
   },
   drumLoop: {
     nextMeasure: 'Nächster Takt',
@@ -133,6 +136,11 @@ export const de = {
       instruction: 'Wähle eine Note und bewege sie nach oben oder unten.',
       up: 'Note nach oben bewegen',
       down: 'Note nach unten bewegen',
+      prompt: 'Wie klingt die zweite Note im Vergleich zur ersten?',
+      comparisons: { higher: 'Höher', lower: 'Tiefer', same: 'Gleich hoch' },
+      result: { higher: 'höher', lower: 'tiefer', same: 'gleich hoch' },
+      original: 'Original anhören',
+      changed: 'Meine Änderung anhören',
       fresh: 'Erneut versuchen',
     },
     practice: {

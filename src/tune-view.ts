@@ -9,6 +9,9 @@ import { createTuneAudio } from './tune-audio';
 import { setupTuneInstrumentPicker } from './tune-instrument-picker';
 import type { VoiceSound } from './voice-sound';
 
+type EditKind = 'pitch' | 'switch';
+type Comparison = 'before' | 'after';
+
 export function setupTuneView(
   copy: typeof en, language: string, backToDemo: () => void, sessionVoice: () => VoiceSound | undefined,
 ) {
@@ -23,6 +26,8 @@ export function setupTuneView(
   const audioStatus = section.querySelector<HTMLElement>('#tune-audio-status')!;
   const play = section.querySelector<HTMLButtonElement>('#tune-play')!;
   const stop = section.querySelector<HTMLButtonElement>('#tune-stop')!;
+  const before = section.querySelector<HTMLButtonElement>('#tune-before')!;
+  const after = section.querySelector<HTMLButtonElement>('#tune-after')!;
   const back = section.querySelector<HTMLButtonElement>('#tune-back')!;
   const labels = copy.tune;
   heading.textContent = labels.heading;
@@ -31,11 +36,21 @@ export function setupTuneView(
   down.setAttribute('aria-label', copy.rhythm.pitchChange.down);
   play.textContent = copy.instrumentDemo.play;
   stop.textContent = copy.instrumentDemo.stop;
+  before.textContent = labels.before;
+  after.textContent = labels.after;
   back.textContent = copy.instrumentDemo.back;
 
   let tune = freshTune();
   let selected: number | undefined;
   let active: number | undefined;
+  let lastEdit: { before: Tune; beat: number } | undefined;
+  let pitchEditOpen = false;
+  let comparison: Comparison | undefined;
+  const changed = document.createElement('span');
+  changed.className = 'tune-changed';
+  changed.setAttribute('role', 'img');
+  changed.hidden = true;
+  staff.append(changed);
   const controls = tune.map((_, beat) => {
     const marker = document.createElement('span');
     marker.className = 'tune-sounding';
@@ -45,6 +60,7 @@ export function setupTuneView(
     note.type = 'button';
     note.className = 'staff-note';
     note.addEventListener('click', () => {
+      if (selected !== beat) pitchEditOpen = false;
       selected = beat;
       updatePitchControls();
       updateSelection();
@@ -55,19 +71,19 @@ export function setupTuneView(
     toggle.setAttribute('role', 'switch');
     toggle.addEventListener('click', () => {
       if (selected === beat) selected = undefined;
-      edit(beat, { ...tune[beat], rest: !tune[beat].rest });
+      edit(beat, { ...tune[beat], rest: !tune[beat].rest }, 'switch');
     });
     staff.append(marker, note, toggle);
     return { marker, note, toggle };
   });
 
   function updateSelection() {
-    controls.forEach(({ note }, beat) => note.setAttribute('aria-pressed', String(beat === selected)));
-    noteStatus.textContent = selected === undefined ? '' : beatLabel(selected);
+    controls.forEach(({ note }, beat) => note.setAttribute('aria-pressed', String(!comparison && beat === selected)));
+    noteStatus.textContent = comparison || selected === undefined ? '' : beatLabel(tune, selected);
   }
 
-  function beatLabel(index: number) {
-    const { rest, pitch } = tune[index];
+  function beatLabel(score: Tune, index: number) {
+    const { rest, pitch } = score[index];
     return labels.beat(
       Math.floor(index / beatsPerMeasure) + 1,
       index % beatsPerMeasure + 1,
@@ -79,7 +95,7 @@ export function setupTuneView(
     scope: editor,
     up,
     down,
-    selectedPitch: () => selected === undefined ? undefined : tune[selected].pitch,
+    selectedPitch: () => comparison || selected === undefined ? undefined : tune[selected].pitch,
     movePitch,
   });
 
@@ -100,23 +116,38 @@ export function setupTuneView(
   }
 
   function drawTune() {
-    const positions = drawTuneStaff(art, tuneMeasures(tune));
+    const score = comparison === 'before' && lastEdit ? lastEdit.before : tune;
+    const positions = drawTuneStaff(art, tuneMeasures(score));
     controls.forEach(({ marker, note, toggle }, beat) => {
-      const label = beatLabel(beat);
+      const label = beatLabel(score, beat);
       const { x, y } = positions[beat];
       marker.style.left = note.style.left = toggle.style.left = `${x}px`;
       marker.style.top = note.style.top = `${y}px`;
-      note.hidden = tune[beat].rest;
+      note.hidden = score[beat].rest;
+      note.disabled = toggle.disabled = comparison !== undefined;
       note.setAttribute('aria-label', label);
       toggle.setAttribute('aria-label', label);
-      toggle.setAttribute('aria-checked', String(!tune[beat].rest));
-      toggle.textContent = tune[beat].rest ? '–' : '♪';
+      toggle.setAttribute('aria-checked', String(!score[beat].rest));
+      toggle.textContent = score[beat].rest ? '–' : '♪';
     });
+    changed.hidden = before.hidden = after.hidden = !lastEdit;
+    if (lastEdit) {
+      const { x, y } = positions[lastEdit.beat];
+      changed.style.left = `${x}px`;
+      changed.style.top = `${y}px`;
+      changed.setAttribute('aria-label', labels.changedBeat(beatLabel(score, lastEdit.beat)));
+    }
+    before.setAttribute('aria-pressed', String(comparison === 'before'));
+    after.setAttribute('aria-pressed', String(comparison === 'after'));
     updateSelection();
     updatePitchControls();
   }
 
-  function edit(beat: number, value: TuneBeat) {
+  function edit(beat: number, value: TuneBeat, kind: EditKind) {
+    if (kind !== 'pitch' || !pitchEditOpen) {
+      lastEdit = { before: tune, beat };
+    }
+    pitchEditOpen = kind === 'pitch';
     const next = tune.slice();
     next[beat] = value;
     tune = next;
@@ -127,22 +158,56 @@ export function setupTuneView(
   function movePitch(pitch: RhythmPitch) {
     if (selected === undefined) return;
     const focused = document.activeElement;
-    edit(selected, { ...tune[selected], pitch });
+    edit(selected, { ...tune[selected], pitch }, 'pitch');
     if ((focused === up && up.disabled) || (focused === down && down.disabled)) {
       controls[selected].note.focus();
     }
   }
 
-  function playTune() {
-    audioStatus.textContent = '';
-    void audio.play(tune).catch(showAudioError);
+  function endComparison() {
+    if (!comparison) return;
+    comparison = undefined;
+    drawTune();
   }
 
+  function clearEditHistory() {
+    lastEdit = undefined;
+    pitchEditOpen = false;
+    comparison = undefined;
+  }
+
+  function playScore(score: Tune, once = false) {
+    audioStatus.textContent = '';
+    void audio.play(score, { once, onComplete: endComparison }).catch(error => {
+      endComparison();
+      showAudioError(error);
+    });
+  }
+
+  function playTune() {
+    endComparison();
+    playScore(tune);
+  }
+
+  function stopTune() {
+    audio.stop();
+    endComparison();
+  }
+
+  function compare(version: Comparison) {
+    if (!lastEdit) return;
+    comparison = version;
+    drawTune();
+    playScore(version === 'before' ? lastEdit.before : tune, true);
+  }
+
+  before.addEventListener('click', () => compare('before'));
+  after.addEventListener('click', () => compare('after'));
   play.addEventListener('click', playTune);
-  stop.addEventListener('click', audio.stop);
+  stop.addEventListener('click', stopTune);
   function close() {
     instruments.close();
-    audio.stop();
+    stopTune();
   }
 
   back.addEventListener('click', () => {
@@ -156,6 +221,7 @@ export function setupTuneView(
     tune = freshTune();
     instruments.open();
     selected = undefined;
+    clearEditHistory();
     section.hidden = false;
     staff.parentElement!.scrollLeft = 0;
     document.title = `${labels.heading} · ScoreWeave`;

@@ -94,7 +94,7 @@ a:focus-visible {
 }
 
 .staff-note[aria-pressed="true"],
-.rhythm-beat[data-active] {
+.staff-note[data-active] {
   border-color: var(--accent);
   background: rgb(23 90 70 / 12%);
 }
@@ -103,7 +103,7 @@ a:focus-visible {
   width: 34px;
 }
 
-.rhythm-beat[data-active] {
+.staff-note[data-active] {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
@@ -211,18 +211,32 @@ a {
   border-radius: 0;
 }
 
-#pitch-change-actions {
+#pitch-change-actions,
+#pitch-change-choices,
+#pitch-change-playback {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-#pitch-change-actions button {
+#pitch-change-actions button,
+#pitch-change-choices button,
+#pitch-change-playback button {
   min-width: 44px;
   min-height: 44px;
 }
 
-#pitch-change-staff .staff-note:disabled { border-color: transparent; }
+#pitch-change-comparison:empty,
+#pitch-change-audio-status:empty { margin: 0; }
+
+#pitch-change-prediction {
+  margin: 0.75rem 0 0;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+}
+
+#pitch-change-staff .staff-note:disabled:not([aria-pressed="true"], [data-active]) { border-color: transparent; }
+#pitch-change-staff span.staff-note { pointer-events: none; }
 
 .visually-hidden {
   position: absolute;
@@ -747,6 +761,16 @@ a {
   border: 2px solid var(--accent);
   border-radius: 50%;
   box-shadow: 0 0 0 3px rgb(23 90 70 / 26%);
+  pointer-events: none;
+}
+
+.tune-changed {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  transform: translate(-50%, -50%);
+  border: 2px dashed #184fae;
+  border-radius: 50%;
   pointer-events: none;
 }
 

@@ -11,12 +11,13 @@ export function nextTuneMeasure(start: number, context: BaseAudioContext) {
   return Math.ceil(nextTuneBeat(start, context) / beatsPerMeasure) * beatsPerMeasure;
 }
 
-export function createTuneTrack(output: AudioNode, start: number) {
+export function createTuneTrack(output: AudioNode, start: number, endBeat?: number) {
   const context = output.context;
   const timeAt = (beat: number) => start + tuneBeatDuration * beat;
   const revisions: { beat: number; source?: AudioBufferSourceNode }[] = [];
 
   function replace(beat: number, buffer: AudioBuffer | undefined, cycleBeats: number) {
+    if (endBeat !== undefined && beat >= endBeat) return;
     // Retain the current revision and those the render clock has yet to reach.
     const renderTime = context.currentTime;
     while (revisions[1] && timeAt(revisions[1].beat) <= renderTime) revisions.shift();
@@ -38,6 +39,7 @@ export function createTuneTrack(output: AudioNode, start: number) {
       source.connect(output);
       source.addEventListener('ended', () => source.disconnect(), { once: true });
       source.start(when, (beat % cycleBeats) * buffer.duration / cycleBeats);
+      if (endBeat !== undefined) source.stop(timeAt(endBeat));
     }
     revisions.push({ beat, source });
   }
