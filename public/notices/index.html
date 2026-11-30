@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Licenses and credits · ScoreWeave</title>
+</head>
+<body>
+<main>
+  <h1>Licenses and credits</h1>
+  <p>ScoreWeave is licensed under the <a href="AGPL-3.0.txt">GNU Affero General Public License, version 3 or later</a>.</p>
+
+  <h2>Runtime and notation</h2>
+  <ul>
+    <li>Strudel contributors. @strudel/core, mini and draw 1.2.6, @strudel/webaudio and superdough 1.3.0, and supradough 1.2.4.
+      <a href="https://codeberg.org/uzu/strudel">Strudel source</a> · <a href="AGPL-3.0.txt">AGPL-3.0-or-later</a></li>
+    <li>Felix Roos and Kabelsalat contributors. @kabelsalat/core 0.4.0 and @kabelsalat/lib and web 0.4.1.
+      <a href="https://github.com/felixroos/kabelsalat">Kabelsalat source</a> · <a href="AGPL-3.0.txt">AGPL-3.0-or-later</a></li>
+    <li>VexFlow 5.11.0. <a href="VexFlow-authors.txt">Authors</a> · <a href="VexFlow.txt">MIT notice</a></li>
+    <li>Bravura music glyphs and Academico regular and bold text fonts, Steinberg Media Technologies GmbH.
+      Both font families have reserved names. <a href="Bravura.txt">Bravura OFL 1.1</a> · <a href="Academico.txt">Academico OFL 1.1</a></li>
+    <li>Fraction.js 5.3.4, Robert Eisele. <a href="Fraction.txt">MIT notice</a></li>
+    <li>Nano Stores 0.11.4, Andrey Sitnik. <a href="Nanostores.txt">MIT notice</a></li>
+    <li>structured-clone-es 1.0.0, Andrea Giammarchi. <a href="structured-clone-es.txt">ISC notice</a></li>
+    <li>Modulepreload polyfill emitted by Vite 8.4.0 and Rolldown 1.3.4, based on Guy Bedford’s es-module-shims.
+      <a href="modulepreload-polyfill.txt">MIT notices</a> · <a href="https://github.com/rolldown/rolldown/tree/7b6091df36258c6c908243ec15549872275e4413/crates/rolldown_plugin_vite_module_preload_polyfill">Pinned source</a></li>
+  </ul>
+
+  <h2>Lesson and instrument demo audio</h2>
+  <ul>
+    <li>Alexander Holm, <cite>Salamander Grand Piano V3</cite>. ScoreWeave converted the C4, D♯4, F♯4, A4 and C5 velocity-8 recordings to mono, cropped, faded and padded them. Strudel transposes them for the lesson pitches. ScoreWeave resampled and sequenced the C4 recording for the demo melody.
+      <a href="https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38/piano">Pinned recordings</a> ·
+      <a href="https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38">Upstream attribution</a> ·
+      <a href="CC-BY-3.0.txt">CC BY 3.0 legal code</a></li>
+    <li>The bass and percussion accompaniment and wooden-mallet marimba use original ScoreWeave synthesis.</li>
+    <li>The piano and marimba illustrations are original ScoreWeave artwork drawn with CSS and HTML.</li>
+  </ul>
+
+  <h2>Drum Loop samples</h2>
+  <p>The kick, snare, closed hi-hat and clap come from the Versilian Community Sample Library by Versilian Studios LLC. ScoreWeave converted them to mono, resampled the clap to 44.1 kHz, trimmed and faded all four hits, and levelled their attacks.
+    <a href="https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e">Pinned source</a> ·
+    <a href="VCSL-CC0.txt">CC0 1.0 Universal legal code</a></p>
+
+  <h2>SuperDough components</h2>
+  <p>The following credits cover the published SuperDough sources, including processors referenced by the audio engine.</p>
+  <ul>
+    <li>The coarse, crush and shape processors in worklets.mjs adapt <a href="https://github.com/dktr0/WebDirt/blob/5ce3d698362c54d6e1b68acc47eb2955ac62c793/dist/AudioWorklets.js">WebDirt worklets</a>.
+      WebDirt was created by Jamie Beverley and David Ogborn. <a href="WebDirt.txt">GPL v3</a></li>
+    <li>The phase vocoder and ola-processor.js overlap-add implementation come from <a href="https://github.com/olvb/phaze">Phaze</a>, by Mano, Gon &amp; Olivier.
+      <a href="Phaze.txt">The Unlicense</a>. The Fourier transform uses Fedor Indutny’s fft.js (2017). <a href="fft.js.txt">Original MIT notice</a></li>
+    <li>The ladder filter adapts <a href="https://github.com/TheBouteillacBear/webaudioworklet-wasm">The BouteillacBear’s Web Audio ladder filter</a>.
+      <a href="Ladder.txt">MIT notice</a></li>
+    <li>The pulse oscillator adapts the <a href="https://www.musicdsp.org/en/latest/Effects/221-band-limited-pwm-generator.html">MusicDSP band-limited PWM generator</a>.
+      The polyBLEP smoothing function cites a <a href="https://www.kvraudio.com/forum/viewtopic.php?t=375517">KVR Audio discussion</a>.</li>
+    <li>The bytebeat optimization credits dollchan.net and <a href="https://github.com/Chasyxx/EnBeat_NEW">Chasyxx’s EnBeat_NEW</a>.
+      <a href="EnBeat.txt">EnBeat_NEW MIT notice</a></li>
+    <li><a href="https://github.com/adelespinasse/reverbGen">reverbGen</a> generates reverb impulse responses. Copyright 2014 Alan deLespinasse.
+      <a href="reverbGen.txt">Original header</a> · <a href="Apache-2.0.txt">Apache License 2.0</a></li>
+    <li>zzfx_fork.mjs adapts <a href="https://github.com/KilledByAPixel/ZzFX">ZzFX</a> by Frank Force for SuperDough’s volume and sample rate.
+      <a href="ZzFX.txt">MIT notice</a></li>
+  </ul>
+
+  <h2>Kabelsalat audio components</h2>
+  <ul>
+    <li>The sample-generator worklet adapts <a href="https://github.com/maximecb/noisecraft">NoiseCraft</a>. The header in @kabelsalat/web/src/worklet.js identifies <a href="NoiseCraft.txt">GPL v2</a>.</li>
+    <li>The recorder worklet credits <a href="https://gist.github.com/flpvsk/047140b31c968001dc563998f7440cc1">flpvsk’s recorderWorkletProcessor.js</a>.</li>
+    <li>The WAV writer adapts <a href="https://github.com/Experience-Monks/audiobuffer-to-wav">audiobuffer-to-wav</a> by Jam3. <a href="audiobuffer-to-wav.txt">MIT notice</a></li>
+  </ul>
+  <p><a href="../index.html">Back to ScoreWeave</a></p>
+</main>
+</body>
+</html>

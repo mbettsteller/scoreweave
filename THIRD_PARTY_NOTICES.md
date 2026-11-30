@@ -1,0 +1,46 @@
+# Third-party notices
+
+ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The lockfile records exact dependency versions and npm tarball integrity hashes. The paths below are relative to the indicated installed package under `node_modules/`.
+
+| Runtime dependency | License and upstream notices |
+| --- | --- |
+| `@strudel/core` 1.2.6, `@strudel/mini` 1.2.6, `@strudel/draw` 1.2.6, `@strudel/webaudio` 1.3.0, `superdough` 1.3.0, `supradough` 1.2.4 | AGPL-3.0-or-later, © Strudel contributors. Each published package includes `LICENSE` and copyright notices in its source. [Strudel source](https://codeberg.org/uzu/strudel) |
+| `@kabelsalat/core` 0.4.0, `@kabelsalat/lib` and `@kabelsalat/web` 0.4.1 | AGPL-3.0-or-later. See `LICENSE` and the source notices. [Kabelsalat source](https://github.com/felixroos/kabelsalat) |
+| `vexflow` 5.11.0 | MIT, © 2023–2026 VexFlow contributors and © 2010–2022 Mohit Muthanna Cheppudira. See `LICENSE` and `AUTHORS.md`. [VexFlow source](https://github.com/vexflow/vexflow) |
+| `fraction.js` 5.3.4, `nanostores` 0.11.4 | MIT. See each package's `LICENSE`. |
+| `structured-clone-es` 1.0.0 | ISC. See `LICENSE.md` and VexFlow's `licenses/structured-clone-es.md`. |
+
+## Generated browser helper
+
+Vite 8.4.0 uses Rolldown 1.3.4 to emit the modulepreload polyfill, which adapts Guy Bedford's es-module-shims. The [distributed MIT notices](public/notices/modulepreload-polyfill.txt) preserve the original credits. [Pinned polyfill source and attribution](https://github.com/rolldown/rolldown/tree/7b6091df36258c6c908243ec15549872275e4413/crates/rolldown_plugin_vite_module_preload_polyfill)
+
+## Assets used in the lesson
+
+- The `vexflow/bravura` entry embeds Bravura for music glyphs and Academico regular and bold for text. Both are under SIL Open Font License 1.1. Their copyright and license texts are shipped by VexFlow in `licenses/Bravura.txt` and `licenses/Academico.txt`. The treble clef and notehead are Bravura glyphs. [VexFlow font packages](https://github.com/vexflow/vexflow-fonts)
+- The piano key is drawn with CSS. Interface text uses system fonts.
+- The pitch and rhythm lessons use Alexander Holm’s *Salamander Grand Piano V3* velocity-8 recordings (C4, D♯4, F♯4, A4 and C5) under CC BY 3.0. ScoreWeave converted the recordings to 22,050 Hz mono, cropped them to 0.9 seconds with a 120 ms fade, and padded them to one second. Strudel transposes the closest recording for each written pitch. The C4 asset is shared with the instrument demo's stem generator. [Pinned recordings](https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38/piano) · [Upstream attribution](https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+## Static distribution
+
+The lesson footer opens the [component credits and license index](public/notices/index.html). Vite copies this directory into every static build. It includes the SuperDough processor adaptations and reverb generator header, Kabelsalat worklet credits, the VexFlow author list and both font licenses with their reserved names. Review the index and accompanying license snapshots when updating the lockfile.
+
+## Instrument demo audio and illustrations
+
+- `src/assets/demo-piano.wav` uses Alexander Holm's *Salamander Grand Piano V3* C4 velocity-8 recording under CC BY 3.0. ScoreWeave converted it to 22,050 Hz mono, cropped and faded the sample, resampled it for the Melody pitches, and arranged and normalized the result as a four-measure stem. [Pinned piano recording](https://github.com/felixroos/dough-samples/blob/9eacfc86ec4393e68a463ff52b01c19cfaa77f38/piano/C4v8.mp3) · [Upstream attribution](https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+- `src/assets/demo-accompaniment.wav` contains ScoreWeave's original synthesis for the same sketch. The bass uses two sine harmonics, the kick uses a decaying pitch sweep, and the snare uses seeded filtered noise.
+- The editable stem generator and prepared C4 sample are in [tools/demo-audio](tools/demo-audio/README.md). The prepared sample carries the same CC BY 3.0 attribution as the piano stem.
+- The two signed 16-bit PCM stems were rendered at the listening sketch's original levels, each 189,000 frames at 22,050 Hz. This is exactly 16 beats at 112 BPM. Their sum matches the accompanied sketch to within one quantization step per sample over those four measures.
+- The marimba uses original ScoreWeave synthesis. A wooden mallet strike is modeled with a short attack and four decaying sine modes, tuned for each Melody pitch. The browser renders the notes from `src/instrument-demo-audio.ts` without third-party recordings.
+- The piano keys, marimba bars, and moving mallets are original ScoreWeave illustrations drawn with CSS and HTML. Their editable source is in `src/instrument-demo-illustration.ts` and `src/style.css`.
+
+
+## Drum Loop samples
+
+The bundled drum samples are from the Versilian Community Sample Library by Versilian Studios LLC. ScoreWeave mixed stereo channels to mono, resampled the clap to 44.1 kHz, trimmed leading silence and room tails, faded the edges, and levelled the attacks. The resulting samples are 44.1 kHz mono 16-bit PCM WAV files. [Original recordings and regeneration instructions](tools/drum-audio/README.md) · [Upstream CC0 1.0 Universal license](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/LICENSE) · [Distributed license](public/notices/VCSL-CC0.txt)
+
+| Bundle | Sound | Pinned recording |
+| --- | --- | --- |
+| `src/assets/drums/bd.wav` | Kick | [BDrumNew_hit_v3_rr1_Sum.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Bass%20Drum%201/BDrumNew_hit_v3_rr1_Sum.wav) |
+| `src/assets/drums/sd.wav` | Snare | [Snare3M_HitSN_v4_rr1_Mid.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Membranophones/Struck%20Membranophones/Snare%20Drum%2C%20Modern%202/Snare3M_HitSN_v4_rr1_Mid.wav) |
+| `src/assets/drums/hh.wav` | Closed hi-hat | [HiHat_HitC_v3_rr1_Mid.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Hi-Hat%20Cymbal/HiHat_HitC_v3_rr1_Mid.wav) |
+| `src/assets/drums/cp.wav` | Clap | [Clap_rr1.wav](https://github.com/sgossner/VCSL/blob/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Idiophones/Struck%20Idiophones/Claps/Clap_rr1.wav) |

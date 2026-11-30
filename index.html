@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ScoreWeave</title>
+    <link rel="icon" href="data:,">
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="brand">ScoreWeave</p>
+        <h1 id="pitch-heading" tabindex="-1" hidden>C-major phrase</h1>
+      </header>
+
+      <div id="lesson" hidden>
+        <p>Select a note or piano key to hear its pitch.</p>
+        <div class="views">
+          <section aria-labelledby="staff-heading">
+            <h2 id="staff-heading">Staff</h2>
+            <div class="score-scroll">
+              <div class="staff">
+                <div id="staff-art" aria-hidden="true"></div>
+              </div>
+            </div>
+          </section>
+
+          <section aria-labelledby="piano-heading">
+            <h2 id="piano-heading">Piano</h2>
+            <div class="keyboard"></div>
+          </section>
+
+          <section class="pattern-view" aria-labelledby="pattern-heading">
+            <h2 id="pattern-heading">Strudel pattern</h2>
+            <pre><code id="pattern"></code></pre>
+          </section>
+        </div>
+        <p><button type="button" id="play">Play phrase</button> <button type="button" id="stop">Stop</button>
+          <label>Tempo <select id="tempo">
+            <option value="60">60 BPM</option>
+            <option value="90">90 BPM</option>
+            <option value="120">120 BPM</option>
+          </select></label>
+        </p>
+        <p id="audio-status" role="status"></p>
+        <button id="pitch-back-to-demo" type="button"></button>
+        <button id="open-rhythm" type="button"></button>
+        <button id="start-practice" type="button"></button>
+      </div>
+      <section id="practice" hidden aria-labelledby="practice-heading">
+        <h2 id="practice-heading"></h2>
+        <div id="question-staff" role="img" tabindex="0"></div>
+        <form id="answer-form">
+          <label><span id="answer-label"></span> <select id="answer" required></select></label>
+          <button id="submit-answer"></button>
+        </form>
+        <p>
+          <span id="practice-score"></span>
+          <span id="feedback" aria-live="polite" aria-atomic="true"></span>
+        </p>
+        <button type="button" id="next-note" hidden></button>
+        <button type="button" id="return-to-lesson"></button>
+      </section>
+      <section id="rhythm-lesson" hidden aria-labelledby="rhythm-heading">
+        <h1 id="rhythm-heading" tabindex="-1"></h1>
+        <div id="rhythm-demonstration">
+          <p id="rhythm-instruction"></p>
+          <p id="rhythm-preview"><button id="play-measure" type="button"></button> <button id="stop-measure" type="button"></button></p>
+          <div class="rhythm-score-scroll">
+            <div id="rhythm-staff" class="staff">
+              <div id="rhythm-staff-art" role="img"></div>
+            </div>
+          </div>
+          <form id="rhythm-prediction" hidden>
+            <fieldset id="rhythm-prediction-fieldset">
+              <legend id="rhythm-prediction-instruction"></legend>
+              <div id="rhythm-prediction-choices"></div>
+            </fieldset>
+            <p id="rhythm-swap-actions">
+              <button id="listen-to-swap" type="submit"></button>
+              <button id="reset-rhythm-attempt" type="button"></button>
+            </p>
+          </form>
+          <p id="rhythm-comparison" role="status"></p>
+          <p id="rhythm-audio-status" role="status"></p>
+          <pre><code id="rhythm-pattern"></code></pre>
+          <p><button id="start-rhythm-practice" type="button"></button></p>
+        </div>
+        <div id="rhythm-practice" role="region" aria-labelledby="rhythm-practice-heading" hidden>
+          <h2 id="rhythm-practice-heading"></h2>
+          <div id="rhythm-question-staff" role="img" tabindex="0"></div>
+          <button id="answer-quarter-note" type="button"></button>
+          <button id="answer-quarter-rest" type="button"></button>
+          <p id="rhythm-feedback" role="status"></p>
+          <p><button id="next-rhythm-symbol" type="button" hidden></button></p>
+          <p><button id="return-to-measure" type="button"></button></p>
+        </div>
+        <button id="return-from-rhythm" type="button"></button>
+      </section>
+      <section id="instrument-demo" hidden aria-labelledby="demo-heading">
+        <h1 id="demo-heading" tabindex="-1"></h1>
+        <div class="demo-score-scroll">
+          <div class="staff">
+            <div id="demo-staff" role="img">
+              <div id="demo-staff-art" aria-hidden="true"></div>
+            </div>
+            <span id="reading-note-name" role="status"></span>
+            <span id="reading-ghost-name" role="status"></span>
+          </div>
+        </div>
+        <div id="demo-playback-controls">
+          <p><button id="demo-play" type="button"></button> <button id="demo-stop" type="button"></button></p>
+          <fieldset class="demo-instruments">
+            <legend id="demo-instrument-label"></legend>
+            <label><input id="demo-piano" type="radio" name="demo-instrument" checked> <span></span></label>
+            <label><input id="demo-marimba" type="radio" name="demo-instrument"> <span></span></label>
+            <span class="demo-voice-controls">
+              <button id="demo-voice" type="button" aria-pressed="false" aria-describedby="demo-voice-privacy"></button>
+              <button id="demo-voice-new" type="button" aria-describedby="demo-voice-privacy" hidden></button>
+            </span>
+            <p id="demo-voice-privacy"></p>
+          </fieldset>
+          <div id="demo-voice-keeper">
+            <div id="demo-voice-kept" role="group" hidden></div>
+            <button id="demo-voice-keep" type="button" aria-expanded="false" aria-controls="demo-voice-picture-picker" hidden></button>
+            <div id="demo-voice-picture-picker" role="group" hidden><p></p></div>
+            <button id="demo-voice-edit" type="button" aria-expanded="false" aria-controls="demo-voice-actions" hidden></button>
+            <button id="demo-voice-export" type="button" hidden></button>
+            <button id="demo-voice-delete" type="button" hidden></button>
+            <div id="demo-voice-delete-confirm" role="group" hidden>
+              <span></span>
+              <button id="demo-voice-delete-yes" type="button"></button>
+              <button id="demo-voice-delete-no" type="button"></button>
+            </div>
+            <p id="demo-voice-keep-status" role="status"></p>
+          </div>
+          <div id="demo-voice-recording" hidden>
+            <p id="demo-voice-status" role="status"></p>
+            <div id="demo-voice-actions" hidden>
+              <div id="demo-voice-trim" class="voice-trim">
+                <div class="voice-trim-track">
+                  <div class="voice-trim-waveform" aria-hidden="true">
+                    <canvas width="480" height="64"></canvas>
+                    <div class="voice-trim-selection"></div>
+                  </div>
+                  <div class="voice-trim-handle" data-boundary="start" role="slider" tabindex="0"></div>
+                  <div class="voice-trim-handle" data-boundary="end" role="slider" tabindex="0"></div>
+                </div>
+              </div>
+              <div id="demo-voice-effects" role="group"></div>
+              <button id="demo-voice-again" type="button"></button>
+              <button id="demo-voice-use" type="button"></button>
+            </div>
+          </div>
+          <p id="demo-microphone-status" role="status"></p>
+          <button id="demo-voice-retry" type="button" hidden></button>
+        </div>
+        <div id="demo-instrument-art"></div>
+        <p id="demo-audio-status" role="status"></p>
+        <div id="demo-activity-controls">
+          <button id="demo-open-drums" type="button"></button>
+          <button id="demo-open-reading" type="button"></button>
+          <button id="demo-open-pitch" type="button"></button>
+          <button id="demo-open-rhythm" type="button"></button>
+        </div>
+        <div id="reading-controls" hidden>
+          <div id="reading-answers" role="group"></div>
+          <p id="reading-completion" role="status"></p>
+          <button id="reading-complete-back" type="button" hidden></button>
+          <button id="reading-back" type="button"></button>
+        </div>
+      </section>
+      <section id="drum-loop" hidden aria-labelledby="drum-heading">
+        <h1 id="drum-heading" tabindex="-1"></h1>
+        <div id="drum-code"></div>
+        <div class="drum-steps" role="img"></div>
+        <div id="drum-guide">
+          <p id="drum-explanation" role="status"></p>
+          <button id="drum-next" type="button"></button>
+          <button id="drum-skip" type="button"></button>
+        </div>
+        <div class="drum-controls">
+          <button id="drum-play" type="button"></button>
+          <button id="drum-stop" type="button"></button>
+        </div>
+        <div class="drum-melody-controls">
+          <label><input id="drum-melody" type="checkbox"><span></span></label>
+          <fieldset id="drum-instruments">
+            <legend></legend>
+            <label><input type="radio" name="drum-instrument" value="piano" checked><span></span></label>
+            <label><input type="radio" name="drum-instrument" value="marimba"><span></span></label>
+            <label hidden><input type="radio" name="drum-instrument" value="voice"><span></span></label>
+          </fieldset>
+        </div>
+        <div class="drum-keeper">
+          <div id="drum-kept" role="group" hidden></div>
+          <button id="drum-keep" type="button" aria-expanded="false" aria-controls="drum-picture-picker"></button>
+          <button id="drum-import" type="button" aria-expanded="false" aria-controls="drum-picture-picker"></button>
+          <input id="drum-import-file" type="file" accept=".txt,text/plain" hidden>
+          <div id="drum-picture-picker" role="group" hidden><p></p></div>
+          <button id="drum-delete" type="button" hidden></button>
+          <div id="drum-delete-confirm" role="group" hidden>
+            <span></span>
+            <button id="drum-delete-yes" type="button"></button>
+            <button id="drum-delete-no" type="button"></button>
+          </div>
+          <p id="drum-keep-status" role="status"></p>
+        </div>
+        <div class="drum-export">
+          <button id="drum-export-code" type="button"></button>
+          <button id="drum-export-sound" type="button"></button>
+          <span id="drum-export-status" role="status"></span>
+        </div>
+        <p id="drum-audio-status" role="status"></p>
+        <button id="drum-back" type="button"></button>
+      </section>
+      <footer>Sound powered by <a href="https://strudel.cc/">Strudel</a> · <a href="./notices/index.html">Licenses and credits</a></footer>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

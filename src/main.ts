@@ -1,0 +1,158 @@
+import { setupPractice } from './practice';
+import { auditionPitch, patternSuffix, playPhrase, setTempo, stopSound } from './audition';
+import { languageFor, pitchName } from './naming';
+import { miniSource, phrase } from './phrase';
+import { drawStaff, revealStaffNote } from './staff';
+import { setupRhythmLesson } from './rhythm-lesson';
+import { setupInstrumentDemo } from './instrument-demo';
+import { setupDrumLoopView } from './drum-loop-view';
+import { de } from './locales/de';
+import { en } from './locales/en';
+import './style.css';
+
+const staffArt = document.querySelector<HTMLDivElement>('#staff-art')!;
+const scoreScroll = document.querySelector<HTMLElement>('.score-scroll')!;
+const piano = document.querySelector<HTMLElement>('.keyboard')!;
+const pattern = document.querySelector<HTMLElement>('#pattern')!;
+const status = document.querySelector<HTMLElement>('#audio-status')!;
+
+function reportFailure(error: unknown) {
+  stopSound();
+  highlight(-1);
+  console.error('Audio playback failed', error);
+  status.textContent = 'Audio playback failed. Try again.';
+}
+
+function button(index: number, view: 'staff' | 'piano', name: string) {
+  const control = document.createElement('button');
+  control.type = 'button';
+  control.className = view === 'staff' ? 'staff-note' : 'piano-key';
+  control.setAttribute('aria-label', name + ' on the ' + view);
+  control.setAttribute('aria-pressed', 'false');
+  control.addEventListener('click', () => {
+    status.textContent = '';
+    highlight(index);
+    void auditionPitch(index).catch(reportFailure);
+  });
+  return control;
+}
+
+pattern.append('note("');
+let cursor = 0;
+const views = phrase.map((pitch, index) => {
+  const name = pitchName(pitch, navigator.language);
+  const staff = button(index, 'staff', name);
+  staff.hidden = true;
+  staffArt.parentElement!.append(staff);
+  const key = button(index, 'piano', name);
+  key.textContent = name;
+  piano.append(key);
+  const start = miniSource.indexOf(pitch.token, cursor);
+  const token = document.createTextNode(pitch.token);
+  pattern.append(miniSource.slice(cursor, start), token);
+  cursor = start + pitch.token.length;
+  return { staff, key, token };
+});
+pattern.append(miniSource.slice(cursor), patternSuffix);
+
+let active = -1;
+function highlight(index: number) {
+  if (active === index) return;
+  if (active >= 0) {
+    const { staff, key, token } = views[active];
+    staff.setAttribute('aria-pressed', 'false');
+    key.setAttribute('aria-pressed', 'false');
+    token.parentElement!.replaceWith(token);
+  }
+  active = index;
+  if (index >= 0) {
+    const { staff, key, token } = views[index];
+    staff.setAttribute('aria-pressed', 'true');
+    revealStaffNote(scoreScroll, staff);
+    key.setAttribute('aria-pressed', 'true');
+    const mark = document.createElement('mark');
+    token.replaceWith(mark);
+    mark.append(token);
+  }
+}
+
+const tempo = document.querySelector<HTMLSelectElement>('#tempo')!;
+tempo.addEventListener('change', () => setTempo(Number(tempo.value)));
+
+document.querySelector('#play')!.addEventListener('click', () => {
+  status.textContent = '';
+  highlight(-1);
+  void playPhrase(highlight).catch(reportFailure);
+});
+document.querySelector('#stop')!.addEventListener('click', () => {
+  stopSound();
+  highlight(-1);
+});
+
+await drawStaff(staffArt, views.map(view => view.staff));
+function stopPitch() {
+  stopSound();
+  highlight(-1);
+}
+setupPractice(stopPitch);
+const rhythm = setupRhythmLesson();
+const demo = setupInstrumentDemo();
+const drumLoop = setupDrumLoopView(demo.open, demo.voiceSound);
+const pitchLesson = document.querySelector<HTMLElement>('#lesson')!;
+const pitchHeading = document.querySelector<HTMLElement>('#pitch-heading')!;
+const openPitch = document.querySelector<HTMLButtonElement>('#demo-open-pitch')!;
+const openDrumLoop = document.querySelector<HTMLButtonElement>('#demo-open-drums')!;
+const pitchBackToDemo = document.querySelector<HTMLButtonElement>('#pitch-back-to-demo')!;
+const openRhythmFromPitch = document.querySelector<HTMLButtonElement>('#open-rhythm')!;
+const openRhythmFromDemo = document.querySelector<HTMLButtonElement>('#demo-open-rhythm')!;
+const returnFromRhythm = document.querySelector<HTMLButtonElement>('#return-from-rhythm')!;
+const language = languageFor(navigator.language);
+const copy = language === 'de' ? de : en;
+
+openPitch.textContent = copy.instrumentDemo.openPitch;
+openDrumLoop.textContent = copy.drumLoop.open;
+pitchBackToDemo.lang = openRhythmFromPitch.lang = language;
+pitchBackToDemo.textContent = copy.instrumentDemo.back;
+openRhythmFromPitch.textContent = openRhythmFromDemo.textContent = copy.rhythm.open;
+
+function showPitch(focus: HTMLElement) {
+  pitchLesson.hidden = pitchHeading.hidden = false;
+  document.title = `${pitchHeading.textContent} · ScoreWeave`;
+  focus.focus();
+}
+
+openDrumLoop.addEventListener('click', () => {
+  demo.close();
+  drumLoop.open();
+});
+openPitch.addEventListener('click', () => {
+  demo.close();
+  showPitch(pitchHeading);
+});
+pitchBackToDemo.addEventListener('click', () => {
+  stopPitch();
+  demo.open();
+  pitchLesson.hidden = pitchHeading.hidden = true;
+});
+
+let rhythmOpenedFromPitch = false;
+openRhythmFromPitch.addEventListener('click', () => {
+  stopPitch();
+  rhythmOpenedFromPitch = true;
+  returnFromRhythm.textContent = copy.rhythm.back;
+  rhythm.open();
+  pitchLesson.hidden = pitchHeading.hidden = true;
+});
+openRhythmFromDemo.addEventListener('click', () => {
+  demo.close();
+  rhythmOpenedFromPitch = false;
+  returnFromRhythm.textContent = copy.instrumentDemo.back;
+  rhythm.open();
+});
+returnFromRhythm.addEventListener('click', () => {
+  if (rhythmOpenedFromPitch) showPitch(openRhythmFromPitch);
+  else demo.open();
+  rhythm.close();
+});
+
+demo.open(false);

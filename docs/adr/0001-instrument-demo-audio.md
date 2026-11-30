@@ -1,0 +1,9 @@
+# 0001. Share the Strudel audio context and loop the demo stems
+
+The instrument demo uses Strudel's audio context, which the pitch and rhythm lessons also use. Piano and Accompaniment use the listening sketch's stems and start at the same time. The browser renders the marimba Melody and the optional Voice Sound Melody to match the Piano stem's decoded frame count. The active Voice Sound plays from the same loop position as the Accompaniment. Scheduling complete loops keeps the music running when the main thread stalls or browser timers are throttled.
+
+A selection schedules complementary gains for the available Melody instruments at the next onset the context can still render. The Melody gates end before the next note starts, so the current instrument can finish its note and the Accompaniment can keep its place. The browser's output pipeline may already hold samples for a note when the learner clicks. Those samples will play as rendered, and the switch applies at the following Melody onset. Selecting or editing a Voice Sound during playback starts its Melody at that same phase-aligned onset. For Echo and Big hall, the first partial pass contains only the notes starting at or after that onset. The complete loop starts at the next repeat.
+
+The staff and illustration use the output clock to find the sounding Melody note and apply any selection that has reached the output. Stop cancels the frame callbacks and stops and disconnects the demo sources, including scheduled Voice Sound buffers, previews and key sounds.
+
+The Drum Loop uses the same Melody buffers and onset scheduling on Strudel's audio context. It supplies its own accompaniment and fits the Melody to exactly four measures at 112 BPM to avoid drift from rounded sample frames. When the learner enables the Melody, the first note starts on the next Drum Loop measure. Play starts both at the same time when the Melody is enabled.

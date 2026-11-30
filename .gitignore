@@ -1,0 +1,27 @@
+# Private owner documentation and infrastructure
+/PROJECT_BRIEF.md
+/PROJECT_SETUP.md
+/LOCAL_DEVELOPMENT.md
+
+# Local secrets and configuration
+.env
+.env.*
+!.env.example
+
+# Dependencies and generated output
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+.svelte-kit/
+playwright-report/
+test-results/
+
+# Local tooling and logs
+*.log
+.DS_Store
+
+# Private planning and owner correspondence
+/.scratch/
+/ask-markus/
