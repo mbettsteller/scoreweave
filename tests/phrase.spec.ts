@@ -62,7 +62,7 @@ for (const width of [320, 360]) {
       await expect(staffNote).toBeInViewport({ ratio: 1 });
     }
 
-    const staffViewport = page.locator('.score-scroll');
+    const staffViewport = page.getByRole('region', { name: 'Staff', exact: true }).locator('.score-scroll');
     const scrollLeft = await staffViewport.evaluate(viewport => viewport.scrollLeft);
     const visibleNote = page.getByRole('button', { name: 'D4 on the staff' });
     await expect(visibleNote).toBeInViewport({ ratio: 1 });

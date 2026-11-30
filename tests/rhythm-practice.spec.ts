@@ -11,7 +11,8 @@ test.describe('rhythm practice with an unsupported browser language', () => {
     const lesson = page.getByRole('region', { name: 'Quarter notes and quarter rests' });
     const play = lesson.getByRole('button', { name: 'Play measure' });
     await play.press('Space');
-    await expect(lesson.locator('[data-beat="1"]')).toHaveAttribute('data-active', '');
+    await expect(lesson.getByRole('button', { name: 'Beat 1, quarter note', exact: true }))
+      .toHaveAttribute('data-active', '');
     await lesson.getByRole('button', { name: 'Practice rhythm symbols' }).press('Space');
 
     const practice = lesson.getByRole('region', { name: 'Identify the symbol' });
