@@ -20,14 +20,23 @@ test('opens an engraved four-beat rhythm lesson and returns by keyboard', async 
     await expect(symbols.nth(index)).toContainText(glyph);
   }
   await expect(score.locator('.vf-timesignature')).toHaveCount(1);
-  const back = lesson.getByRole('button', { name: 'Back to pitch lesson' });
   await page.keyboard.press('Tab');
   await expect(lesson.getByRole('button', { name: 'Play measure' })).toBeFocused();
   await expect(lesson.getByRole('button', { name: 'Play measure' })).toHaveCSS('outline-style', 'solid');
-  for (let i = 0; i < 7 && !await back.evaluate(button => button === document.activeElement); i++) {
+  for (const name of [
+    'Stop',
+    'Beat 1, quarter note',
+    'Beat 2, quarter rest',
+    'Beat 3, quarter note',
+    'Beat 4, quarter rest',
+    'Practice rhythm symbols',
+    'Beat 1, C4',
+    'Beat 3, C4',
+    'Back to pitch lesson',
+  ]) {
     await page.keyboard.press('Tab');
+    await expect(lesson.getByRole('button', { name, exact: true })).toBeFocused();
   }
-  await expect(back).toBeFocused();
   await page.locator('#open-rhythm').evaluate(button => {
     const rhythm = document.querySelector<HTMLElement>('#rhythm-lesson')!;
     button.addEventListener('focus', () => {

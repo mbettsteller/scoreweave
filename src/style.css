@@ -60,7 +60,8 @@ section {
 }
 
 #staff-art svg,
-#rhythm-staff-art svg {
+#rhythm-staff-art svg,
+#pitch-change-staff-art svg {
   display: block;
 }
 
@@ -203,6 +204,35 @@ a {
 
 #rhythm-prediction-choices label,
 #rhythm-swap-actions button { min-height: 44px; }
+
+#pitch-change {
+  padding-inline: 0;
+  border-width: 1px 0 0;
+  border-radius: 0;
+}
+
+#pitch-change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#pitch-change-actions button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#pitch-change-staff .staff-note:disabled { border-color: transparent; }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 #question-staff,
 #rhythm-question-staff {
