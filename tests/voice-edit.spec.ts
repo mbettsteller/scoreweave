@@ -130,7 +130,8 @@ test.describe('German kept Voice Sound editing', () => {
       }
       return { trimmed, robotSideband };
     });
-    await page.locator('#demo-staff [data-note="7"][data-active]').waitFor({ state: 'attached' });
+    // Observe the start of the beat so the key press still falls within note seven.
+    await page.waitForFunction(() => document.querySelector('#demo-staff [data-note="7"][data-active]') !== null);
     await effect.getByRole('button', { name: 'Roboter' }).press('Space');
     await expect(currentNote).toHaveAttribute('data-note', '7');
     const heard = await listen;
