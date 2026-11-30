@@ -10,6 +10,7 @@ import { tuneCode } from './tune-code';
 import { setupTuneDrums } from './tune-drums';
 import { downloadTune } from './tune-export';
 import { setupTuneInstrumentPicker } from './tune-instrument-picker';
+import { setupTuneKeeper } from './tune-keeper';
 import type { VoiceSound } from './voice-sound';
 
 type EditKind = 'pitch' | 'switch';
@@ -53,6 +54,13 @@ export function setupTuneView(
   let lastEdit: { before: Tune; beat: number } | undefined;
   let pitchEditOpen = false;
   let comparison: Comparison | undefined;
+  const keeper = setupTuneKeeper(section, labels, copy.voiceKeeper, language, () => tune, score => {
+    tune = score;
+    selected = undefined;
+    clearEditHistory();
+    drawTune();
+    playTune();
+  });
   const changed = document.createElement('span');
   changed.className = 'tune-changed';
   changed.setAttribute('role', 'img');
@@ -170,6 +178,7 @@ export function setupTuneView(
     next[beat] = value;
     tune = next;
     audio.update(tune);
+    void keeper.update(beat, value);
     drawTune();
   }
 
@@ -239,6 +248,7 @@ export function setupTuneView(
   function close() {
     instruments.close();
     stopTune();
+    keeper.close();
   }
 
   back.addEventListener('click', () => {
@@ -261,6 +271,7 @@ export function setupTuneView(
     section.hidden = false;
     staff.parentElement!.scrollLeft = 0;
     document.title = `${labels.heading} · ScoreWeave`;
+    void keeper.open();
     drawTune();
     heading.focus();
     playTune();

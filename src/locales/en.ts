@@ -33,6 +33,12 @@ export const en = {
     after: 'After',
     code: 'Strudel code',
     changedBeat: (beat: string) => `Changed beat: ${beat}`,
+    keep: 'Keep',
+    kept: 'Kept tunes',
+    picture: (measures: string[][]) => `Measure 1: ${measures[0].join(', ')}. Measure 2: ${measures[1].join(', ')}.`,
+    full: 'Delete one to keep a new tune',
+    keepFailed: "Couldn't keep it on this device",
+    deleteFailed: "Couldn't delete the tune on this device",
   },
   drumLoop: {
     nextMeasure: 'Next measure',

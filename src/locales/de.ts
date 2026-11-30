@@ -34,6 +34,12 @@ export const de = {
     after: 'Nachher',
     code: 'Strudel-Code',
     changedBeat: (beat: string) => `Geänderter Schlag: ${beat}`,
+    keep: 'Behalten',
+    kept: 'Gespeicherte Melodien',
+    picture: (measures: string[][]) => `Takt 1: ${measures[0].join(', ')}. Takt 2: ${measures[1].join(', ')}.`,
+    full: 'Lösche eine Melodie, um eine neue zu behalten',
+    keepFailed: 'Die Melodie konnte auf diesem Gerät nicht gespeichert werden',
+    deleteFailed: 'Die Melodie konnte auf diesem Gerät nicht gelöscht werden',
   },
   drumLoop: {
     nextMeasure: 'Nächster Takt',
