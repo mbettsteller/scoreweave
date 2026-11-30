@@ -26,6 +26,8 @@ export const de = {
   tune: {
     heading: 'Schreibe eine Melodie',
     staff: 'Zwei Takte im Viervierteltakt',
+    drums: 'Schlagzeug',
+    noDrums: 'Ohne Schlagzeug',
     beat: (measure: number, beat: number, symbol: string) => `Takt ${measure}, Schlag ${beat}, ${symbol}`,
     rest: 'Pause',
     before: 'Vorher',

@@ -1,11 +1,15 @@
 export const beatsPerMeasure = 4;
 export const secondsPerBeat = 1;
 
-export const cMajorPitches = Array.from('CDEFGABC', (step, index) => {
-  const octave = index === 7 ? 5 : 4;
-  const name = step + octave;
-  return { step, octave, name, token: name.toLowerCase() };
-});
+const cMajorPitchNames = ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'] as const;
+export type CMajorPitch = typeof cMajorPitchNames[number];
+export const semitonesAboveC: Record<CMajorPitch, number> = {
+  C4: 0, D4: 2, E4: 4, F4: 5, G4: 7, A4: 9, B4: 11, C5: 12,
+};
+
+export const cMajorPitches = cMajorPitchNames.map(name => ({
+  step: name[0], octave: Number(name[1]), name, token: name.toLowerCase(),
+}));
 
 export const phrase = cMajorPitches.map((pitch, beat) => ({
   ...pitch,

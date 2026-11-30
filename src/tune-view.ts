@@ -6,12 +6,17 @@ import { drawTuneStaff } from './staff';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudio } from './tune-audio';
+import { setupTuneDrums } from './tune-drums';
+import { setupTuneInstrumentPicker } from './tune-instrument-picker';
 import { setupTuneKeeper } from './tune-keeper';
+import type { VoiceSound } from './voice-sound';
 
 type EditKind = 'pitch' | 'switch';
 type Comparison = 'before' | 'after';
 
-export function setupTuneView(copy: typeof en, language: string, backToDemo: () => void) {
+export function setupTuneView(
+  copy: typeof en, language: string, backToDemo: () => void, sessionVoice: () => VoiceSound | undefined,
+) {
   const section = document.querySelector<HTMLElement>('#tune')!;
   const heading = section.querySelector<HTMLElement>('#tune-heading')!;
   const editor = section.querySelector<HTMLElement>('#tune-editor')!;
@@ -109,6 +114,19 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
     active = beat;
     if (active !== undefined) controls[active].marker.setAttribute('data-active', '');
   });
+  const drums = setupTuneDrums(section.querySelector<HTMLFieldSetElement>('#tune-drums')!, copy, loop => {
+    audioStatus.textContent = '';
+    void audio.setDrumLoop(loop).catch(showAudioError);
+  });
+
+  const instruments = setupTuneInstrumentPicker(section, copy, sessionVoice, selection => {
+    void audio.selectInstrument(selection).catch(showAudioError);
+  });
+
+  function showAudioError(error: unknown) {
+    console.error('Tune playback failed', error);
+    audioStatus.textContent = copy.instrumentDemo.audioError;
+  }
 
   function drawTune() {
     const score = comparison === 'before' && lastEdit ? lastEdit.before : tune;
@@ -176,8 +194,7 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
     audioStatus.textContent = '';
     void audio.play(score, { once, onComplete: endComparison }).catch(error => {
       endComparison();
-      console.error('Tune playback failed', error);
-      audioStatus.textContent = copy.instrumentDemo.audioError;
+      showAudioError(error);
     });
   }
 
@@ -202,16 +219,27 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
   after.addEventListener('click', () => compare('after'));
   play.addEventListener('click', playTune);
   stop.addEventListener('click', stopTune);
-  back.addEventListener('click', () => {
+  function close() {
+    instruments.close();
     stopTune();
     keeper.close();
+  }
+
+  back.addEventListener('click', () => {
+    close();
+    drums.reset();
     section.hidden = true;
     backToDemo();
   });
-  window.addEventListener('pagehide', stopTune);
+  window.addEventListener('pagehide', close);
 
   function open() {
+    void audio.setDrumLoop();
+    void drums.open().then(kept => {
+      if (kept) return audio.prepareDrums();
+    });
     tune = freshTune();
+    instruments.open();
     selected = undefined;
     clearEditHistory();
     section.hidden = false;
