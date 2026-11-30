@@ -106,6 +106,7 @@ export function setupRhythmLesson() {
   function stopMeasure() {
     stopSound();
     highlight(-1);
+    pitchChange.clearPlayback();
   }
 
   function resetPrediction() {
@@ -127,17 +128,18 @@ export function setupRhythmLesson() {
   }
 
   const resetPractice = setupRhythmPractice(copy.practice, stopMeasure);
-  const resetPitchChange = setupPitchChange(copy, language);
+  const pitchChange = setupPitchChange(copy, language, () => highlight(-1));
   function open() {
     lesson.hidden = false;
     resetPractice();
     restoreStartingMeasure();
-    resetPitchChange();
+    pitchChange.reset();
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: 'start' });
     document.title = `${copy.heading} · ScoreWeave`;
   }
   function playMeasure(onComplete?: () => void) {
+    pitchChange.clearPlayback();
     status.textContent = '';
     highlight(-1);
     void playRhythmMeasure(highlight, measure, onComplete).catch(error => {

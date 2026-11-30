@@ -132,6 +132,11 @@ export const en = {
       instruction: 'Choose a note, then move it up or down.',
       up: 'Move note up',
       down: 'Move note down',
+      prompt: 'How does the second note compare to the first?',
+      comparisons: { higher: 'Higher', lower: 'Lower', same: 'Same' },
+      result: { higher: 'higher', lower: 'lower', same: 'the same' },
+      original: 'Hear the original',
+      changed: 'Hear my change',
       fresh: 'Try again',
     },
     practice: {
