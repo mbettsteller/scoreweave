@@ -22,6 +22,12 @@ export const en = {
     back: "Back to instrument demo",
     audioError: "Audio playback failed. Try again.",
   },
+  tune: {
+    heading: 'Write a tune',
+    staff: 'Two measures in 4/4',
+    beat: (measure: number, beat: number, symbol: string) => `Measure ${measure}, beat ${beat}, ${symbol}`,
+    rest: 'rest',
+  },
   drumLoop: {
     nextMeasure: 'Next measure',
     open: 'Build a beat',
