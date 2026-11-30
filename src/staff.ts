@@ -121,7 +121,19 @@ export function drawRhythmMeasure(container: HTMLDivElement, measure: RhythmMeas
   return symbols.map(symbolPosition);
 }
 
-export function drawTuneStaff(container: HTMLDivElement, measures: readonly RhythmMeasure[]) {
+export function drawTuneStaff(container: HTMLDivElement, measures: readonly RhythmMeasure[], measureWidth = 280) {
   container.replaceChildren();
-  return drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), 280);
+  return drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), measureWidth);
+}
+
+export function drawTunePicture(measures: readonly RhythmMeasure[]) {
+  const container = document.createElement('div');
+  drawTuneStaff(container, measures, 210);
+  const picture = container.querySelector('svg')!;
+  picture.style.removeProperty('width');
+  picture.style.removeProperty('height');
+  picture.setAttribute('viewBox', '0 24 440 96');
+  picture.setAttribute('height', '96');
+  picture.setAttribute('aria-hidden', 'true');
+  return picture;
 }

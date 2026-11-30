@@ -785,3 +785,28 @@ a {
   min-width: 44px;
   min-height: 44px;
 }
+
+.tune-keeper { margin: 0.75rem 0; }
+#tune-keep-status:empty { margin: 0; }
+
+#tune-kept:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.45rem 0;
+}
+
+#tune-kept button { padding: 0.15rem; }
+
+#tune-kept button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--selected);
+}
+
+#tune-kept svg {
+  display: block;
+  width: 180px;
+  max-width: 100%;
+  height: auto;
+  color: var(--ink);
+}
