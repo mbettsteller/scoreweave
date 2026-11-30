@@ -31,6 +31,7 @@ export const en = {
     rest: 'rest',
     before: 'Before',
     after: 'After',
+    code: 'Strudel code',
     changedBeat: (beat: string) => `Changed beat: ${beat}`,
   },
   drumLoop: {

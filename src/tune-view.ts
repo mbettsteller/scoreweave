@@ -6,7 +6,9 @@ import { drawTuneStaff } from './staff';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudio } from './tune-audio';
+import { tuneCode } from './tune-code';
 import { setupTuneDrums } from './tune-drums';
+import { downloadTune } from './tune-export';
 import { setupTuneInstrumentPicker } from './tune-instrument-picker';
 import type { VoiceSound } from './voice-sound';
 
@@ -29,6 +31,8 @@ export function setupTuneView(
   const stop = section.querySelector<HTMLButtonElement>('#tune-stop')!;
   const before = section.querySelector<HTMLButtonElement>('#tune-before')!;
   const after = section.querySelector<HTMLButtonElement>('#tune-after')!;
+  const code = section.querySelector<HTMLElement>('#tune-code code')!;
+  const exportSound = section.querySelector<HTMLButtonElement>('#tune-export')!;
   const back = section.querySelector<HTMLButtonElement>('#tune-back')!;
   const labels = copy.tune;
   heading.textContent = labels.heading;
@@ -40,6 +44,8 @@ export function setupTuneView(
   before.textContent = labels.before;
   after.textContent = labels.after;
   back.textContent = copy.instrumentDemo.back;
+  exportSound.textContent = copy.drumLoop.exportSound;
+  section.querySelector('#tune-code-heading')!.textContent = labels.code;
 
   let tune = freshTune();
   let selected: number | undefined;
@@ -109,10 +115,12 @@ export function setupTuneView(
   const drums = setupTuneDrums(section.querySelector<HTMLFieldSetElement>('#tune-drums')!, copy, loop => {
     audioStatus.textContent = '';
     void audio.setDrumLoop(loop).catch(showAudioError);
+    updateCode();
   });
 
   const instruments = setupTuneInstrumentPicker(section, copy, sessionVoice, selection => {
     void audio.selectInstrument(selection).catch(showAudioError);
+    updateCode();
   });
 
   function showAudioError(error: unknown) {
@@ -120,7 +128,12 @@ export function setupTuneView(
     audioStatus.textContent = copy.instrumentDemo.audioError;
   }
 
+  function updateCode() {
+    code.textContent = tuneCode(tune, instruments.selection(), drums.current());
+  }
+
   function drawTune() {
+    updateCode();
     const score = comparison === 'before' && lastEdit ? lastEdit.before : tune;
     const positions = drawTuneStaff(art, tuneMeasures(score));
     controls.forEach(({ marker, note, toggle }, beat) => {
@@ -205,6 +218,19 @@ export function setupTuneView(
     drawTune();
     playScore(version === 'before' ? lastEdit.before : tune, true);
   }
+
+  exportSound.addEventListener('click', async () => {
+    exportSound.disabled = true;
+    audioStatus.textContent = '';
+    try {
+      await downloadTune(tune, instruments.selection(), drums.current());
+    } catch (error) {
+      console.error('Tune export failed', error);
+      audioStatus.textContent = copy.drumLoop.exportFailed;
+    } finally {
+      exportSound.disabled = false;
+    }
+  });
 
   before.addEventListener('click', () => compare('before'));
   after.addEventListener('click', () => compare('after'));
