@@ -17,6 +17,7 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
   const score = view.querySelector<HTMLElement>('#backstage-score')!;
   const primary = view.querySelector<HTMLButtonElement>('#backstage-primary')!;
   const status = view.querySelector<HTMLElement>('#backstage-status')!;
+  const marimba = view.querySelector<HTMLButtonElement>('#backstage-marimba')!;
   const beats = Array.from(view.querySelectorAll('.backstage-beats i'));
   let phase: Phase = 'idle';
   let selection: MelodySelection | undefined;
@@ -82,11 +83,17 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     const recording = phase === 'recording';
     const starting = phase === 'starting';
     const playing = phase === 'playing';
-    heading.textContent = waiting ? copy.opening : recording ? copy.recording : selection ? copy.voiceOnBeat : copy.heading;
-    invitation.textContent = waiting ? copy.permission : recording ? copy.sing : selection ? copy.hearVoice : copy.invitation;
+    const marimbaSelected = selection?.instrument === 'marimba';
+    const melodyHeading = marimbaSelected ? copy.marimbaOnBeat : copy.voiceOnBeat;
+    const melodyInvitation = marimbaSelected ? copy.hearMarimba : copy.hearVoice;
+    heading.textContent = waiting ? copy.opening : recording ? copy.recording : selection ? melodyHeading : copy.heading;
+    invitation.textContent = waiting ? copy.permission : recording ? copy.sing : selection ? melodyInvitation : copy.invitation;
     primary.textContent = waiting ? voiceSound.opening : recording ? copy.capturing : starting ? copy.starting
       : playing ? copy.stop : phase === 'stopped' ? copy.replay : copy.record;
     primary.setAttribute('aria-disabled', String(waiting || recording || starting));
+    marimba.hidden = phase !== 'idle' && !marimbaSelected;
+    marimba.textContent = marimbaSelected ? copy.record : copy.playMarimba;
+    marimba.setAttribute('aria-disabled', String(waiting || recording || starting));
   }
 
   function cancel() {
@@ -101,13 +108,14 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     render(selection ? 'stopped' : 'idle');
   }
 
-  async function play(next: MelodySelection) {
+  async function play(next: MelodySelection, message = '') {
     cancel();
     const attempt = new AbortController();
     operation = attempt;
     selection = next;
     if (next.voice) lastVoice = next.voice;
-    status.textContent = '';
+    status.textContent = message;
+    if (document.activeElement === marimba) primary.focus();
     render('starting');
     try {
       await audio.play(selection);
@@ -139,10 +147,10 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
       void play({ instrument: 'voice', voice: sound });
     } catch (error) {
       if (attempt.signal.aborted) return;
-      stop();
       if (error instanceof MicrophoneUnavailableError) {
-        status.textContent = voiceSound.microphoneUnavailable;
+        void play({ instrument: 'marimba' }, copy.microphoneFallback);
       } else {
+        stop();
         console.error('Backstage recording failed', error);
         status.textContent = instrumentDemo.audioError;
       }
@@ -155,6 +163,10 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     if (phase === 'playing') stop();
     else if (phase === 'stopped' && selection) void play(selection);
     else if (phase === 'idle') void record();
+  });
+  marimba.addEventListener('click', () => {
+    if (phase === 'idle') void play({ instrument: 'marimba' });
+    else if (selection?.instrument === 'marimba' && (phase === 'playing' || phase === 'stopped')) void record();
   });
   window.addEventListener('pagehide', stop);
 
