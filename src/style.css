@@ -764,6 +764,16 @@ a {
   pointer-events: none;
 }
 
+.tune-changed {
+  position: absolute;
+  width: 52px;
+  height: 52px;
+  transform: translate(-50%, -50%);
+  border: 2px dashed #184fae;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
 .tune-actions {
   display: flex;
   gap: 0.5rem;

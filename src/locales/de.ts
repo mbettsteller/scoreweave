@@ -28,6 +28,9 @@ export const de = {
     staff: 'Zwei Takte im Viervierteltakt',
     beat: (measure: number, beat: number, symbol: string) => `Takt ${measure}, Schlag ${beat}, ${symbol}`,
     rest: 'Pause',
+    before: 'Vorher',
+    after: 'Nachher',
+    changedBeat: (beat: string) => `Geänderter Schlag: ${beat}`,
   },
   drumLoop: {
     nextMeasure: 'Nächster Takt',
