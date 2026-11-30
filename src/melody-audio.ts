@@ -1,4 +1,5 @@
-import { demoMelody, demoSecondsPerBeat, semitonesAboveC } from './instrument-demo-score';
+import { writeMarimbaNote } from './marimba';
+import { demoMelody, demoSecondsPerBeat } from './instrument-demo-score';
 import { createOutputClock } from './output-clock';
 import { renderVoiceSound, type VoiceSound } from './voice-sound';
 import pianoUrl from './assets/demo-piano.wav?url';
@@ -189,33 +190,13 @@ export function startMelody(
   return { select, stop };
 }
 
-const marimbaGain = 0.75;
-const marimbaModes = [
-  { ratio: 1, amplitude: 0.59, decay: 0.134 },
-  { ratio: 4, amplitude: 0.32, decay: 0.041 },
-  { ratio: 9.9, amplitude: 0.17, decay: 0.017 },
-  { ratio: 15.4, amplitude: 0.045, decay: 0.006 },
-];
-
 function renderMarimba(context: BaseAudioContext, length: number) {
   const { sampleRate } = context;
   const buffer = context.createBuffer(1, length, sampleRate);
   const frames = buffer.getChannelData(0);
   for (const [index, { pitch, gate }] of demoMelody.entries()) {
     const start = Math.round(melodyTimeline[index].start * sampleRate);
-    const duration = clipTime(gate);
-    const count = Math.round(duration * sampleRate);
-    const fundamental = 440 * 2 ** ((semitonesAboveC[pitch] - 9) / 12);
-    // A wooden mallet strike gives way to the bar's fundamental as the higher modes decay.
-    for (let frame = 0; frame < count; frame++) {
-      const time = frame / sampleRate;
-      const envelope = Math.min(time / 0.0014, 1, (duration - time) / 0.025);
-      let sample = 0;
-      for (const { ratio, amplitude, decay } of marimbaModes) {
-        sample += amplitude * Math.sin(2 * Math.PI * fundamental * ratio * time) * Math.exp(-time / decay);
-      }
-      frames[start + frame] = marimbaGain * envelope * sample;
-    }
+    writeMarimbaNote(frames, start, sampleRate, pitch, clipTime(gate));
   }
   return buffer;
 }
