@@ -13,6 +13,7 @@ export const en = {
   backstage: {
     heading: 'Give the beat a voice.',
     invitation: 'Record one “ah”. Hear it play a melody with drums.',
+    playMarimba: 'Play with marimba',
     record: 'Record my voice',
     score: 'Your melody',
     opening: 'Allow your mic',
@@ -22,6 +23,9 @@ export const en = {
     sing: 'Hold an “ah” for two seconds.',
     voiceOnBeat: 'Your voice on the beat',
     hearVoice: 'Hear your sound change pitch.',
+    marimbaOnBeat: 'Marimba with drums',
+    hearMarimba: 'Follow the notes as they light up.',
+    microphoneFallback: 'Microphone access is unavailable. The marimba will play the melody.',
     starting: 'Getting the beat ready…',
     stop: 'Stop',
     replay: 'Play again',

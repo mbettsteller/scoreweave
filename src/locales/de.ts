@@ -14,6 +14,7 @@ export const de = {
   backstage: {
     heading: 'Gib dem Beat eine Stimme.',
     invitation: 'Sing ein „Ah“. Hör, wie es eine Melodie zum Beat spielt.',
+    playMarimba: 'Mit Marimba spielen',
     record: 'Meine Stimme aufnehmen',
     score: 'Deine Melodie',
     opening: 'Erlaube den Mikrofonzugriff',
@@ -23,6 +24,9 @@ export const de = {
     sing: 'Halte ein „Ah“ für zwei Sekunden.',
     voiceOnBeat: 'Deine Stimme zum Beat',
     hearVoice: 'Hör, wie sich die Tonhöhe deiner Stimme verändert.',
+    marimbaOnBeat: 'Marimba zum Beat',
+    hearMarimba: 'Folge den Noten, während sie aufleuchten.',
+    microphoneFallback: 'Kein Zugriff auf das Mikrofon. Die Marimba spielt die Melodie.',
     starting: 'Der Beat wird vorbereitet …',
     stop: 'Stopp',
     replay: 'Erneut abspielen',

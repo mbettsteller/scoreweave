@@ -114,6 +114,22 @@ body[data-view='backstage'] .brand::before {
   cursor: default;
 }
 
+#backstage-marimba {
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+#backstage-marimba[aria-disabled='true'] {
+  cursor: default;
+}
+
 #backstage-status {
   margin: 0.75rem 0 0;
 }
