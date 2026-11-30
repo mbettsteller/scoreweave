@@ -121,6 +121,13 @@ export const en = {
     stop: 'Stop',
     back: 'Back to pitch lesson',
     audioError: 'Audio playback failed. Try again.',
+    pitchChange: {
+      heading: 'Pitch change',
+      instruction: 'Choose a note, then move it up or down.',
+      up: 'Move note up',
+      down: 'Move note down',
+      fresh: 'Try again',
+    },
     practice: {
       start: 'Practice rhythm symbols',
       heading: 'Identify the symbol',

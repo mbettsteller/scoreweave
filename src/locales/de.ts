@@ -122,6 +122,13 @@ export const de = {
     stop: 'Stopp',
     back: 'Zurück zur Tonhöhenlektion',
     audioError: 'Die Wiedergabe ist fehlgeschlagen. Versuche es erneut.',
+    pitchChange: {
+      heading: 'Tonhöhe ändern',
+      instruction: 'Wähle eine Note und bewege sie nach oben oder unten.',
+      up: 'Note nach oben bewegen',
+      down: 'Note nach unten bewegen',
+      fresh: 'Erneut versuchen',
+    },
     practice: {
       start: 'Rhythmuszeichen üben',
       heading: 'Bestimme das Zeichen',

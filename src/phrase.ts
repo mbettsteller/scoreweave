@@ -1,14 +1,17 @@
 export const beatsPerMeasure = 4;
 export const secondsPerBeat = 1;
 
-export const phrase = Array.from('CDEFGABC', (step, beat) => {
-  const octave = beat === 7 ? 5 : 4;
+export const cMajorPitches = Array.from('CDEFGABC', (step, index) => {
+  const octave = index === 7 ? 5 : 4;
   const name = step + octave;
-  return {
-    step, octave, name, token: name.toLowerCase(),
-    start: beat * secondsPerBeat, end: (beat + 1) * secondsPerBeat,
-  };
+  return { step, octave, name, token: name.toLowerCase() };
 });
+
+export const phrase = cMajorPitches.map((pitch, beat) => ({
+  ...pitch,
+  start: beat * secondsPerBeat,
+  end: (beat + 1) * secondsPerBeat,
+}));
 
 export const measures = [phrase.slice(0, beatsPerMeasure), phrase.slice(beatsPerMeasure)];
 export const miniSource = '<' + measures.map(notes => '[' + notes.map(note => note.token).join(' ') + ']').join(' ') + '>';

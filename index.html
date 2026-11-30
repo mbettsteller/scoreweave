@@ -85,6 +85,21 @@
           <p id="rhythm-audio-status" role="status"></p>
           <pre><code id="rhythm-pattern"></code></pre>
           <p><button id="start-rhythm-practice" type="button"></button></p>
+          <section id="pitch-change" aria-labelledby="pitch-change-heading">
+            <h2 id="pitch-change-heading"></h2>
+            <p id="pitch-change-instruction"></p>
+            <div class="rhythm-score-scroll">
+              <div id="pitch-change-staff" class="staff" role="group">
+                <div id="pitch-change-staff-art" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div id="pitch-change-actions">
+              <button id="pitch-change-up" type="button">▲</button>
+              <button id="pitch-change-down" type="button">▼</button>
+              <button id="reset-pitch-change" type="button"></button>
+            </div>
+            <p id="pitch-change-note-status" class="visually-hidden" role="status"></p>
+          </section>
         </div>
         <div id="rhythm-practice" role="region" aria-labelledby="rhythm-practice-heading" hidden>
           <h2 id="rhythm-practice-heading"></h2>

@@ -5,6 +5,7 @@ import { languageFor } from './naming';
 import { rhythmMeasure, type RhythmMeasure } from './rhythm';
 import { drawRhythmMeasure } from './staff';
 import { setupRhythmPractice } from './rhythm-practice';
+import { setupPitchChange } from './pitch-change';
 
 export function setupRhythmLesson() {
   const language = languageFor(navigator.language);
@@ -126,10 +127,12 @@ export function setupRhythmLesson() {
   }
 
   const resetPractice = setupRhythmPractice(copy.practice, stopMeasure);
+  const resetPitchChange = setupPitchChange(copy, language);
   function open() {
     lesson.hidden = false;
     resetPractice();
     restoreStartingMeasure();
+    resetPitchChange();
     heading.focus();
     document.title = `${copy.heading} · ScoreWeave`;
   }

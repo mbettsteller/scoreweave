@@ -1,5 +1,9 @@
-export const middleC = { step: 'C', octave: 4, token: 'c4' };
+import { cMajorPitches } from './phrase';
 
-export type RhythmMeasure = readonly (typeof middleC | undefined)[];
+export type RhythmPitch = (typeof cMajorPitches)[number];
+
+export const middleC = cMajorPitches[0];
+
+export type RhythmMeasure = readonly (RhythmPitch | undefined)[];
 
 export const rhythmMeasure = [middleC, undefined, middleC, undefined] as const;
