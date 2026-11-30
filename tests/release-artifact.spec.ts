@@ -1,0 +1,63 @@
+import { createHash } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+
+const excludedPrograms = [
+  {
+    name: 'Kabelsalat sample generator',
+    marker: /registerProcessor\(\s*["']sample-generator["']/,
+    digest: '11afb4538fa72011731a7b60aa6bd786c5471f951666f70ad55c9a2ecd287364',
+  },
+  {
+    name: 'Kabelsalat recorder',
+    marker: /registerProcessor\(\s*["']recorder["']/,
+    digest: '4a96a4ec79cdf8cb814fa538d685c436baa31e034dff0462c83e19cb60733108',
+  },
+  {
+    name: 'Strudel REPL clock worker',
+    marker: /BroadcastChannel\(\s*["']strudeltick["']/,
+    digest: 'effd682665d000035c72c378e9b6338ab996c0a13d847910caaaef0fec20984a',
+  },
+];
+
+test('the served JavaScript includes the audio processor and excludes unused worklets and clock', async ({ page, request }) => {
+  const scripts = new Set<string>();
+  page.on('request', asset => {
+    if (asset.resourceType() === 'script') scripts.add(asset.url());
+  });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Instrument demo' })).toBeVisible();
+  expect(scripts.size).toBeGreaterThan(0);
+
+  const sources: string[] = [];
+  const digests: string[] = [];
+  for (const url of scripts) {
+    const asset = await request.get(url);
+    await expect(asset).toBeOK();
+    const source = await asset.text();
+    sources.push(source);
+    const inlineJavaScript = /data:(?:application|text)\/javascript(?:;charset=[^;,]+)?;base64,([A-Za-z0-9+/=]+)/gi;
+    for (const match of source.matchAll(inlineJavaScript)) {
+      const decoded = Buffer.from(match[1], 'base64');
+      digests.push(createHash('sha256').update(decoded).digest('hex'));
+      sources.push(decoded.toString('utf8'));
+    }
+  }
+
+  for (const { name, marker, digest } of excludedPrograms) {
+    expect.soft(sources.some(source => marker.test(source)), name + ' marker').toBe(false);
+    expect.soft(digests, name + ' digest').not.toContain(digest);
+  }
+  expect(sources.some(source => /registerProcessor\(\s*["']dough-processor["']/.test(source))).toBe(true);
+});
+
+test('the playtest page and robots.txt ask crawlers to stay away', async ({ page, request }) => {
+  await page.goto('/');
+  const directives = await page.locator('head meta[name="robots" i]').evaluateAll(
+    tags => tags.flatMap(tag => (tag.getAttribute('content') ?? '').toLowerCase().split(/[\s,]+/)),
+  );
+  expect.soft(directives).toEqual(expect.arrayContaining(['noindex', 'nofollow']));
+
+  const robots = await request.get('/robots.txt');
+  await expect(robots).toBeOK();
+  expect((await robots.text()).trim().split(/\r?\n/)).toEqual(['User-agent: *', 'Disallow: /']);
+});

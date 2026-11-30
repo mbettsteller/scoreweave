@@ -5,10 +5,11 @@ ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The lockfile records 
 | Runtime dependency | License and upstream notices |
 | --- | --- |
 | `@strudel/core` 1.2.6, `@strudel/mini` 1.2.6, `@strudel/draw` 1.2.6, `@strudel/webaudio` 1.3.0, `superdough` 1.3.0, `supradough` 1.2.4 | AGPL-3.0-or-later, © Strudel contributors. Each published package includes `LICENSE` and copyright notices in its source. [Strudel source](https://codeberg.org/uzu/strudel) |
-| `@kabelsalat/core` 0.4.0, `@kabelsalat/lib` and `@kabelsalat/web` 0.4.1 | AGPL-3.0-or-later. See `LICENSE` and the source notices. [Kabelsalat source](https://github.com/felixroos/kabelsalat) |
 | `vexflow` 5.11.0 | MIT, © 2023–2026 VexFlow contributors and © 2010–2022 Mohit Muthanna Cheppudira. See `LICENSE` and `AUTHORS.md`. [VexFlow source](https://github.com/vexflow/vexflow) |
 | `fraction.js` 5.3.4, `nanostores` 0.11.4 | MIT. See each package's `LICENSE`. |
 | `structured-clone-es` 1.0.0 | ISC. See `LICENSE.md` and VexFlow's `licenses/structured-clone-es.md`. |
+
+The lockfile also includes the optional [Kabelsalat runtime](https://github.com/felixroos/kabelsalat) for the Strudel REPL. The production build excludes this runtime and its bundled audio components.
 
 ## Generated browser helper
 
@@ -22,7 +23,7 @@ Vite 8.4.0 uses Rolldown 1.3.4 to emit the modulepreload polyfill, which adapts 
 
 ## Static distribution
 
-The lesson footer opens the [component credits and license index](public/notices/index.html). Vite copies this directory into every static build. It includes the SuperDough processor adaptations and reverb generator header, Kabelsalat worklet credits, the VexFlow author list and both font licenses with their reserved names. Review the index and accompanying license snapshots when updating the lockfile.
+The lesson footer opens the [component credits and license index](public/notices/index.html). Vite copies this directory into every static build. It includes the SuperDough processor adaptations and reverb generator header, the VexFlow author list and both font licenses with their reserved names. Review the index and accompanying license snapshots when updating the lockfile.
 
 ## Instrument demo audio and illustrations
 
