@@ -170,7 +170,7 @@ test.describe('German kept Voice Sounds', () => {
 
     const other = await context.newPage();
     await installVoiceMicrophone(other);
-    await other.goto('/');
+    await gotoInstrumentDemo(other);
     await other.bringToFront();
     await other.getByRole('button', { name: 'Meine Stimme', exact: true }).tap();
     await other.getByRole('button', { name: 'Verwenden' }).tap();

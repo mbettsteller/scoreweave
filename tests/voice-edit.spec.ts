@@ -161,7 +161,7 @@ test('keeps both the trim and the effect when two tabs edit the same Voice Sound
   await button('Edit').press('Enter');
 
   const other = await context.newPage();
-  await other.goto('/');
+  await gotoInstrumentDemo(other);
   await other.getByRole('group', { name: 'Kept voices' }).getByRole('button', { name: 'Cat' }).press('Space');
   await other.getByRole('button', { name: 'Edit', exact: true }).press('Enter');
 
@@ -200,7 +200,7 @@ test('a stale editor cannot overwrite a Voice Sound kept under the same picture 
 
   const other = await context.newPage();
   await installVoiceMicrophone(other);
-  await other.goto('/');
+  await gotoInstrumentDemo(other);
   const otherButton = (name: string) => other.getByRole('button', { name, exact: true });
   const otherCat = other.getByRole('group', { name: 'Kept voices' }).getByRole('button', { name: 'Cat' });
   await otherCat.press('Space');
