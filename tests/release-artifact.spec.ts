@@ -25,7 +25,7 @@ test('the served JavaScript includes the audio processor and excludes unused wor
     if (asset.resourceType() === 'script') scripts.add(asset.url());
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Instrument demo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Record my voice' })).toBeVisible();
   expect(scripts.size).toBeGreaterThan(0);
 
   const inventory = await request.get('/release-javascript.json');

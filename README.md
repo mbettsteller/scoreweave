@@ -2,11 +2,13 @@
 
 ScoreWeave is an independent music education project licensed under [AGPL-3.0-or-later](LICENSE). It uses [Strudel](https://strudel.cc/) for sound.
 
-ScoreWeave opens on a silent instrument demo. Press **Play** to hear and follow the four-measure melody on piano or marimba. Choose **Read three notes** to stop the music and name G, A and F on the same staff. A correct answer plays the note on your selected instrument. A wrong answer shows where the picked note sits so you can try again. **Back to the music** starts the demo again from the first measure.
+ScoreWeave opens in Backstage. Choose **Record my voice**, allow microphone access and sing one “ah” for two seconds. Your Voice Sound plays an eight-note Melody over a Drum Loop while the score highlights the sounding note. **Stop** silences both parts and **Play again** restarts them from the first beat. The microphone is released after capture. The take stays in memory and can be kept from the instrument demo.
 
-Choose **My voice** to record a short **Voice Sound**. Trim it, choose an effect, then use it to play the Melody or try the six keys. You can keep up to twelve Voice Sounds under different pictures, edit them later, or export them as WAV files. The browser keeps saved sounds in IndexedDB on this device. Sounds you leave unkept last until you reload or close the page. The demo starts on Piano each time you open the page.
+Backstage links to the instrument demo, beat builder, Tune and Exercises. In the **Instrument demo**, press **Play** to hear and follow the four-measure Melody. Choose **Read three notes** to stop the music and name G, A and F on the same staff. A correct answer plays the note on your selected instrument. A wrong answer shows where the picked note sits so you can try again. **Back to the music** starts the demo again from the first measure.
 
-The pitch and rhythm lessons open from the demo. Either lesson stops the demo and offers a way back.
+Choose **My voice** in the demo to record a short **Voice Sound**. Trim it, choose an effect, then use it to play the Melody or try the six keys. You can keep up to twelve Voice Sounds under different pictures, edit them later, or export them as WAV files. The browser keeps saved sounds in IndexedDB on this device. Sounds you leave unkept last until you reload or close the page. The demo starts on Piano on a fresh page and takes the current Voice Sound when you arrive directly from Backstage after recording.
+
+The pitch and rhythm lessons also open from the demo. Either lesson stops the demo and offers a way back.
 
 Audition any note from C4 to C5 on the staff or piano with a click, tap, Enter, or Space. The matching note, key and pattern token stay selected after an individual audition. Play phrase follows eight quarter notes across two measures, initially at 60 BPM. Choose 60, 90 or 120 BPM with the Tempo control. During playback, ScoreWeave estimates which beat you’ll hear next and applies the new tempo there if the audio engine can still adjust that beat. Otherwise the change waits for the next beat that can still be adjusted, if one remains. If the audio engine misses the deadline to schedule a note, you may hear a pause before the remaining notes resume at their intended spacing. Replay starts at the selected tempo. Stop clears the selection and silences playback.
 

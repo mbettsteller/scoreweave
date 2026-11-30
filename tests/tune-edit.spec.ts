@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { drumOutputSteps, drumOutputStepTone, expectPianoPitch, expectSilentOutput, observeOutput } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('opens a fresh piano Tune and returns to a stopped demonstration', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'Play', exact: true }).press('Enter');
   await expect(demo.locator('[data-active]')).toBeVisible();
@@ -38,7 +39,7 @@ test('opens a fresh piano Tune and returns to a stopped demonstration', async ({
 
 test('highlights an edited pitch once the matching note is heard', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   const tune = page.getByRole('region', { name: 'Write a tune' });
   const note = tune.getByRole('button', { name: /^Measure 1, beat 1,/ });
@@ -60,7 +61,7 @@ test('highlights an edited pitch once the matching note is heard', async ({ page
 
 test('edits the next Measure without reattacking or starting the Tune over', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   const tune = page.getByRole('region', { name: 'Write a tune' });
   await expect(tune.locator('[data-beat="1"][data-active]')).toBeVisible();
@@ -105,7 +106,7 @@ test.describe('German Tune with touch and reduced motion', () => {
 
   test('chooses and switches notes in the second Measure', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Schreibe eine Melodie' }).tap();
     const tune = page.getByRole('region', { name: 'Schreibe eine Melodie' });
     await expect(tune).toHaveAttribute('lang', 'de');

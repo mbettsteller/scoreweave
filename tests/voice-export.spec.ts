@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 test('downloads the selected kept Voice Sound as a levelled C4 WAV with its trim', async ({ page }) => {
   await installVoiceMicrophone(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const exportVoice = page.getByRole('button', { name: 'Export', exact: true });
   await page.getByRole('button', { name: 'My voice', exact: true }).click();
   const start = page.getByRole('slider', { name: 'Start of sound' });
@@ -18,6 +19,8 @@ test('downloads the selected kept Voice Sound as a levelled C4 WAV with its trim
   await expect(cat).toHaveAttribute('aria-pressed', 'true');
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await expect(cat).toHaveAttribute('aria-pressed', 'false');
   await expect(exportVoice).toBeHidden();
   await cat.click();
@@ -67,7 +70,7 @@ test.describe('German Voice Sound export', () => {
 
   test('downloads an Echo tail with a German control and the English picture name', async ({ page }) => {
     await installVoiceMicrophone(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Meine Stimme', exact: true }).click();
     const start = page.getByRole('slider', { name: 'Anfang des Klangs' });
     await expect(start).toBeVisible();

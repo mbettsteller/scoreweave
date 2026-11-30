@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('opens the instrument demo without playing sound', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await expect(demo.getByRole('button', { name: 'Play' })).toBeVisible();
   const staff = demo.getByRole('img', { name: 'Four-measure melody in 4/4' });
@@ -16,7 +17,7 @@ test('opens the instrument demo without playing sound', async ({ page }) => {
 
 test('follows the sounding melody through all four measures and the repeat', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
 
   await page.evaluate(() => {
@@ -69,7 +70,7 @@ declare global {
 
 test('stops queued sound and restarts from the first melody note', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const play = demo.getByRole('button', { name: 'Play' });
   const stop = demo.getByRole('button', { name: 'Stop' });
@@ -93,7 +94,7 @@ test('stops queued sound and restarts from the first melody note', async ({ page
 test('keeps playing the melody when the main thread stalls', async ({ browserName, page }) => {
   test.skip(browserName !== 'chromium', 'Requires fresh analyser data inside the blocked main-thread turn.');
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
 
   await page.evaluate(() => {
     const staff = document.querySelector('#demo-staff')!;

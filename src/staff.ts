@@ -126,6 +126,22 @@ export function drawTuneStaff(container: HTMLDivElement, measures: readonly Rhyt
   return drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), measureWidth);
 }
 
+export function drawBackstageMeasure(container: HTMLDivElement, pitches: readonly WrittenPitch[], width: number) {
+  container.replaceChildren();
+  const renderer = new Renderer(container, Renderer.Backends.SVG);
+  renderer.resize(width, 72);
+  container.style.removeProperty('width');
+  const context = renderer.getContext();
+  context.setFillStyle('currentColor').setStrokeStyle('currentColor');
+  const stave = new Stave(4, -12, width - 8, { spacingBetweenLinesPx: 8 }).addClef('treble');
+  stave.setContext(context).draw();
+  const notes = pitches.map(pitch => quarterSymbol(pitch));
+  Formatter.FormatAndDraw(context, stave, notes);
+  const svg = container.querySelector('svg')!;
+  svg.setAttribute('viewBox', `0 0 ${width} 72`);
+  return notes.map(note => ({ element: note.getSVGElement()!, ...symbolPosition(note) }));
+}
+
 export function drawTunePicture(measures: readonly RhythmMeasure[]) {
   const container = document.createElement('div');
   drawTuneStaff(container, measures, 210);

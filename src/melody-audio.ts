@@ -1,5 +1,5 @@
 import { writeMarimbaNote } from './marimba';
-import { demoMelody, demoSecondsPerBeat } from './instrument-demo-score';
+import { demoMelody, demoSecondsPerBeat, type DemoPitch } from './instrument-demo-score';
 import { createOutputClock } from './output-clock';
 import { renderVoiceSound, type VoiceSound } from './voice-sound';
 import pianoUrl from './assets/demo-piano.wav?url';
@@ -15,9 +15,11 @@ function clipTime(beats: number) {
   return (frame % 2 === 0.5 ? Math.floor(frame) : Math.round(frame)) / sketchSampleRate;
 }
 
-export const melodyTimeline = demoMelody.map(({ beat, gate }) => {
+type TimedNote = { pitch: DemoPitch; start: number; end: number };
+
+export const melodyTimeline = demoMelody.map(({ pitch, beat, gate }) => {
   const start = clipTime(beat);
-  return { start, end: start + clipTime(gate) };
+  return { pitch, start, end: start + clipTime(gate) };
 });
 
 export async function loadClip(context: BaseAudioContext, url: string) {
@@ -26,34 +28,43 @@ export async function loadClip(context: BaseAudioContext, url: string) {
   return context.decodeAudioData(await response.arrayBuffer());
 }
 
-type MelodyBuffers = {
-  piano: AudioBuffer;
-  buffer: (selection: MelodySelection) => AudioBuffer | undefined;
-};
+type MelodyBuffers = ReturnType<typeof createMelodyBuffers>;
+
+export function createMelodyBuffers(
+  context: BaseAudioContext,
+  length: number,
+  timeline: readonly TimedNote[],
+  piano?: AudioBuffer,
+) {
+  let marimba: AudioBuffer | undefined;
+  const voices = new WeakMap<VoiceSound, AudioBuffer>();
+
+  return {
+    length,
+    timeline,
+    piano,
+    buffer({ instrument, voice }: MelodySelection) {
+      if (instrument === 'piano') return piano;
+      if (instrument === 'marimba') return marimba ??= renderMarimba(context, length, timeline);
+      if (!voice) return;
+      let buffer = voices.get(voice);
+      if (!buffer) {
+        buffer = renderVoiceMelody(context, length, timeline, voice);
+        voices.set(voice, buffer);
+      }
+      return buffer;
+    },
+  };
+}
 
 const loads = new WeakMap<BaseAudioContext, Promise<MelodyBuffers>>();
 
 export function loadMelody(context: BaseAudioContext) {
   let loading = loads.get(context);
   if (!loading) {
-    loading = loadClip(context, pianoUrl).then(piano => {
-      let marimba: AudioBuffer | undefined;
-      const voices = new WeakMap<VoiceSound, AudioBuffer>();
-      return {
-        piano,
-        buffer({ instrument, voice }: MelodySelection) {
-          if (instrument === 'piano') return piano;
-          if (instrument === 'marimba') return marimba ??= renderMarimba(context, piano.length);
-          if (!voice) return;
-          let buffer = voices.get(voice);
-          if (!buffer) {
-            buffer = renderVoiceMelody(context, piano.length, voice);
-            voices.set(voice, buffer);
-          }
-          return buffer;
-        },
-      };
-    }).catch(error => {
+    loading = loadClip(context, pianoUrl).then(piano =>
+      createMelodyBuffers(context, piano.length, melodyTimeline, piano),
+    ).catch(error => {
       loads.delete(context);
       throw error;
     });
@@ -74,7 +85,8 @@ export function startMelody(
   let selection = initial;
   const malletLoop = buffers.buffer({ instrument: 'marimba' })!;
   const initialVoiceLoop = initial.instrument === 'voice' ? buffers.buffer(initial) : undefined;
-  const rate = buffers.piano.duration / loopDuration;
+  const { length, timeline } = buffers;
+  const rate = length / context.sampleRate / loopDuration;
   const levels = {
     piano: context.createGain(),
     marimba: context.createGain(),
@@ -100,10 +112,8 @@ export function startMelody(
 
   setMelodyLevels(start);
   for (const level of Object.values(levels)) level.connect(destination);
-  const sources = [
-    startSource(buffers.piano, levels.piano),
-    startSource(malletLoop, levels.marimba),
-  ];
+  const sources = [startSource(malletLoop, levels.marimba)];
+  if (buffers.piano) sources.push(startSource(buffers.piano, levels.piano));
   const voiceSources = new Set<AudioBufferSourceNode>();
   function startVoice(buffer: AudioBuffer, at = start, offset = 0, repeats = true) {
     const source = startSource(buffer, levels.voice, at, offset, repeats);
@@ -120,11 +130,11 @@ export function startMelody(
   function nextOnset(rendered: number) {
     const cycle = Math.max(0, Math.floor((rendered - start) / loopDuration));
     const cycleStart = start + cycle * loopDuration;
-    const index = melodyTimeline.findIndex(note => cycleStart + note.start / rate > rendered);
+    const index = timeline.findIndex(note => cycleStart + note.start / rate > rendered);
     const cycleEnd = cycleStart + loopDuration;
     return index < 0
       ? { at: cycleEnd, offset: 0, index: 0, cycleEnd }
-      : { at: cycleStart + melodyTimeline[index].start / rate, offset: melodyTimeline[index].start, index, cycleEnd };
+      : { at: cycleStart + timeline[index].start / rate, offset: timeline[index].start, index, cycleEnd };
   }
 
   const pending: { at: number; instrument: DemoInstrument }[] = [];
@@ -138,7 +148,7 @@ export function startMelody(
     if (replacingVoice && (nextVoice?.effect === 'echo' || nextVoice?.effect === 'hall')) {
       // The first pass omits echoes of notes that this Voice Sound never played.
       while (onset.index > 0) {
-        firstPass = renderVoiceMelody(context, buffers.piano.length, nextVoice, onset.index);
+        firstPass = renderVoiceMelody(context, length, timeline, nextVoice, onset.index);
         if (context.currentTime < onset.at) break;
         firstPass = undefined;
         onset = nextOnset(context.currentTime);
@@ -172,7 +182,7 @@ export function startMelody(
     } else {
       while (pending[0]?.at <= time) soundingInstrument = pending.shift()!.instrument;
       const position = (time - start) % loopDuration * rate;
-      const index = melodyTimeline.findIndex(note => position >= note.start && position < note.end);
+      const index = timeline.findIndex(note => position >= note.start && position < note.end);
       follow?.(index < 0 ? undefined : { index, instrument: soundingInstrument });
     }
     frame = requestAnimationFrame(followOutput);
@@ -190,25 +200,25 @@ export function startMelody(
   return { select, stop };
 }
 
-function renderMarimba(context: BaseAudioContext, length: number) {
+function renderMarimba(context: BaseAudioContext, length: number, timeline: readonly TimedNote[]) {
   const { sampleRate } = context;
   const buffer = context.createBuffer(1, length, sampleRate);
   const frames = buffer.getChannelData(0);
-  for (const [index, { pitch, gate }] of demoMelody.entries()) {
-    const start = Math.round(melodyTimeline[index].start * sampleRate);
-    writeMarimbaNote(frames, start, sampleRate, pitch, clipTime(gate));
+  for (const { pitch, start, end } of timeline) {
+    writeMarimbaNote(frames, Math.round(start * sampleRate), sampleRate, pitch, end - start);
   }
   return buffer;
 }
 
-function renderVoiceMelody(context: BaseAudioContext, length: number, sound: VoiceSound, firstNote = 0) {
+function renderVoiceMelody(
+  context: BaseAudioContext, length: number, timeline: readonly TimedNote[], sound: VoiceSound, firstNote = 0,
+) {
   const { sampleRate } = context;
   const buffer = context.createBuffer(1, length, sampleRate);
   const frames = buffer.getChannelData(0);
 
-  for (let index = firstNote; index < demoMelody.length; index++) {
-    const { pitch } = demoMelody[index];
-    const { start, end } = melodyTimeline[index];
+  for (let index = firstNote; index < timeline.length; index++) {
+    const { pitch, start, end } = timeline[index];
     const noteFrames = renderVoiceSound(sound, sampleRate, pitch, end - start);
     const offset = Math.round(start * sampleRate);
     for (let frame = 0; frame < noteFrames.length && offset + frame < length; frame++) {

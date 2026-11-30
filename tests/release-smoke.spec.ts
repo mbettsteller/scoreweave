@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { gotoInstrumentDemo } from './navigation';
 
 test.use({ launchOptions: { ignoreDefaultArgs: ['--mute-audio'] } });
 
 test('plays the instrument demo aloud and opens Write a tune', async ({ browserName, page }) => {
   test.skip(browserName !== 'chromium', 'Uses Chromium’s audible-tab indicator.');
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await expect(demo.getByRole('heading', { name: 'Instrument demo' })).toBeVisible();
 

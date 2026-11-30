@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { expectPianoPitch, expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('leaving the demo for pitch by keyboard cancels its sound until replay', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const play = demo.getByRole('button', { name: 'Play', exact: true });
   const openPitch = demo.getByRole('button', { name: 'Open pitch lesson' });
@@ -44,7 +45,7 @@ test.describe('German touch navigation', () => {
 
   test('leaving the demo for rhythm by touch cancels its sound until replay', async ({ page }) => {
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
     const play = demo.getByRole('button', { name: 'Abspielen' });
     const openRhythm = demo.getByRole('button', { name: 'Rhythmuslektion öffnen' });

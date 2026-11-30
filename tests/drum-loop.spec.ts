@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { drumOutputSteps, expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('opening Build a beat replaces the demo with a fresh kick loop', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const open = demo.getByRole('button', { name: 'Build a beat' });
   await demo.getByRole('button', { name: 'Play', exact: true }).press('Space');
@@ -51,7 +52,7 @@ test('a cold clap sample does not delay the first guided kick', async ({ page })
     await route.continue();
   });
 
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   try {
     const drums = page.getByRole('region', { name: 'Build a beat' });
@@ -72,7 +73,7 @@ test.describe('German touch guide with reduced motion', () => {
   test('each line starts at the next measure and lights up where it sounds', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await observeOutput(page, true);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
     await demo.getByRole('button', { name: 'Baue einen Beat' }).tap();
 

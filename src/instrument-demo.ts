@@ -248,11 +248,15 @@ export function setupInstrumentDemo() {
     chooseVoice.focus();
     void record();
   });
+  function useVoiceSound(sound: VoiceSound) {
+    currentVoice = sound;
+    keeper.setCurrent(sound);
+    selectInstrument('voice');
+  }
+
   useVoice.addEventListener('click', () => {
     if (voicePanel.kind !== 'draft') return;
-    currentVoice = voicePanel.sound;
-    keeper.setCurrent(currentVoice);
-    selectInstrument('voice');
+    useVoiceSound(voicePanel.sound);
     chooseVoice.focus();
     playDemo();
   });
@@ -425,5 +429,5 @@ export function setupInstrumentDemo() {
     demo.hidden = true;
   }
 
-  return { open, close, voiceSound: () => currentVoice };
+  return { open, close, useVoiceSound, voiceSound: () => currentVoice };
 }

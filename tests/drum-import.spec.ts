@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { drumOutputSteps, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 test('keeps and plays a handwritten Drum Loop after the learner chooses a picture', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const open = page.getByRole('button', { name: 'Build a beat' });
   await open.press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
@@ -35,6 +36,8 @@ test('keeps and plays a handwritten Drum Loop after the learner chooses a pictur
   await expect.poll(() => outputPitch(page), { intervals: [20, 40], timeout: 3500 }).toBeGreaterThan(0);
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await open.press('Enter');
   await expect(skip).toBeVisible();
   await dog.press('Space');
@@ -69,7 +72,7 @@ test('a valid import takes over the picture picker even while Keep reads storage
       return bytes;
     };
   });
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
   await page.evaluate(() => sessionStorage.setItem('hold-keep', 'true'));
@@ -90,7 +93,7 @@ test('a valid import takes over the picture picker even while Keep reads storage
 });
 
 test('imports an exported Drum Loop under a new picture', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const open = page.getByRole('button', { name: 'Build a beat' });
   await open.press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
@@ -142,7 +145,7 @@ const invalidFiles = [
 for (const { name, buffer } of invalidFiles) {
   test(`rejects ${name} while the current Drum Loop plays`, async ({ page }) => {
     await observeOutput(page, true);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
     const drums = page.getByRole('region', { name: 'Build a beat' });
     await drumOutputSteps(page, 0, 1);
@@ -165,7 +168,7 @@ test.describe('German touch import', () => {
   test.use({ locale: 'de-DE', hasTouch: true, viewport: { width: 390, height: 720 } });
 
   test('a full collection keeps the current selection and does not load the imported file', async ({ page }) => {
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Baue einen Beat' }).tap();
     const drums = page.getByRole('region', { name: 'Baue einen Beat' });
     const keep = drums.getByRole('button', { name: 'Behalten', exact: true });

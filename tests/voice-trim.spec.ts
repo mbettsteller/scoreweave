@@ -2,6 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { observeVoiceOutput, voiceDuration } from './voice-output';
 import { expectSilentOutput, observeOutput } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 async function position(handle: Locator) {
   const bounds = (await handle.boundingBox())!;
@@ -12,7 +13,7 @@ test('dragging the end handle previews the shorter Voice Sound and dragging it b
   await installVoiceMicrophone(page);
   await observeOutput(page);
   await observeVoiceOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'My voice', exact: true }).click();
 
   const start = page.getByRole('slider', { name: 'Start of sound' });
@@ -52,7 +53,7 @@ test('the keyboard moves the start handle and enforces the minimum Voice Sound t
   await installVoiceMicrophone(page);
   await observeOutput(page);
   await observeVoiceOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'My voice', exact: true }).click();
 
   const start = page.getByRole('slider', { name: 'Start of sound' });
@@ -85,7 +86,7 @@ test.describe('German touch controls', () => {
     await installVoiceMicrophone(page);
     await observeOutput(page);
     await observeVoiceOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Meine Stimme', exact: true }).tap();
 
     const start = page.getByRole('slider', { name: 'Anfang des Klangs' });

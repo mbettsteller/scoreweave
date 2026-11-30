@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { drumOutputStepTone, drumOutputSteps, expectPianoPitch, expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 test('the Melody is optional over the Drum Loop and stops on returning to the demo', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
@@ -43,7 +44,7 @@ test('cold Melody waits for its buffer while the kick starts and joins at the ne
     await route.continue();
   });
 
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
   const melody = drums.getByRole('checkbox', { name: 'Melody' });
@@ -84,7 +85,7 @@ async function hearVoiceOverDrums(page: Page) {
 test('the Drum Loop plays a session Voice Sound and finds the kept sound again after reload', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'My voice', exact: true }).press('Space');
   await demo.getByRole('button', { name: 'Use it' }).press('Enter');
@@ -98,6 +99,8 @@ test('the Drum Loop plays a session Voice Sound and finds the kept sound again a
   await expect(demo.getByRole('group', { name: 'Kept voices' })).toBeVisible();
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await expect(demo.getByRole('radio', { name: 'Piano' })).toBeChecked();
   await hearVoiceOverDrums(page);
   expect(await page.evaluate(() => window.voiceMicrophoneTracks)).toEqual([]);
@@ -108,7 +111,7 @@ test.describe('German touch Melody controls', () => {
 
   test('Marimba enters on a kick at the next measure and leaves on a later measure', async ({ page }) => {
     await observeOutput(page, true);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Baue einen Beat' }).tap();
     const drums = page.getByRole('region', { name: 'Baue einen Beat' });
     const melody = drums.getByRole('checkbox', { name: 'Melodie' });

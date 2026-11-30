@@ -18,7 +18,8 @@ Vite 8.4.0 uses Rolldown 1.3.4 to emit the modulepreload polyfill, which adapts 
 ## Assets used in the lesson
 
 - The `vexflow/bravura` entry embeds Bravura for music glyphs and Academico regular and bold for text. Both are under SIL Open Font License 1.1. Their copyright and license texts are shipped by VexFlow in `licenses/Bravura.txt` and `licenses/Academico.txt`. The treble clef and notehead are Bravura glyphs. [VexFlow font packages](https://github.com/vexflow/vexflow-fonts)
-- The piano key is drawn with CSS. Interface text uses system fonts.
+- The piano key is drawn with CSS. Interface text uses system fonts. The Backstage wordmark and headings use Barlow Condensed Black by Jeremy Tribby, distributed as WOFF2 under the [SIL Open Font License 1.1](public/notices/Barlow-Condensed.txt).
+- The Backstage microphone artwork was generated for ScoreWeave with Visual (asset `ddad8fe3bd93e85ffd229c5e020d04ac`). ScoreWeave converted the approved artwork to monochrome WebP.
 - The pitch and rhythm lessons use Alexander Holm’s *Salamander Grand Piano V3* velocity-8 recordings (C4, D♯4, F♯4, A4 and C5) under CC BY 3.0. ScoreWeave converted the recordings to 22,050 Hz mono, cropped them to 0.9 seconds with a 120 ms fade, and padded them to one second. Strudel transposes the closest recording for each written pitch. The C4 asset is shared with the instrument demo's stem generator. [Pinned recordings](https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38/piano) · [Upstream attribution](https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 ## Static distribution
