@@ -1,3 +1,4 @@
+import { drumMeasureDuration } from './drum-loop';
 import { beatsPerMeasure } from './phrase';
 import { middleC, type RhythmPitch } from './rhythm';
 
@@ -5,8 +6,7 @@ export type TuneBeat = { readonly pitch: RhythmPitch; readonly rest: boolean };
 export type Tune = readonly TuneBeat[];
 
 export const tuneBeatCount = 2 * beatsPerMeasure;
-export const tuneBeatDuration = 60 / 112;
-export const tuneMeasureDuration = tuneBeatDuration * beatsPerMeasure;
+export const tuneBeatDuration = drumMeasureDuration / beatsPerMeasure;
 export const tuneDuration = tuneBeatDuration * tuneBeatCount;
 
 export function freshTune(): Tune {

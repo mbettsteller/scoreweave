@@ -10,7 +10,7 @@ test('opens a fresh piano Tune and returns to a stopped demonstration', async ({
 
   await demo.getByRole('button', { name: 'Write a tune' }).press('Enter');
   const tune = page.getByRole('region', { name: 'Write a tune' });
-  await expect(tune.getByRole('heading')).toBeFocused();
+  await expect(tune.getByRole('heading', { name: 'Write a tune' })).toBeFocused();
   await expect(demo).toBeHidden();
   await expect(demo.locator('[data-active]')).toHaveCount(0);
   await expect(tune.getByRole('button', { name: /^Measure [12], beat [1-4], C4$/ })).toHaveCount(8);
@@ -19,7 +19,7 @@ test('opens a fresh piano Tune and returns to a stopped demonstration', async ({
   const firstBeat = tune.locator('[data-beat="1"][data-active]');
   await expect(firstBeat).toBeVisible();
   await tune.getByRole('switch', { name: 'Measure 1, beat 1, C4' }).press('Space');
-  await expect(firstBeat).toBeVisible();
+  expect(await firstBeat.count()).toBe(0);
   await expect(tune.getByRole('switch', { name: 'Measure 1, beat 1, rest' })).not.toBeChecked();
   await tune.getByRole('button', { name: 'Back to instrument demo' }).press('Enter');
   await expect(tune).toBeHidden();
@@ -34,6 +34,28 @@ test('opens a fresh piano Tune and returns to a stopped demonstration', async ({
   await expectSilentOutput(page);
   await tune.getByRole('button', { name: 'Play', exact: true }).press('Enter');
   await expectPianoPitch(page, 261.63);
+});
+
+test('highlights an edited pitch once the matching note is heard', async ({ page }) => {
+  await observeOutput(page, true);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+  const tune = page.getByRole('region', { name: 'Write a tune' });
+  const note = tune.getByRole('button', { name: /^Measure 1, beat 1,/ });
+  const firstBeat = tune.locator('[data-beat="1"][data-active]');
+  await note.press('Space');
+  await expect(firstBeat).toBeVisible();
+  await note.press('ArrowUp');
+  expect(await firstBeat.count()).toBe(0);
+  await expect(note).toHaveAccessibleName('Measure 1, beat 1, D4');
+
+  const initialC = await drumOutputStepTone(page, 0, 261.63);
+  const initialD = await drumOutputStepTone(page, 0, 293.66);
+  expect(initialC).toBeGreaterThan(initialD * 1.2);
+  const editedC = await drumOutputStepTone(page, 32, 261.63);
+  const editedD = await drumOutputStepTone(page, 32, 293.66);
+  expect(editedD).toBeGreaterThan(editedC * 1.2);
+  await expect(firstBeat).toBeVisible();
 });
 
 test('edits the next Measure without reattacking or starting the Tune over', async ({ page }) => {
@@ -86,6 +108,7 @@ test.describe('German Tune with touch and reduced motion', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Schreibe eine Melodie' }).tap();
     const tune = page.getByRole('region', { name: 'Schreibe eine Melodie' });
+    await expect(tune).toHaveAttribute('lang', 'de');
     const note = tune.getByRole('button', { name: /^Takt 2, Schlag 4,/ });
     const toggle = tune.getByRole('switch', { name: /^Takt 2, Schlag 4,/ });
     const up = tune.getByRole('button', { name: 'Note nach oben bewegen' });
