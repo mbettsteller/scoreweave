@@ -134,7 +134,8 @@ export function setupRhythmLesson() {
     resetPractice();
     restoreStartingMeasure();
     pitchChange.reset();
-    heading.focus();
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
     document.title = `${copy.heading} · ScoreWeave`;
   }
   function playMeasure(onComplete?: () => void) {

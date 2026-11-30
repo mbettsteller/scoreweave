@@ -140,8 +140,8 @@ openRhythmFromPitch.addEventListener('click', () => {
   stopPitch();
   rhythmOpenedFromPitch = true;
   returnFromRhythm.textContent = copy.rhythm.back;
-  rhythm.open();
   pitchLesson.hidden = pitchHeading.hidden = true;
+  rhythm.open();
 });
 openRhythmFromDemo.addEventListener('click', () => {
   demo.close();
