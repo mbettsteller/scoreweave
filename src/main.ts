@@ -6,6 +6,7 @@ import { drawStaff, revealStaffNote } from './staff';
 import { setupRhythmLesson } from './rhythm-lesson';
 import { setupInstrumentDemo } from './instrument-demo';
 import { setupDrumLoopView } from './drum-loop-view';
+import { setupTuneView } from './tune-view';
 import { de } from './locales/de';
 import { en } from './locales/en';
 import './style.css';
@@ -108,6 +109,13 @@ const openRhythmFromDemo = document.querySelector<HTMLButtonElement>('#demo-open
 const returnFromRhythm = document.querySelector<HTMLButtonElement>('#return-from-rhythm')!;
 const language = languageFor(navigator.language);
 const copy = language === 'de' ? de : en;
+const tune = setupTuneView(copy, language, demo.open);
+const openTune = document.querySelector<HTMLButtonElement>('#demo-open-tune')!;
+openTune.textContent = copy.tune.heading;
+openTune.addEventListener('click', () => {
+  demo.close();
+  tune.open();
+});
 
 openPitch.textContent = copy.instrumentDemo.openPitch;
 openDrumLoop.textContent = copy.drumLoop.open;

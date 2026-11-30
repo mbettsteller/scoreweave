@@ -44,7 +44,7 @@ function drawMeasures(container: HTMLDivElement, measures: StaveNote[][], width:
     if (index === 0) staff.addClef('treble').addTimeSignature('4/4');
     staff.setContext(context).draw();
     Formatter.FormatAndDraw(context, staff, notes, { autoBeam: beam });
-    return notes.filter(note => !note.isRest()).map(symbolPosition);
+    return notes.map(symbolPosition);
   });
 }
 
@@ -69,8 +69,10 @@ export function drawDemoStaff(
     if (symbol.duration === '8d') Dot.buildAndAttach([note], { all: true });
     return note;
   }));
-  const positions = drawMeasures(container, notes, 218, true);
-  const melody = notes.flat().filter(note => !note.isRest());
+  const allPositions = drawMeasures(container, notes, 218, true);
+  const allNotes = notes.flat();
+  const positions = allPositions.filter((_, index) => !allNotes[index].isRest());
+  const melody = allNotes.filter(note => !note.isRest());
 
   function drawGhost(index: number, step: string) {
     const asked = melody[index];
@@ -117,4 +119,9 @@ export function drawRhythmMeasure(container: HTMLDivElement, measure: RhythmMeas
   const symbols = measure.map(quarterSymbol);
   Formatter.FormatAndDraw(context, staff, symbols);
   return symbols.map(symbolPosition);
+}
+
+export function drawTuneStaff(container: HTMLDivElement, measures: readonly RhythmMeasure[]) {
+  container.replaceChildren();
+  return drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), 280);
 }

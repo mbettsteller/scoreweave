@@ -23,6 +23,12 @@ export const de = {
     back: "Zurück zur Instrumenten-Demo",
     audioError: "Die Wiedergabe ist fehlgeschlagen. Versuche es erneut.",
   },
+  tune: {
+    heading: 'Schreibe eine Melodie',
+    staff: 'Zwei Takte im Viervierteltakt',
+    beat: (measure: number, beat: number, symbol: string) => `Takt ${measure}, Schlag ${beat}, ${symbol}`,
+    rest: 'Pause',
+  },
   drumLoop: {
     nextMeasure: 'Nächster Takt',
     open: 'Baue einen Beat',

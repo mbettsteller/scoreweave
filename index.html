@@ -174,6 +174,7 @@
         <p id="demo-audio-status" role="status"></p>
         <div id="demo-activity-controls">
           <button id="demo-open-drums" type="button"></button>
+          <button id="demo-open-tune" type="button"></button>
           <button id="demo-open-reading" type="button"></button>
           <button id="demo-open-pitch" type="button"></button>
           <button id="demo-open-rhythm" type="button"></button>
@@ -228,6 +229,27 @@
         </div>
         <p id="drum-audio-status" role="status"></p>
         <button id="drum-back" type="button"></button>
+      </section>
+      <section id="tune" hidden aria-labelledby="tune-heading">
+        <h1 id="tune-heading" tabindex="-1"></h1>
+        <div id="tune-editor">
+          <div class="score-scroll">
+            <div class="staff" id="tune-staff" role="group">
+              <div id="tune-staff-art" aria-hidden="true"></div>
+            </div>
+          </div>
+          <div class="tune-actions">
+            <button id="tune-up" type="button">▲</button>
+            <button id="tune-down" type="button">▼</button>
+          </div>
+          <p id="tune-note-status" class="visually-hidden" role="status"></p>
+        </div>
+        <div class="tune-actions">
+          <button id="tune-play" type="button"></button>
+          <button id="tune-stop" type="button"></button>
+        </div>
+        <p id="tune-audio-status" role="status"></p>
+        <button id="tune-back" type="button"></button>
       </section>
       <footer>Sound powered by <a href="https://strudel.cc/">Strudel</a> · <a href="./notices/index.html">Licenses and credits</a></footer>
     </main>

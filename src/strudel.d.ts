@@ -27,7 +27,7 @@ declare module '@strudel/webaudio' {
   export function resetGlobalEffects(): void;
   export function registerSampleSource(sound: string, bank: string[] | Record<string, string[]>): void;
   export function getSampleInfo(value: unknown, bank: Record<string, string[]>): { url: string };
-  export function getSampleBuffer(value: unknown, bank: Record<string, string[]>): Promise<unknown>;
+  export function getSampleBuffer(value: unknown, bank: Record<string, string[]>): Promise<{ buffer: AudioBuffer; playbackRate: number }>;
   export function webaudioOutput(
     hap: Hap,
     deadline: number,
