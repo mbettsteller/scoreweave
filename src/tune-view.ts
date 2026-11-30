@@ -6,8 +6,12 @@ import { drawTuneStaff } from './staff';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudio } from './tune-audio';
+import { setupTuneInstrumentPicker } from './tune-instrument-picker';
+import type { VoiceSound } from './voice-sound';
 
-export function setupTuneView(copy: typeof en, language: string, backToDemo: () => void) {
+export function setupTuneView(
+  copy: typeof en, language: string, backToDemo: () => void, sessionVoice: () => VoiceSound | undefined,
+) {
   const section = document.querySelector<HTMLElement>('#tune')!;
   const heading = section.querySelector<HTMLElement>('#tune-heading')!;
   const editor = section.querySelector<HTMLElement>('#tune-editor')!;
@@ -86,6 +90,15 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
     if (active !== undefined) controls[active].marker.setAttribute('data-active', '');
   });
 
+  const instruments = setupTuneInstrumentPicker(section, copy, sessionVoice, selection => {
+    void audio.selectInstrument(selection).catch(showAudioError);
+  });
+
+  function showAudioError(error: unknown) {
+    console.error('Tune playback failed', error);
+    audioStatus.textContent = copy.instrumentDemo.audioError;
+  }
+
   function drawTune() {
     const positions = drawTuneStaff(art, tuneMeasures(tune));
     controls.forEach(({ marker, note, toggle }, beat) => {
@@ -122,23 +135,26 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
 
   function playTune() {
     audioStatus.textContent = '';
-    void audio.play(tune).catch(error => {
-      console.error('Tune playback failed', error);
-      audioStatus.textContent = copy.instrumentDemo.audioError;
-    });
+    void audio.play(tune).catch(showAudioError);
   }
 
   play.addEventListener('click', playTune);
   stop.addEventListener('click', audio.stop);
-  back.addEventListener('click', () => {
+  function close() {
+    instruments.close();
     audio.stop();
+  }
+
+  back.addEventListener('click', () => {
+    close();
     section.hidden = true;
     backToDemo();
   });
-  window.addEventListener('pagehide', audio.stop);
+  window.addEventListener('pagehide', close);
 
   function open() {
     tune = freshTune();
+    instruments.open();
     selected = undefined;
     section.hidden = false;
     staff.parentElement!.scrollLeft = 0;

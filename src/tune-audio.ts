@@ -1,48 +1,29 @@
 import { getAudioContext } from '@strudel/webaudio';
 import { createOutputClock } from './output-clock';
-import { loadPianoSample, pianoRelease } from './piano';
-import { cMajorPitches } from './phrase';
+import { prepareTuneInstrument, tunePiano, type TuneInstrument, type TuneNotes } from './tune-instruments';
 import { tuneBeatCount, tuneBeatDuration, type Tune } from './tune';
-import { createTuneTrack, nextTuneMeasure } from './tune-transport';
-
-export type TuneNotes = ReadonlyMap<string, Float32Array>;
-
-let pianoNotes: Promise<TuneNotes> | undefined;
-
-export function prepareTunePiano(context: AudioContext): Promise<TuneNotes> {
-  pianoNotes ??= Promise.all(cMajorPitches.map(async ({ token }) => {
-    const { buffer, playbackRate } = await loadPianoSample({ note: token });
-    const source = buffer.getChannelData(0);
-    const frames = new Float32Array(Math.round(tuneBeatDuration * context.sampleRate));
-    const step = playbackRate * buffer.sampleRate / context.sampleRate;
-    const fade = pianoRelease * context.sampleRate;
-    for (let frame = 0; frame < frames.length; frame++) {
-      const position = frame * step;
-      const before = Math.floor(position);
-      if (before >= source.length) break;
-      const fraction = position - before;
-      const sample = source[before] * (1 - fraction) + (source[before + 1] ?? 0) * fraction;
-      frames[frame] = sample * Math.min(1, (frames.length - 1 - frame) / fade);
-    }
-    return [token, frames] as const;
-  })).then(entries => new Map(entries)).catch(error => {
-    pianoNotes = undefined;
-    throw error;
-  });
-  return pianoNotes;
-}
+import { createTuneTrack, nextTuneBeat, nextTuneMeasure } from './tune-transport';
 
 export function renderTuneMelody(context: BaseAudioContext, tune: Tune, notes: TuneNotes, fromBeat = 0) {
   const framesPerBeat = tuneBeatDuration * context.sampleRate;
-  const buffer = context.createBuffer(1, Math.round((tuneBeatCount - fromBeat) * framesPerBeat), context.sampleRate);
+  const buffer = context.createBuffer(1, Math.round(tuneBeatCount * framesPerBeat), context.sampleRate);
   const output = buffer.getChannelData(0);
-  for (let beat = fromBeat; beat < tuneBeatCount; beat++) {
+  const releaseFrames = Math.round(0.012 * context.sampleRate);
+  let silence = output.length;
+  for (let beat = tuneBeatCount - 1; beat >= fromBeat; beat--) {
     const { pitch, rest } = tune[beat];
-    if (rest) continue;
+    const start = Math.round(beat * framesPerBeat);
+    if (rest) {
+      silence = start;
+      continue;
+    }
     const samples = notes.get(pitch.token)!;
-    const start = Math.round((beat - fromBeat) * framesPerBeat);
-    const length = Math.min(samples.length, output.length - start);
-    for (let frame = 0; frame < length; frame++) output[start + frame] += samples[frame];
+    const length = Math.min(samples.length, silence - start);
+    const fadeFrom = samples.length > length ? Math.max(0, length - releaseFrames) : length;
+    for (let frame = 0; frame < fadeFrom; frame++) output[start + frame] += samples[frame];
+    for (let frame = fadeFrom; frame < length; frame++) {
+      output[start + frame] += samples[frame] * (length - 1 - frame) / (length - fadeFrom);
+    }
   }
   return buffer;
 }
@@ -50,10 +31,11 @@ export function renderTuneMelody(context: BaseAudioContext, tune: Tune, notes: T
 interface TunePlayback {
   context: AudioContext;
   start: number;
-  notes: TuneNotes;
   output: GainNode;
   track: ReturnType<typeof createTuneTrack>;
   scores: { beat: number; tune: Tune }[];
+  notes: TuneNotes;
+  instrumentSwitch?: { beat: number; notes: TuneNotes };
 }
 
 export function createTuneAudio(onBeat: (beat?: number) => void) {
@@ -61,6 +43,9 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
   let frame = 0;
   let currentTune: Tune;
   let playback: TunePlayback | undefined;
+  let instrument = tunePiano;
+  let instrumentChange = 0;
+  let selectedNotes: TuneNotes | undefined;
 
   function stop() {
     generation++;
@@ -71,25 +56,46 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     onBeat();
   }
 
+  async function selectInstrument(selection: TuneInstrument) {
+    instrument = selection;
+    const request = ++instrumentChange;
+    const current = generation;
+    if (!playback) return;
+    let notes: TuneNotes;
+    try {
+      notes = await prepareTuneInstrument(playback.context, selection);
+    } catch (error) {
+      if (current !== generation || request !== instrumentChange) return;
+      throw error;
+    }
+    if (current !== generation || request !== instrumentChange || !playback) return;
+    selectedNotes = notes;
+    scheduleMelody(playback);
+  }
+
   async function play(tune: Tune) {
     stop();
     currentTune = tune;
     const current = generation;
     const context = getAudioContext();
     try {
-      const [notes] = await Promise.all([
-        prepareTunePiano(context),
-        context.state === 'running' ? undefined : context.resume(),
-      ]);
-      if (current !== generation) return;
+      const resume = context.state === 'running' ? undefined : context.resume();
+      let selection: TuneInstrument;
+      let notes: TuneNotes;
+      do {
+        selection = instrument;
+        [notes] = await Promise.all([prepareTuneInstrument(context, selection), resume]);
+        if (current !== generation) return;
+      } while (selection !== instrument);
 
+      selectedNotes = notes;
       const buffer = renderTuneMelody(context, currentTune, notes);
       const start = context.currentTime + 0.06;
       const output = context.createGain();
       output.connect(context.destination);
       const track = createTuneTrack(output, start);
       const scores = [{ beat: 0, tune: currentTune }];
-      playback = { context, start, notes, output, track, scores };
+      playback = { context, start, output, track, scores, notes };
       track.replace(0, buffer, tuneBeatCount);
 
       const outputTime = createOutputClock(context);
@@ -114,14 +120,60 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
   function update(tune: Tune) {
     currentTune = tune;
     if (!playback) return;
-    const { context, start, notes, track, scores } = playback;
-    const buffer = renderTuneMelody(context, tune, notes);
+    const { context, start, scores } = playback;
     const beat = nextTuneMeasure(start, context);
-    track.replace(beat, buffer, tuneBeatCount);
     const superseded = scores.findIndex(score => score.beat >= beat);
     if (superseded !== -1) scores.splice(superseded);
     scores.push({ beat, tune });
+    scheduleMelody(playback, beat);
   }
 
-  return { play, update, stop };
+  function scheduleMelody(audio: TunePlayback, scoreBeat = Infinity) {
+    const { context, start, track, scores } = audio;
+    const earliest = nextTuneBeat(start, context);
+    if (audio.instrumentSwitch && audio.instrumentSwitch.beat < earliest) {
+      audio.notes = audio.instrumentSwitch.notes;
+      audio.instrumentSwitch = undefined;
+    }
+    // A score edit can move the next onset. Recompute any switch that the audio clock can still change.
+    const previousSwitch = audio.instrumentSwitch;
+    audio.instrumentSwitch = undefined;
+    const scoreAt = (beat: number) => {
+      const next = scores.findIndex(score => score.beat > beat);
+      return scores.at(next === -1 ? -1 : next - 1)!.tune;
+    };
+    let instrumentBeat = Infinity;
+    if (selectedNotes && selectedNotes !== audio.notes) {
+      const end = Math.max(earliest, scores.at(-1)!.beat) + tuneBeatCount;
+      for (let beat = earliest; beat < end; beat++) {
+        if (scoreAt(beat)[beat % tuneBeatCount].rest) continue;
+        instrumentBeat = beat;
+        audio.instrumentSwitch = { beat, notes: selectedNotes };
+        break;
+      }
+    }
+    const firstChange = Math.min(scoreBeat, previousSwitch?.beat ?? Infinity, instrumentBeat);
+    if (!Number.isFinite(firstChange)) return;
+    const changes = new Set([firstChange]);
+    for (const { beat } of scores) if (beat > firstChange) changes.add(beat);
+    if (instrumentBeat > firstChange && Number.isFinite(instrumentBeat)) changes.add(instrumentBeat);
+    const handoffs = [...changes].sort((a, b) => a - b);
+    for (const [index, beat] of handoffs.entries()) {
+      const notes = audio.instrumentSwitch && instrumentBeat <= beat ? audio.instrumentSwitch.notes : audio.notes;
+      const tune = scoreAt(beat);
+      const position = beat % tuneBeatCount;
+      const hasTail = [...notes.values()].some(samples => samples.length > Math.round(tuneBeatDuration * context.sampleRate));
+      const firstBeat = hasTail ? position : 0;
+      const buffer = renderTuneMelody(context, tune, notes, firstBeat);
+      track.replace(beat, buffer, tuneBeatCount);
+
+      // A Voice Sound arriving mid-Tune must not start with reflections from notes it never played.
+      const repeat = beat + tuneBeatCount - position;
+      if (firstBeat > 0 && repeat < (handoffs[index + 1] ?? Infinity)) {
+        track.replace(repeat, renderTuneMelody(context, tune, notes), tuneBeatCount);
+      }
+    }
+  }
+
+  return { play, update, stop, selectInstrument };
 }

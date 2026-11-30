@@ -291,7 +291,7 @@ a {
   border-radius: 0.4rem;
 }
 
-.demo-instruments label {
+.demo-instruments label:not([hidden]) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;

@@ -1,4 +1,4 @@
-import { semitonesAboveC, type DemoPitch } from './instrument-demo-score';
+import { semitonesAboveC, type CMajorPitch } from './phrase';
 
 const peakLevel = 0.65;
 const echoReflections = [
@@ -68,7 +68,7 @@ export function prepareVoiceSound(samples: Float32Array<ArrayBuffer>, sampleRate
   return { samples: samples.map(sample => sample * gain), sampleRate, trimStart, trimEnd, effect: 'none' };
 }
 
-export function renderVoiceSound(sound: VoiceSound, sampleRate: number, pitch: DemoPitch = 'C4', gate = Infinity) {
+export function renderVoiceSound(sound: VoiceSound, sampleRate: number, pitch: CMajorPitch = 'C4', gate = Infinity) {
   const step = sound.sampleRate / sampleRate * 2 ** (semitonesAboveC[pitch] / 12);
   const count = Math.min(Math.floor((sound.trimEnd - sound.trimStart) / step), Math.round(gate * sampleRate));
   const frames = new Float32Array(count);
