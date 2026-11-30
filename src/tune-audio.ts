@@ -1,11 +1,20 @@
 import { getAudioContext } from '@strudel/webaudio';
 import type { DrumLoop } from './drum-loop';
-import { getDrumRenderer, prepareDrumMeasure } from './drum-measure';
+import { prepareDrumMeasure } from './drum-measure';
 import { createOutputClock } from './output-clock';
 import { beatsPerMeasure } from './phrase';
+import type { RhythmPitch } from './rhythm';
 import { prepareTuneInstrument, tunePiano, type TuneInstrument, type TuneNotes } from './tune-instruments';
 import { tuneBeatCount, tuneBeatDuration, type Tune } from './tune';
 import { createTuneTrack, nextTuneBeat, nextTuneMeasure } from './tune-transport';
+
+const melodyPeakLimit = 0.65;
+// Leave headroom even when the two tracks peak at the same time.
+const drumPeakLimit = 0.95 - melodyPeakLimit;
+
+export function prepareTuneDrumMeasure(context: AudioContext, loop: DrumLoop) {
+  return prepareDrumMeasure(context, loop, drumPeakLimit);
+}
 
 export function renderTuneMelody(context: BaseAudioContext, tune: Tune, notes: TuneNotes, fromBeat = 0) {
   const framesPerBeat = tuneBeatDuration * context.sampleRate;
@@ -28,6 +37,13 @@ export function renderTuneMelody(context: BaseAudioContext, tune: Tune, notes: T
       output[start + frame] += samples[frame] * (length - 1 - frame) / (length - fadeFrom);
     }
   }
+  // Reflections from consecutive Voice Sound notes can overlap.
+  let peak = 0;
+  for (const sample of output) peak = Math.max(peak, Math.abs(sample));
+  if (peak > melodyPeakLimit) {
+    const gain = melodyPeakLimit / peak;
+    for (let frame = 0; frame < output.length; frame++) output[frame] *= gain;
+  }
   return buffer;
 }
 
@@ -48,7 +64,9 @@ interface TunePlayback {
   instrumentSwitch?: { beat: number; notes: TuneNotes };
 }
 
-export function createTuneAudio(onBeat: (beat?: number) => void) {
+export type SoundingTuneNote = { beat: number; pitch: RhythmPitch };
+
+export function createTuneAudio(onNote: (note?: SoundingTuneNote) => void) {
   let generation = 0;
   let frame = 0;
   let currentTune: Tune;
@@ -56,8 +74,7 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
   let instrument = tunePiano;
   let instrumentChange = 0;
   let selectedNotes: TuneNotes | undefined;
-  let drumLoop: DrumLoop | undefined;
-  let drumRequest = 0;
+  let drumBuffer: AudioBuffer | undefined;
 
   function stop() {
     generation++;
@@ -66,7 +83,7 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     playback?.drums.stop();
     playback?.output.disconnect();
     playback = undefined;
-    onBeat();
+    onNote();
   }
 
   async function selectInstrument(selection: TuneInstrument) {
@@ -94,23 +111,20 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     try {
       const resume = context.state === 'running' ? undefined : context.resume();
       let notes: TuneNotes;
-      let drumBuffer: AudioBuffer | undefined;
       while (true) {
         const instrumentRevision = instrumentChange;
-        const drumRevision = drumRequest;
         try {
-          [notes, drumBuffer] = await Promise.all([
+          [notes] = await Promise.all([
             prepareTuneInstrument(context, instrument),
-            drumLoop ? prepareDrumMeasure(context, drumLoop) : undefined,
             resume,
           ]);
         } catch (error) {
           if (current !== generation) return;
-          if (instrumentRevision !== instrumentChange || drumRevision !== drumRequest) continue;
+          if (instrumentRevision !== instrumentChange) continue;
           throw error;
         }
         if (current !== generation) return;
-        if (instrumentRevision === instrumentChange && drumRevision === drumRequest) break;
+        if (instrumentRevision === instrumentChange) break;
       }
       selectedNotes = notes;
       const score = once ? tune : currentTune;
@@ -138,7 +152,8 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
           }
           while (scores[1]?.beat <= elapsedBeats) scores.shift();
           const beat = elapsedBeats % tuneBeatCount;
-          onBeat(scores[0].tune[beat].rest ? undefined : beat);
+          const { rest, pitch } = scores[0].tune[beat];
+          onNote(rest ? undefined : { beat, pitch });
         }
         frame = requestAnimationFrame(followOutput);
       }
@@ -208,24 +223,12 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     }
   }
 
-  async function setDrumLoop(loop?: DrumLoop) {
-    drumLoop = loop;
-    const requested = ++drumRequest;
-    const current = playback;
-    if (!current) return;
-    const { context, start, drums } = current;
-    try {
-      const buffer = loop ? await prepareDrumMeasure(context, loop) : undefined;
-      if (current !== playback || requested !== drumRequest) return;
-      drums.replace(nextTuneMeasure(start, context), buffer, beatsPerMeasure);
-    } catch (error) {
-      if (current === playback && requested === drumRequest) throw error;
-    }
+  function setDrumMeasure(buffer?: AudioBuffer) {
+    drumBuffer = buffer;
+    if (!playback) return;
+    const { context, start, drums } = playback;
+    drums.replace(nextTuneMeasure(start, context), buffer, beatsPerMeasure);
   }
 
-  function prepareDrums() {
-    return getDrumRenderer(getAudioContext()).prefetch();
-  }
-
-  return { play, update, stop, selectInstrument, setDrumLoop, prepareDrums };
+  return { play, update, stop, selectInstrument, setDrumMeasure };
 }

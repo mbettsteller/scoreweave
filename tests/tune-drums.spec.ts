@@ -39,7 +39,8 @@ test('changes kept Drum Loops and removes drums on the Tune’s next Measure', a
   const dog = drums.getByRole('radio', { name: 'Dog' });
   await expect(none).toBeChecked();
   await expect(cat).toBeVisible();
-  await expect(dog).toBeVisible();
+  await expect(dog).toBeEnabled();
+  await expect(cat).toBeEnabled();
 
   // The piano starts the observer's sixteenth-note grid at 112 BPM.
   expect(await drumOutputStepTone(page, 0, 261.63)).toBeGreaterThan(0.01);
@@ -59,7 +60,7 @@ test('changes kept Drum Loops and removes drums on the Tune’s next Measure', a
   expect(await attacks(16)).toEqual([2, 10]);
   const [firstClap] = await drumOutputSteps(page, 38, 1);
   expect(firstClap.attack).toBeGreaterThan(baseline[6].attack + 0.003);
-  await dog.press('ArrowRight');
+  await none.press('Space');
   await expect(none).toBeChecked();
 
   expect(await attacks(32)).toEqual([6, 14]);
@@ -99,12 +100,50 @@ test('Before and After start the selected Drum Loop with the Tune for two Measur
   }
 });
 
-test('uses an instrument chosen while the starting Drum Loop loads', async ({ page }) => {
+test('uses an instrument and Drum Loop chosen while the starting piano loads', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page, true);
   await page.goto('/');
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   await keepDrumLoop(page, 'Cat', '$: s("~ cp")');
+  await page.reload();
+
+  let releasePiano!: () => void;
+  const pianoReady = new Promise<void>(resolve => { releasePiano = resolve; });
+  await page.route(/\/piano-c4(?:-[^/]+)?\.wav$/, async route => {
+    await pianoReady;
+    await route.continue();
+  });
+
+  try {
+    await page.getByRole('button', { name: 'My voice', exact: true }).click();
+    await page.getByRole('button', { name: 'Use it', exact: true }).click();
+    await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+    const tune = page.getByRole('region', { name: 'Write a tune' });
+    await tune.getByRole('button', { name: 'Measure 1, beat 1, C4' }).press('Space');
+    const up = tune.getByRole('button', { name: 'Move note up' });
+    for (let i = 0; i < 4; i++) await up.press('Space');
+    await expect(tune.getByRole('button', { name: 'Measure 1, beat 1, G4' })).toBeVisible();
+    await tune.getByRole('radio', { name: 'Cat' }).check();
+    await tune.getByRole('radio', { name: 'My voice' }).check();
+    releasePiano();
+    await expect(tune.locator('[data-beat="1"][data-active]')).toBeVisible();
+    // The test microphone supplies a sine wave. The piano also has strong overtones.
+    const fundamental = await drumOutputStepTone(page, 0, 392);
+    const overtone = await drumOutputStepTone(page, 0, 784);
+    expect(fundamental).toBeGreaterThan(overtone * 8);
+    const [voiceOnly, , , , withClap] = await drumOutputSteps(page, 4, 5);
+    expect(withClap.attack).toBeGreaterThan(voiceOnly.attack + 0.003);
+  } finally {
+    releasePiano();
+  }
+});
+
+test('a cold kept Drum Loop becomes selectable in time for the next Measure', async ({ page }) => {
+  await observeOutput(page, true);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
+  await keepDrumLoop(page, 'Dog', '$: s("~ cp*2 ~ cp*2")');
   await page.reload();
 
   let releaseClap!: () => void;
@@ -115,25 +154,45 @@ test('uses an instrument chosen while the starting Drum Loop loads', async ({ pa
   });
 
   try {
-    await page.getByRole('button', { name: 'My voice', exact: true }).click();
-    await page.getByRole('button', { name: 'Use it', exact: true }).click();
     await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
-    const tune = page.getByRole('region', { name: 'Write a tune' });
+    const drums = page.getByRole('radiogroup', { name: 'Drums' });
+    const dog = drums.getByRole('radio', { name: 'Dog' });
+    const none = drums.getByRole('radio', { name: 'No drums' });
+    await expect(none).toBeChecked();
+    await expect(none).toBeEnabled();
+    await expect(dog).toBeDisabled();
     await expectPianoPitch(page, 261.63);
-    await tune.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
-    await tune.getByRole('button', { name: 'Measure 1, beat 1, C4' }).press('Space');
-    const up = tune.getByRole('button', { name: 'Move note up' });
-    for (let i = 0; i < 4; i++) await up.press('Space');
-    await expect(tune.getByRole('button', { name: 'Measure 1, beat 1, G4' })).toBeVisible();
-    await tune.getByRole('radio', { name: 'Cat' }).check();
-    await tune.getByRole('button', { name: 'Play', exact: true }).press('Enter');
-    await tune.getByRole('radio', { name: 'My voice' }).check();
+    await drumOutputSteps(page, 16, 1);
+    await expect(dog).toBeDisabled();
+
     releaseClap();
-    // The test microphone supplies a sine wave. The piano also has strong overtones.
-    const fundamental = await drumOutputStepTone(page, 0, 392);
-    const overtone = await drumOutputStepTone(page, 0, 784);
-    expect(fundamental).toBeGreaterThan(overtone * 8);
+    await expect(dog).toBeEnabled();
+    await dog.check();
+    const [pianoOnly] = await drumOutputSteps(page, 22, 1);
+    const [withClap] = await drumOutputSteps(page, 38, 1);
+    expect(withClap.attack).toBeGreaterThan(pianoOnly.attack + 0.003);
   } finally {
     releaseClap();
   }
+});
+
+test('retries preparing a kept Drum Loop after a sample request fails', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
+  await keepDrumLoop(page, 'Dog', '$: s("cp")');
+  await page.reload();
+  await page.route(/\/cp(?:-[^/]+)?\.wav$/, route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+
+  const tune = page.getByRole('region', { name: 'Write a tune' });
+  const dog = tune.getByRole('radio', { name: 'Dog' });
+  const error = tune.getByText('Audio playback failed. Try again.');
+  await expect(error).toBeVisible();
+  await expect(dog).toBeDisabled();
+  await expect(tune.getByRole('radio', { name: 'No drums' })).toBeChecked();
+
+  await tune.getByRole('button', { name: 'Play', exact: true }).press('Enter');
+  await expect(error).toBeHidden();
+  await dog.check();
+  await expect(dog).toBeChecked();
 });

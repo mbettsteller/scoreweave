@@ -5,7 +5,7 @@ import type { RhythmPitch } from './rhythm';
 import { drawTuneStaff } from './staff';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
-import { createTuneAudio } from './tune-audio';
+import { createTuneAudio, type SoundingTuneNote } from './tune-audio';
 import { tuneCode } from './tune-code';
 import { setupTuneDrums } from './tune-drums';
 import { downloadTune } from './tune-export';
@@ -20,6 +20,7 @@ export function setupTuneView(
   copy: typeof en, language: string, backToDemo: () => void, sessionVoice: () => VoiceSound | undefined,
 ) {
   const section = document.querySelector<HTMLElement>('#tune')!;
+  section.lang = language;
   const heading = section.querySelector<HTMLElement>('#tune-heading')!;
   const editor = section.querySelector<HTMLElement>('#tune-editor')!;
   const staff = editor.querySelector<HTMLElement>('#tune-staff')!;
@@ -50,6 +51,7 @@ export function setupTuneView(
 
   let tune = freshTune();
   let selected: number | undefined;
+  let sounding: SoundingTuneNote | undefined;
   let active: number | undefined;
   let lastEdit: { before: Tune; beat: number } | undefined;
   let pitchEditOpen = false;
@@ -114,17 +116,15 @@ export function setupTuneView(
     movePitch,
   });
 
-  const audio = createTuneAudio(beat => {
-    if (beat === active) return;
-    if (active !== undefined) controls[active].marker.removeAttribute('data-active');
-    active = beat;
-    if (active !== undefined) controls[active].marker.setAttribute('data-active', '');
+  const audio = createTuneAudio(note => {
+    sounding = note;
+    updateSoundingMarker(displayedTune());
   });
-  const drums = setupTuneDrums(section.querySelector<HTMLFieldSetElement>('#tune-drums')!, copy, loop => {
+  const drums = setupTuneDrums(section.querySelector<HTMLFieldSetElement>('#tune-drums')!, copy, buffer => {
     audioStatus.textContent = '';
-    void audio.setDrumLoop(loop).catch(showAudioError);
+    audio.setDrumMeasure(buffer);
     updateCode();
-  });
+  }, showAudioError);
 
   const instruments = setupTuneInstrumentPicker(section, copy, sessionVoice, selection => {
     void audio.selectInstrument(selection).catch(showAudioError);
@@ -136,13 +136,29 @@ export function setupTuneView(
     audioStatus.textContent = copy.instrumentDemo.audioError;
   }
 
+  function displayedTune() {
+    return comparison === 'before' && lastEdit ? lastEdit.before : tune;
+  }
+
   function updateCode() {
-    code.textContent = tuneCode(tune, instruments.selection(), drums.current());
+    code.textContent = tuneCode(displayedTune(), instruments.selection(), drums.current());
+  }
+
+  function updateSoundingMarker(score: Tune) {
+    let next: number | undefined;
+    if (sounding) {
+      const written = score[sounding.beat];
+      if (!written.rest && written.pitch.token === sounding.pitch.token) next = sounding.beat;
+    }
+    if (next === active) return;
+    if (active !== undefined) controls[active].marker.removeAttribute('data-active');
+    active = next;
+    if (active !== undefined) controls[active].marker.setAttribute('data-active', '');
   }
 
   function drawTune() {
     updateCode();
-    const score = comparison === 'before' && lastEdit ? lastEdit.before : tune;
+    const score = displayedTune();
     const positions = drawTuneStaff(art, tuneMeasures(score));
     controls.forEach(({ marker, note, toggle }, beat) => {
       const label = beatLabel(score, beat);
@@ -156,6 +172,7 @@ export function setupTuneView(
       toggle.setAttribute('aria-checked', String(!score[beat].rest));
       toggle.textContent = score[beat].rest ? '–' : '♪';
     });
+    updateSoundingMarker(score);
     changed.hidden = before.hidden = after.hidden = !lastEdit;
     if (lastEdit) {
       const { x, y } = positions[lastEdit.beat];
@@ -225,14 +242,14 @@ export function setupTuneView(
     if (!lastEdit) return;
     comparison = version;
     drawTune();
-    playScore(version === 'before' ? lastEdit.before : tune, true);
+    playScore(displayedTune(), true);
   }
 
   exportSound.addEventListener('click', async () => {
     exportSound.disabled = true;
     audioStatus.textContent = '';
     try {
-      await downloadTune(tune, instruments.selection(), drums.current());
+      await downloadTune(displayedTune(), instruments.selection(), drums.current());
     } catch (error) {
       console.error('Tune export failed', error);
       audioStatus.textContent = copy.drumLoop.exportFailed;
@@ -243,27 +260,28 @@ export function setupTuneView(
 
   before.addEventListener('click', () => compare('before'));
   after.addEventListener('click', () => compare('after'));
-  play.addEventListener('click', playTune);
+  play.addEventListener('click', () => {
+    playTune();
+    drums.prepareOptions();
+  });
   stop.addEventListener('click', stopTune);
   function close() {
     instruments.close();
     stopTune();
     keeper.close();
+    drums.reset();
   }
 
   back.addEventListener('click', () => {
     close();
-    drums.reset();
     section.hidden = true;
     backToDemo();
   });
   window.addEventListener('pagehide', close);
 
   function open() {
-    void audio.setDrumLoop();
-    void drums.open().then(kept => {
-      if (kept) return audio.prepareDrums();
-    });
+    audio.setDrumMeasure();
+    void drums.open();
     tune = freshTune();
     instruments.open();
     selected = undefined;

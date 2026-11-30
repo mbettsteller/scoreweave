@@ -11,7 +11,7 @@ async function downloadTune(page: Page, button: Locator) {
   return readFile(await download.path());
 }
 
-test('exports two Measures of the edited Tune during Before', async ({ page }) => {
+test('exports and shows two Measures of the Tune displayed during Before', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   const tune = page.getByRole('region', { name: 'Write a tune' });
@@ -19,7 +19,9 @@ test('exports two Measures of the edited Tune during Before', async ({ page }) =
   await tune.getByRole('switch', { name: 'Measure 1, beat 1, C4' }).press('Space');
   const before = tune.getByRole('button', { name: 'Before', exact: true });
   await before.press('Enter');
-  const wav = await downloadTune(page, tune.getByRole('button', { name: 'Export sound' }));
+  const code = tune.getByRole('region', { name: 'Strudel code' }).locator('code');
+  const exportSound = tune.getByRole('button', { name: 'Export sound' });
+  const wav = await downloadTune(page, exportSound);
   await expect(before).toHaveAttribute('aria-pressed', 'true');
 
   expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
@@ -35,18 +37,30 @@ test('exports two Measures of the edited Tune during Before', async ({ page }) =
   expect((wav.length - 44) / 2).toBe(Math.round(8 * 60 / 112 * rate));
 
   const secondBeat = 44 + 2 * Math.round(60 / 112 * rate);
-  expect(wav.subarray(44, secondBeat).every(byte => byte === 0)).toBe(true);
+  expect(wav.subarray(44, secondBeat).some(byte => byte !== 0)).toBe(true);
   expect(wav.subarray(secondBeat).some(byte => byte !== 0)).toBe(true);
+  await expect(code).toHaveText('$: note("<[c4 c4 c4 c4] [c4 c4 c4 c4]>").s("piano")');
+
+  await tune.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
+  await expect(code).toHaveText('$: note("<[~ c4 c4 c4] [c4 c4 c4 c4]>").s("piano")');
+  const edited = await downloadTune(page, exportSound);
+  expect(edited.subarray(44, secondBeat).every(byte => byte === 0)).toBe(true);
 });
 
-async function openTuneWithDrumsAndVoice(page: Page) {
+const chosenDrumCode = '$: s("bd*4")\n_$: s("~ sd")\n$: s("hh*8")\n$: s("~ ~ ~ cp")';
+
+async function openTuneWithDrumsAndVoice(page: Page, drumCode = chosenDrumCode) {
   await installVoiceMicrophone(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
-  await drums.getByRole('button', { name: 'Skip' }).press('Enter');
-  await drums.getByRole('button', { name: 'Line 2 enabled' }).press('Space');
-  await drums.getByRole('button', { name: 'Keep', exact: true }).press('Enter');
+  const choosingFile = page.waitForEvent('filechooser');
+  await drums.getByRole('button', { name: 'Import', exact: true }).press('Enter');
+  await (await choosingFile).setFiles({
+    name: 'drums.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(drumCode),
+  });
   await drums.getByRole('group', { name: 'Choose a picture' }).getByRole('button', { name: 'Cat' }).press('Enter');
   await expect(drums.getByRole('group', { name: 'Kept beats' }).getByRole('button', { name: 'Cat' })).toBeVisible();
 
@@ -57,6 +71,7 @@ async function openTuneWithDrumsAndVoice(page: Page) {
   await demo.getByRole('button', { name: 'Write a tune' }).press('Enter');
   const tune = page.getByRole('region', { name: 'Write a tune' });
   await tune.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
+  await expect(tune.getByRole('radio', { name: 'Cat' })).toBeEnabled();
 
   return tune;
 }
@@ -74,14 +89,13 @@ test('shows the edited Tune as Strudel code with every instrument and optional D
     ['Marimba', 'marimba'],
     ['My voice', 'my_voice'],
   ];
-  const drumCode = '\n$: s("bd*4")\n_$: s("~ sd")\n$: s("hh*8")\n$: s("~ ~ ~ cp")';
   for (const [label, sound] of instruments) {
     const melody = `$: note("<[c4 ~ d4 c4] [c4 c4 c4 c4]>").s("${sound}")`;
     await tune.getByRole('radio', { name: label, exact: true }).press('Space');
     await tune.getByRole('radio', { name: 'No drums' }).press('Space');
     await expect(code).toHaveText(melody);
     await tune.getByRole('radio', { name: 'Cat' }).press('Space');
-    await expect.poll(() => code.textContent()).toBe(melody + drumCode);
+    await expect.poll(() => code.textContent()).toBe(melody + '\n' + chosenDrumCode);
   }
   expect(await code.evaluate(element => element instanceof HTMLElement && element.isContentEditable)).toBe(false);
   await expect(tune.getByRole('button', { name: 'Export code' })).toHaveCount(0);
@@ -132,6 +146,24 @@ test('renders the chosen instrument and repeats the Drum Loop in the exported WA
     expect(wavPeak(mixed, downbeat, 70)).toBeGreaterThan(0.03);
   }
   expect(wavPeak(mixed, 1, 392)).toBeGreaterThan(0.02);
+});
+
+test('exports a Voice Sound with four clap lines below clipping', async ({ page }) => {
+  const fourClaps = Array.from({ length: 4 }, () => '$: s("cp ~ ~ ~")').join('\n');
+  const tune = await openTuneWithDrumsAndVoice(page, fourClaps);
+  await tune.getByRole('radio', { name: 'My voice' }).check();
+  const exportSound = tune.getByRole('button', { name: 'Export sound' });
+  const voice = await downloadTune(page, exportSound);
+  await tune.getByRole('radio', { name: 'Cat' }).check();
+  const mixed = await downloadTune(page, exportSound);
+
+  let peak = 0;
+  for (let offset = 44; offset < mixed.length; offset += 2) {
+    peak = Math.max(peak, Math.abs(mixed.readInt16LE(offset)));
+  }
+  expect(peak).toBeLessThan(32767);
+  expect(wavPeak(mixed, 1, 261.63)).toBeGreaterThan(0.15);
+  expect(mixed.equals(voice)).toBe(false);
 });
 
 test.describe('German touch controls', () => {
