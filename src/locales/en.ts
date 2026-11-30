@@ -29,6 +29,9 @@ export const en = {
     noDrums: 'No drums',
     beat: (measure: number, beat: number, symbol: string) => `Measure ${measure}, beat ${beat}, ${symbol}`,
     rest: 'rest',
+    before: 'Before',
+    after: 'After',
+    changedBeat: (beat: string) => `Changed beat: ${beat}`,
   },
   drumLoop: {
     nextMeasure: 'Next measure',

@@ -49,7 +49,13 @@ export function renderTuneMelody(context: BaseAudioContext, tune: Tune, notes: T
   return buffer;
 }
 
+interface TunePlayOptions {
+  once?: boolean;
+  onComplete?: () => void;
+}
+
 interface TunePlayback {
+  once: boolean;
   context: AudioContext;
   start: number;
   notes: TuneNotes;
@@ -77,7 +83,7 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     onBeat();
   }
 
-  async function play(tune: Tune) {
+  async function play(tune: Tune, { once = false, onComplete }: TunePlayOptions = {}) {
     stop();
     currentTune = tune;
     const current = generation;
@@ -90,9 +96,8 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
       if (current !== generation) return;
 
       let drumBuffer: AudioBuffer | undefined;
-      let requested = drumRequest;
       while (drumLoop) {
-        requested = drumRequest;
+        const requested = drumRequest;
         try {
           drumBuffer = await prepareDrumMeasure(context, drumLoop);
         } catch (error) {
@@ -102,14 +107,16 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
         if (requested === drumRequest) break;
         drumBuffer = undefined;
       }
-      const buffer = renderTuneMelody(context, currentTune, notes);
+      const score = once ? tune : currentTune;
+      const buffer = renderTuneMelody(context, score, notes);
       const start = context.currentTime + 0.06;
       const output = context.createGain();
       output.connect(context.destination);
-      const track = createTuneTrack(output, start);
-      const drums = createTuneTrack(output, start);
-      const scores = [{ beat: 0, tune: currentTune }];
-      playback = { context, start, notes, output, track, drums, scores };
+      const endBeat = once ? tuneBeatCount : undefined;
+      const track = createTuneTrack(output, start, endBeat);
+      const drums = createTuneTrack(output, start, endBeat);
+      const scores = [{ beat: 0, tune: score }];
+      playback = { once, context, start, notes, output, track, drums, scores };
       track.replace(0, buffer, tuneBeatCount);
       drums.replace(0, drumBuffer, beatsPerMeasure);
 
@@ -118,6 +125,11 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
         const now = outputTime();
         if (now !== undefined && now >= start) {
           const elapsedBeats = Math.floor((now - start) / tuneBeatDuration);
+          if (once && elapsedBeats >= tuneBeatCount) {
+            stop();
+            onComplete?.();
+            return;
+          }
           while (scores[1]?.beat <= elapsedBeats) scores.shift();
           const beat = elapsedBeats % tuneBeatCount;
           onBeat(scores[0].tune[beat].rest ? undefined : beat);
@@ -134,7 +146,7 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
 
   function update(tune: Tune) {
     currentTune = tune;
-    if (!playback) return;
+    if (!playback || playback.once) return;
     const { context, start, notes, track, scores } = playback;
     const buffer = renderTuneMelody(context, tune, notes);
     const beat = nextTuneMeasure(start, context);

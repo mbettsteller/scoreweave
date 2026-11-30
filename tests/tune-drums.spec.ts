@@ -72,3 +72,28 @@ test('changes kept Drum Loops and removes drums on the Tune’s next Measure', a
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   await expect(none).toBeChecked();
 });
+
+test('Before and After start the selected Drum Loop with the Tune for two Measures', async ({ page }) => {
+  await observeOutput(page, true);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
+  await keepDrumLoop(page, 'Cat', '$: s("bd ~")');
+  await page.reload();
+  await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+
+  const tune = page.getByRole('region', { name: 'Write a tune' });
+  await tune.getByRole('radio', { name: 'Cat' }).check();
+  await tune.getByRole('switch', { name: 'Measure 1, beat 2, C4' }).press('Space');
+
+  for (const version of ['Before', 'After']) {
+    await tune.getByRole('button', { name: version, exact: true }).press('Enter');
+    for (const step of [0, 16]) {
+      expect(await drumOutputStepTone(page, step, 70)).toBeGreaterThan(0.035);
+      expect(await drumOutputStepTone(page, step, 261.63)).toBeGreaterThan(0.01);
+    }
+    // The downbeat window includes 4 ms before the boundary, where the piano can still release.
+    const [nextDownbeat, afterBoundary] = await drumOutputSteps(page, 32, 2);
+    expect(nextDownbeat.rms).toBeLessThan(0.005);
+    expect(afterBoundary.rms).toBeLessThan(0.001);
+  }
+});
