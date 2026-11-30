@@ -136,6 +136,11 @@ export const de = {
       instruction: 'Wähle eine Note und bewege sie nach oben oder unten.',
       up: 'Note nach oben bewegen',
       down: 'Note nach unten bewegen',
+      prompt: 'Wie klingt die zweite Note im Vergleich zur ersten?',
+      comparisons: { higher: 'Höher', lower: 'Tiefer', same: 'Gleich hoch' },
+      result: { higher: 'höher', lower: 'tiefer', same: 'gleich hoch' },
+      original: 'Original anhören',
+      changed: 'Meine Änderung anhören',
       fresh: 'Erneut versuchen',
     },
     practice: {
