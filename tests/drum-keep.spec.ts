@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 async function openDrumLoop(page: Page, name = 'Build a beat') {
   await page.getByRole('button', { name }).press('Enter');
@@ -9,7 +10,7 @@ async function openDrumLoop(page: Page, name = 'Build a beat') {
 
 test('keeps each Drum Loop under a different picture and reloads into a fresh guide', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const drums = await openDrumLoop(page);
   const code = drums.locator('code');
   const keep = drums.getByRole('button', { name: 'Keep', exact: true });
@@ -33,6 +34,8 @@ test('keeps each Drum Loop under a different picture and reloads into a fresh gu
   await expect(dog).toHaveAttribute('aria-pressed', 'true');
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await openDrumLoop(page);
   await expect(skip).toBeVisible();
   await expect(code).toHaveText('$: s("bd*4")');
@@ -51,7 +54,7 @@ test('keeps each Drum Loop under a different picture and reloads into a fresh gu
 
 test('deletes only the selected kept Drum Loop after an inline confirmation', async ({ page }) => {
   await installVoiceMicrophone(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const voices = demo.getByRole('group', { name: 'Kept voices' });
   await demo.getByRole('button', { name: 'My voice', exact: true }).press('Space');
@@ -82,6 +85,8 @@ test('deletes only the selected kept Drum Loop after an inline confirmation', as
   await expect(drums.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await expect(voices.getByRole('button', { name: 'Cat' })).toBeVisible();
   await openDrumLoop(page);
   await expect(cat).toBeHidden();
@@ -101,7 +106,7 @@ test('a failed keep leaves the Drum Loop playable and lets the learner retry the
       return request;
     };
   });
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const drums = await openDrumLoop(page);
   const keep = drums.getByRole('button', { name: 'Keep', exact: true });
   const picker = drums.getByRole('group', { name: 'Choose a picture' });
@@ -167,6 +172,8 @@ test.describe('German touch keeping', () => {
     await expect(picker).toBeHidden();
 
     await page.reload();
+
+    await openInstrumentDemo(page);
     await page.getByRole('button', { name: drumName }).tap();
     await expect(kept.getByRole('button')).toHaveCount(12);
     await kept.getByRole('button', { name: 'Katze' }).tap();

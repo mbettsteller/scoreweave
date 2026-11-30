@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('plays the Voice Sound at G4 from a focused key and opens the singing mouth', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const keys = demo.getByRole('button', { name: /play my voice$/ });
   await expect(keys).toHaveCount(0);
@@ -45,7 +46,7 @@ test.describe('German touch controls with reduced motion', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await installVoiceMicrophone(page);
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
     const keys = demo.getByRole('button', { name: /meine Stimme spielen$/ });
     const waitForNote = (note: number) => expect.poll(

@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('opens the reading detour on the third measure and stops the demonstration', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const read = demo.getByRole('button', { name: 'Read three notes' });
 
@@ -25,7 +26,7 @@ test('opens the reading detour on the third measure and stops the demonstration'
 
 test('names the three marked notes by keyboard and returns to the start of the selected instrument', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('radio', { name: 'Marimba' }).press('Space');
   await demo.getByRole('button', { name: 'Read three notes' }).press('Enter');
@@ -62,7 +63,7 @@ test.describe('German touch navigation', () => {
 
   test('can leave mid-answer and start the same three notes again', async ({ page }) => {
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
     const read = demo.getByRole('button', { name: 'Drei Noten lesen' });
     const detour = page.getByRole('region', { name: 'Drei Noten lesen' });

@@ -14,6 +14,31 @@
         <h1 id="pitch-heading" tabindex="-1" hidden>C-major phrase</h1>
       </header>
 
+      <section id="backstage" aria-labelledby="backstage-heading" hidden>
+        <div class="backstage-desk">
+          <div class="backstage-art" aria-hidden="true"></div>
+          <div class="backstage-panel">
+            <h1 id="backstage-heading" tabindex="-1"></h1>
+            <p id="backstage-invitation"></p>
+            <div class="backstage-transport">
+              <button id="backstage-primary" class="backstage-primary" type="button"></button>
+            </div>
+            <p id="backstage-status" role="status"></p>
+          </div>
+        </div>
+        <div class="backstage-sheet">
+          <h2 id="backstage-score-heading"></h2>
+          <div id="backstage-score" role="img" aria-labelledby="backstage-score-heading"></div>
+          <div class="backstage-beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <nav id="backstage-activities">
+          <button id="backstage-open-demo" type="button"></button>
+          <button id="backstage-open-drums" type="button"></button>
+          <button id="backstage-open-tune" type="button"></button>
+          <button id="backstage-open-exercises" type="button"></button>
+        </nav>
+      </section>
+
       <div id="lesson" hidden>
         <p>Select a note or piano key to hear its pitch.</p>
         <div class="views">
@@ -191,6 +216,7 @@
           <button id="demo-open-reading" type="button"></button>
           <button id="demo-open-pitch" type="button"></button>
           <button id="demo-open-rhythm" type="button"></button>
+          <button id="demo-back-to-backstage" type="button"></button>
         </div>
         <div id="reading-controls" hidden>
           <div id="reading-answers" role="group"></div>

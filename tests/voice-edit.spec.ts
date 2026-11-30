@@ -2,11 +2,12 @@ import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { observeOutput } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 test('edits a kept Voice Sound in place and reloads with the shorter echo', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const cat = page.getByRole('group', { name: 'Kept voices' }).getByRole('button', { name: 'Cat' });
   const edit = button('Edit');
@@ -46,6 +47,7 @@ test('edits a kept Voice Sound in place and reloads with the shorter echo', asyn
 
   // Both edits must survive leaving the page with the panel still open.
   await page.reload();
+  await openInstrumentDemo(page);
   await expect(edit).toBeHidden();
   const listen = page.evaluate(async () => {
     const outputLevel = window.outputLevel!;
@@ -87,7 +89,7 @@ test.describe('German kept Voice Sound editing', () => {
   test('keeps the Melody playing and hears the edited effect on the next note', async ({ page }) => {
     await installVoiceMicrophone(page);
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     const currentNote = page.locator('#demo-staff [data-active]');
     const edit = button('Bearbeiten');
@@ -147,7 +149,7 @@ test.describe('German kept Voice Sound editing', () => {
 
 test('keeps both the trim and the effect when two tabs edit the same Voice Sound', async ({ page, context }) => {
   await installVoiceMicrophone(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const cat = page.getByRole('group', { name: 'Kept voices' }).getByRole('button', { name: 'Cat' });
 
@@ -176,6 +178,7 @@ test('keeps both the trim and the effect when two tabs edit the same Voice Sound
 
   await page.bringToFront();
   await page.reload();
+  await openInstrumentDemo(page);
   await cat.press('Space');
   await button('Edit').press('Enter');
   await expect(start).toHaveAttribute('aria-valuenow', String(shortenedStart));
@@ -184,7 +187,7 @@ test('keeps both the trim and the effect when two tabs edit the same Voice Sound
 
 test('a stale editor cannot overwrite a Voice Sound kept under the same picture in another tab', async ({ page, context }) => {
   await installVoiceMicrophone(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const cat = page.getByRole('group', { name: 'Kept voices' }).getByRole('button', { name: 'Cat' });
 
@@ -215,6 +218,7 @@ test('a stale editor cannot overwrite a Voice Sound kept under the same picture 
   await button('Echo').press('Space');
   await expect(page.getByText("Couldn't save the changes on this device")).toBeVisible();
   await page.reload();
+  await openInstrumentDemo(page);
   await cat.press('Space');
   await button('Edit').press('Enter');
   const effect = page.getByRole('group', { name: 'Effect' });

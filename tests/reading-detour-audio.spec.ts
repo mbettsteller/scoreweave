@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { expectSilentOutput, observeOutput } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 const notes = [
   { letter: 'G', pitch: 'G4', fundamental: 392, mark: '13' },
@@ -13,7 +14,7 @@ for (const instrument of ['Piano', 'Marimba', 'My voice']) {
     const usesVoice = instrument === 'My voice';
     if (usesVoice) await installVoiceMicrophone(page);
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrument demo' });
     if (usesVoice) {
       await demo.getByRole('button', { name: instrument, exact: true }).click();
@@ -127,7 +128,7 @@ test('keeps the same note available after its audio fails to load', async ({ pag
     failFirstRequest = false;
     return route.abort();
   });
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Read three notes' }).click();
 
   const detour = page.getByRole('region', { name: 'Read three notes' });

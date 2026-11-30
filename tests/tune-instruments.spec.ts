@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 function tuneView(page: Page) {
   return page.getByRole('region', { name: 'Write a tune' });
@@ -28,7 +29,7 @@ async function expectG4(page: Page) {
 
 test('starts on piano and switches to marimba on the next Tune note', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await openTune(page);
   const tune = tuneView(page);
   await expect(tune.getByRole('radio', { name: 'Piano' })).toBeChecked();
@@ -49,7 +50,7 @@ test('starts on piano and switches to marimba on the next Tune note', async ({ p
 test('plays G4 with a recorded Voice Sound and leaves the next Quarter Rest silent', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'My voice', exact: true }).click();
   await demo.getByRole('button', { name: 'Big hall' }).press('Space');
@@ -74,6 +75,7 @@ test('plays G4 with a recorded Voice Sound and leaves the next Quarter Rest sile
   await demo.getByRole('group', { name: 'Choose a picture' }).getByRole('button', { name: 'Cat' }).press('Space');
   await expect(demo.getByRole('group', { name: 'Kept voices' }).getByRole('button', { name: 'Cat' })).toBeVisible();
   await page.reload();
+  await openInstrumentDemo(page);
   await openTune(page);
   await expect(voice).toBeVisible();
   await expect(tune.getByRole('radio', { name: 'Piano' })).toBeChecked();
@@ -82,7 +84,7 @@ test('plays G4 with a recorded Voice Sound and leaves the next Quarter Rest sile
 
 test('keeps the Melody on the beat when a score edit moves the next onset', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await openTune(page);
   const tune = tuneView(page);
   await setG4(page, 2, 2);
@@ -101,7 +103,7 @@ test('keeps the Melody on the beat when a score edit moves the next onset', asyn
 
 test('plays Before and After on the selected instrument', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await openTune(page);
   const tune = tuneView(page);
   await setG4(page, 1);

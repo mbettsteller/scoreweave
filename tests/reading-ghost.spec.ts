@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { expectSilentOutput, observeOutput } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 function noteheadY(notehead: Locator) {
   return notehead.evaluate(element => {
@@ -10,7 +11,7 @@ function noteheadY(notehead: Locator) {
 
 test('a wrong keyboard answer shows the picked pitch and keeps the asked note unlabelled', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Read three notes' }).press('Enter');
 
   const detour = page.getByRole('region', { name: 'Read three notes' });
@@ -39,7 +40,7 @@ test.describe('German touch answers', () => {
   test.use({ locale: 'de-DE', hasTouch: true, viewport: { width: 390, height: 720 } });
 
   test('replaces a labelled H ghost with a C4 ledger note and removes the ghost on a correct pick', async ({ page }) => {
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Drei Noten lesen' }).tap();
 
     const detour = page.getByRole('region', { name: 'Drei Noten lesen' });

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { drumOutputSteps, drumOutputStepTone, expectPianoPitch, observeOutput } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 async function keepDrumLoop(page: Page, picture: string, code: string) {
   const drums = page.getByRole('region', { name: 'Build a beat' });
@@ -16,7 +17,7 @@ async function keepDrumLoop(page: Page, picture: string, code: string) {
 }
 
 test('offers only No drums on a device without kept Drum Loops', async ({ page }) => {
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
 
   const drums = page.getByRole('radiogroup', { name: 'Drums' });
@@ -26,11 +27,12 @@ test('offers only No drums on a device without kept Drum Loops', async ({ page }
 
 test('changes kept Drum Loops and removes drums on the Tune’s next Measure', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   await keepDrumLoop(page, 'Cat', '$: s("hh*2 ~ hh*2 ~")');
   await keepDrumLoop(page, 'Dog', '$: s("~ cp*2 ~ cp*2")');
   await page.reload();
+  await openInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
 
   const drums = page.getByRole('radiogroup', { name: 'Drums' });
@@ -77,10 +79,11 @@ test('changes kept Drum Loops and removes drums on the Tune’s next Measure', a
 
 test('Before and After start the selected Drum Loop with the Tune for two Measures', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   await keepDrumLoop(page, 'Cat', '$: s("bd ~")');
   await page.reload();
+  await openInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
 
   const tune = page.getByRole('region', { name: 'Write a tune' });
@@ -103,10 +106,11 @@ test('Before and After start the selected Drum Loop with the Tune for two Measur
 test('uses an instrument and Drum Loop chosen while the starting piano loads', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   await keepDrumLoop(page, 'Cat', '$: s("~ cp")');
   await page.reload();
+  await openInstrumentDemo(page);
 
   let releasePiano!: () => void;
   const pianoReady = new Promise<void>(resolve => { releasePiano = resolve; });
@@ -141,10 +145,11 @@ test('uses an instrument and Drum Loop chosen while the starting piano loads', a
 
 test('a cold kept Drum Loop becomes selectable in time for the next Measure', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   await keepDrumLoop(page, 'Dog', '$: s("~ cp*2 ~ cp*2")');
   await page.reload();
+  await openInstrumentDemo(page);
 
   let releaseClap!: () => void;
   const clapReady = new Promise<void>(resolve => { releaseClap = resolve; });
@@ -177,10 +182,11 @@ test('a cold kept Drum Loop becomes selectable in time for the next Measure', as
 });
 
 test('retries preparing a kept Drum Loop after a sample request fails', async ({ page }) => {
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   await keepDrumLoop(page, 'Dog', '$: s("cp")');
   await page.reload();
+  await openInstrumentDemo(page);
   await page.route(/\/cp(?:-[^/]+)?\.wav$/, route => route.fulfill({ status: 503 }), { times: 1 });
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
 

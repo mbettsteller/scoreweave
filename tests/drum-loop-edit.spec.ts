@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { drumOutputSteps, observeOutput } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('muting and unmuting a drum line take effect on the next measure', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const beat = page.getByRole('region', { name: 'Build a beat' });
   await drumOutputSteps(page, 0, 1);
@@ -38,7 +39,7 @@ test.describe('German touch editor', () => {
 
   test('cycles sounds, counts and slot sizes on the sixteen-step grid', async ({ page }) => {
     await observeOutput(page, true);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Baue einen Beat' }).tap();
     const beat = page.getByRole('region', { name: 'Baue einen Beat' });
     const code = beat.locator('code').first();

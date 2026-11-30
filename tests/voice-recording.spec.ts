@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 async function waitForNote(page: Page, note: number) {
   await page.waitForFunction(
@@ -19,7 +20,7 @@ async function waitForVoice(page: Page, frequency: number, timeout: number) {
 test('records in silence, previews the levelled Voice Sound, and starts the Melody at measure one', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const voice = demo.getByRole('button', { name: 'My voice', exact: true });
   const active = demo.locator('#demo-staff [data-active]');
@@ -87,7 +88,7 @@ test.describe('German touch controls', () => {
   test('records again and keeps the chosen voice through activities until reload', async ({ page }) => {
     await installVoiceMicrophone(page);
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
     const voice = demo.getByRole('button', { name: 'Meine Stimme', exact: true });
     const useIt = demo.getByRole('button', { name: 'Verwenden' });
@@ -122,6 +123,8 @@ test.describe('German touch controls', () => {
     await Promise.all([waitForNote(page, 3), waitForVoice(page, 392, 850)]);
 
     await page.reload();
+
+    await openInstrumentDemo(page);
     await expect(demo.getByRole('radio', { name: 'Klavier' })).toBeChecked();
     await expect(voice).toHaveAttribute('aria-pressed', 'false');
     await voice.tap();

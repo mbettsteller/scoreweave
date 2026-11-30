@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { expectPianoPitch, observeOutput } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 async function openTune(page: Page) {
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   return page.getByRole('region', { name: 'Write a tune' });
 }
@@ -23,6 +24,8 @@ test('a kept staff picture opens and plays the Tune after reload', async ({ page
   expect((await picture.boundingBox())!.width).toBeLessThan(220);
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   await expect(note).toHaveAccessibleName('Measure 1, beat 1, C4');
   await expect(picture).toHaveAttribute('aria-pressed', 'false');
@@ -57,6 +60,8 @@ test('edits to a kept Tune update its staff picture and save a rest’s last pit
   await expect(picture).toHaveAccessibleName('Measure 1: rest, C4, C4, C4. Measure 2: C4, C4, C4, C4.');
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   await expect(picture).toHaveAccessibleName('Measure 1: rest, C4, C4, C4. Measure 2: C4, C4, C4, C4.');
   await picture.press('Enter');
@@ -91,6 +96,8 @@ test('deleting a kept Tune asks in place and keeps the current Tune playable', a
   await expectPianoPitch(page, 261.63);
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   await expect(pictures).toBeHidden();
 });
@@ -109,6 +116,8 @@ test('keeping the same Tune from two tabs highlights one shared staff picture', 
   await expect(pictures(otherTune)).toHaveAttribute('aria-pressed', 'true');
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   await expect(pictures(tune)).toHaveCount(1);
   await expect(pictures(tune)).toHaveAttribute('aria-pressed', 'false');
@@ -162,7 +171,7 @@ test.describe('German Tune keeping by touch', () => {
       }
     }
 
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     for (let count = 0; count < 11; count++) {
       await start(page);
       await changeRhythm(page, count);
@@ -182,6 +191,8 @@ test.describe('German Tune keeping by touch', () => {
     await expect.poll(async () => Number(await full(page).isVisible()) + Number(await full(other).isVisible())).toBe(1);
 
     await page.reload();
+
+    await openInstrumentDemo(page);
     await start(page);
     await expect(pictures(page)).toHaveCount(12);
     await keep(page).tap();

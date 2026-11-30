@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { observeVoiceOutput, voiceDuration } from './voice-output';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 async function listenToVoice(page: Page, button: Locator, milliseconds: number) {
   const listen = page.evaluate(async milliseconds => {
@@ -31,7 +32,7 @@ async function listenToVoice(page: Page, button: Locator, milliseconds: number) 
 test('previews a single selected effect and echoes after the original Voice Sound ends', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'My voice', exact: true }).click();
   const effects = demo.getByRole('group', { name: 'Effect' });
@@ -51,7 +52,7 @@ test('hears Big hall in the preview and on a Voice Sound key', async ({ page }) 
   await installVoiceMicrophone(page);
   await observeOutput(page);
   await observeVoiceOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'My voice', exact: true }).click();
   const effects = demo.getByRole('group', { name: 'Effect' });
@@ -77,7 +78,7 @@ test('hears Big hall in the preview and on a Voice Sound key', async ({ page }) 
 test('switching to an Echo Voice Sound starts with the next Melody note and its own echo', async ({ page }) => {
   await installVoiceMicrophone(page, { frequency: 587.33 });
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const voice = demo.getByRole('button', { name: 'My voice', exact: true });
   await voice.press('Space');
@@ -118,7 +119,7 @@ test.describe('German Voice Sound effects', () => {
   test('Robot adds an audible modulation without changing the note', async ({ page }) => {
     await installVoiceMicrophone(page);
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
     await demo.getByRole('button', { name: 'Meine Stimme', exact: true }).click();
     const effects = demo.getByRole('group', { name: 'Effekt' });
@@ -135,7 +136,7 @@ for (const effect of ['Echo', 'Big hall']) {
   test(`${effect} rings past the last Melody note and falls quiet before the repeat`, async ({ page }) => {
     await installVoiceMicrophone(page);
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrument demo' });
     await demo.getByRole('button', { name: 'My voice', exact: true }).click();
     await demo.getByRole('button', { name: effect, exact: true }).click();
@@ -171,7 +172,7 @@ for (const effect of ['Echo', 'Big hall']) {
 test('the Reading Detour lets Echo ring after the sung answer', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'My voice', exact: true }).click();
   await demo.getByRole('button', { name: 'Echo', exact: true }).click();

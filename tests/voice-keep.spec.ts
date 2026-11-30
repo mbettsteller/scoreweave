@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 async function recordVoice(page: Page) {
   await page.getByRole('button', { name: 'My voice', exact: true }).click();
@@ -10,7 +11,7 @@ async function recordVoice(page: Page) {
 test('keeps a Voice Sound under a picture, reloads on Piano, and can preview or delete it', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const voice = page.getByRole('button', { name: 'My voice', exact: true });
   const keep = page.getByRole('button', { name: 'Keep my voice on this device' });
   const picker = page.getByRole('group', { name: 'Choose a picture' });
@@ -26,6 +27,8 @@ test('keeps a Voice Sound under a picture, reloads on Piano, and can preview or 
   await expect(keep).toBeHidden();
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   await expect(page.getByRole('radio', { name: 'Piano' })).toBeChecked();
   await expect(voice).toHaveAttribute('aria-pressed', 'false');
   await expect(cat).toHaveAttribute('aria-pressed', 'false');
@@ -47,13 +50,14 @@ test('keeps a Voice Sound under a picture, reloads on Piano, and can preview or 
   await expect(page.getByRole('radio', { name: 'Piano' })).toBeChecked();
   await expect(keep).toBeHidden();
   await page.reload();
+  await openInstrumentDemo(page);
   await expect(cat).toBeHidden();
 });
 
 test('chooses a kept Voice Sound during the Melody and returns to Piano on the next onset after deletion', async ({ page }) => {
   await installVoiceMicrophone(page);
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const voice = page.getByRole('button', { name: 'My voice', exact: true });
   const cat = page.getByRole('group', { name: 'Kept voices' }).getByRole('button', { name: 'Cat' });
   const active = page.locator('#demo-staff [data-active]');
@@ -65,6 +69,7 @@ test('chooses a kept Voice Sound during the Melody and returns to Piano on the n
   await page.getByRole('group', { name: 'Choose a picture' }).getByRole('button', { name: 'Cat' }).press('Space');
   await expect(cat).toBeVisible();
   await page.reload();
+  await openInstrumentDemo(page);
 
   await page.getByRole('button', { name: 'Play', exact: true }).press('Space');
   await expect(active).toHaveAttribute('data-note', '1');
@@ -105,7 +110,7 @@ test('a failed write leaves the Voice Sound usable and the picture available for
       return request;
     };
   });
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const keep = page.getByRole('button', { name: 'Keep my voice on this device' });
   const picker = page.getByRole('group', { name: 'Choose a picture' });
   const picture = picker.getByRole('button', { name: 'Cat' });
@@ -137,7 +142,7 @@ test.describe('German kept Voice Sounds', () => {
   test('uses each picture once and detects a full Voice Sound collection even when another tab takes the last picture', async ({ page, context }) => {
     test.setTimeout(65_000);
     await installVoiceMicrophone(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const voice = page.getByRole('button', { name: 'Meine Stimme', exact: true });
     const newRecording = page.getByRole('button', { name: 'Neue Aufnahme' });
     const useIt = page.getByRole('button', { name: 'Verwenden' });
@@ -185,6 +190,8 @@ test.describe('German kept Voice Sounds', () => {
     await expect(page.getByText('Lösche eine Stimme, um eine neue zu behalten')).toBeVisible();
 
     await page.reload();
+
+    await openInstrumentDemo(page);
     await expect(keptPictures).toHaveCount(12);
 
     await sounds.getByRole('button', { name: 'Katze' }).tap();

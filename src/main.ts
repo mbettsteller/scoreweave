@@ -7,6 +7,7 @@ import { setupRhythmLesson } from './rhythm-lesson';
 import { setupInstrumentDemo } from './instrument-demo';
 import { setupDrumLoopView } from './drum-loop-view';
 import { setupTuneView } from './tune-view';
+import { setupBackstage } from './backstage';
 import { de } from './locales/de';
 import { en } from './locales/en';
 import './style.css';
@@ -163,4 +164,39 @@ returnFromRhythm.addEventListener('click', () => {
   rhythm.close();
 });
 
-demo.open(false);
+const backstage = setupBackstage(copy, language);
+document.querySelector('#backstage-activities')!.setAttribute('aria-label', copy.backstage.activities);
+
+let sharedVoice: ReturnType<typeof backstage.voiceSound>;
+function openDemoFromBackstage() {
+  const voice = backstage.voiceSound();
+  if (voice && voice !== sharedVoice) {
+    demo.useVoiceSound(voice);
+    sharedVoice = voice;
+  }
+  demo.open();
+}
+
+const activities = [
+  ['#backstage-open-demo', copy.instrumentDemo.heading, openDemoFromBackstage],
+  ['#backstage-open-drums', copy.drumLoop.open, drumLoop.open],
+  ['#backstage-open-tune', copy.tune.heading, tune.open],
+  ['#backstage-open-exercises', copy.backstage.exercises, () => showPitch(pitchHeading)],
+] as const;
+for (const [selector, label, open] of activities) {
+  const control = document.querySelector<HTMLButtonElement>(selector)!;
+  control.textContent = label;
+  control.addEventListener('click', () => {
+    backstage.close();
+    open();
+  });
+}
+
+const returnToBackstage = document.querySelector<HTMLButtonElement>('#demo-back-to-backstage')!;
+returnToBackstage.textContent = copy.backstage.back;
+returnToBackstage.addEventListener('click', () => {
+  demo.close();
+  backstage.open();
+});
+
+backstage.open(false);

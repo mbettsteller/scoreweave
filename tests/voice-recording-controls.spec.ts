@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('explains Voice Sound privacy before recording and lets the learner retry after microphone refusal', async ({ page }) => {
   await installVoiceMicrophone(page, { refuseFirst: true });
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const voice = demo.getByRole('button', { name: 'My voice', exact: true });
   const active = demo.locator('#demo-staff [data-active]');
@@ -42,7 +43,7 @@ test.describe('German touch controls', () => {
   test('stops the music for a new recording and replaces the Voice Sound only on use', async ({ page }) => {
     await installVoiceMicrophone(page, { subsequentFrequency: 329.63 });
     await observeOutput(page);
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
     const voice = demo.getByRole('button', { name: 'Meine Stimme', exact: true });
     const newRecording = demo.getByRole('button', { name: 'Neue Aufnahme', exact: true });

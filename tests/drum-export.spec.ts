@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { drumOutputSteps, expectSilentOutput, observeOutput } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 async function downloadFile(page: Page, button: Locator, filename: string) {
   const [download] = await Promise.all([page.waitForEvent('download'), button.press('Enter', { timeout: 2000 })]);
@@ -9,7 +10,7 @@ async function downloadFile(page: Page, button: Locator, filename: string) {
 }
 
 test('exports the current guided code without a picture name', async ({ page }) => {
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
   const file = await downloadFile(page, drums.getByRole('button', { name: 'Export code' }), 'scoreweave-drum-loop.txt');
@@ -38,7 +39,7 @@ function readPcm(wav: Buffer) {
 
 test('exports four measures of drums while the loop keeps playing', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
   const exportSound = drums.getByRole('button', { name: 'Export sound' });
@@ -63,7 +64,7 @@ test('exports four measures of drums while the loop keeps playing', async ({ pag
 
 test('highlights and exports the audible drum token while an edit is queued', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
   const code = drums.locator('code').first();
@@ -106,7 +107,7 @@ test('highlights and exports the audible drum token while an edit is queued', as
 
 test('WAV export follows audible Melody changes and uses editor choices when stopped', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
   const melody = drums.getByRole('checkbox', { name: 'Melody' });
@@ -146,7 +147,7 @@ test.describe('German exports', () => {
   test.use({ locale: 'de-DE' });
 
   test('keeps the English picture name and includes every visible muted line', async ({ page }) => {
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Baue einen Beat' }).press('Enter');
     const drums = page.getByRole('region', { name: 'Baue einen Beat' });
     await drums.getByRole('button', { name: 'Überspringen' }).press('Enter');
@@ -169,7 +170,7 @@ test.describe('German exports', () => {
   });
 
   test('exports the selected Marimba Melody with the kept beat', async ({ page }) => {
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Baue einen Beat' }).press('Enter');
     const drums = page.getByRole('region', { name: 'Baue einen Beat' });
     await drums.getByRole('button', { name: 'Behalten', exact: true }).press('Enter');

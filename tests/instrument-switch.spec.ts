@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { observeOutput } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('switches the sounding instrument at the next note without moving the accompaniment', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const piano = demo.getByRole('radio', { name: 'Piano' });
   const marimba = demo.getByRole('radio', { name: 'Marimba' });
@@ -35,7 +36,7 @@ test('switches the sounding instrument at the next note without moving the accom
 
 test('switches at the repeat and restarts from measure one with the selected instrument', async ({ page }) => {
   await observeOutput(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   const play = demo.getByRole('button', { name: 'Play' });
   const stop = demo.getByRole('button', { name: 'Stop' });

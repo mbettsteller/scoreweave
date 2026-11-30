@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { drumOutputSteps, drumOutputStepTone, expectSilentOutput, observeOutput } from './web-audio';
+import { gotoInstrumentDemo } from './navigation';
 
 test('compares a series of pitch moves as one edit and plays each version once', async ({ page }) => {
   await observeOutput(page, true);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   const tune = page.getByRole('region', { name: 'Write a tune' });
   const before = tune.getByRole('button', { name: 'Before', exact: true });
@@ -39,7 +40,7 @@ test('compares a series of pitch moves as one edit and plays each version once',
 });
 
 test('choosing a different beat ends the current pitch edit', async ({ page }) => {
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   const tune = page.getByRole('region', { name: 'Write a tune' });
   const first = tune.getByRole('button', { name: /^Measure 1, beat 1,/ });
@@ -63,7 +64,7 @@ test.describe('German Tune with touch', () => {
   test('compares a note switched to a rest at the same beat', async ({ page }) => {
     await observeOutput(page, true);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Schreibe eine Melodie' }).tap();
     const tune = page.getByRole('region', { name: 'Schreibe eine Melodie' });
     const toggle = tune.getByRole('switch', { name: /^Takt 1, Schlag 2,/ });

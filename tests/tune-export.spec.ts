@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
+import { gotoInstrumentDemo, openInstrumentDemo } from './navigation';
 
 async function downloadTune(page: Page, button: Locator) {
   const [download] = await Promise.all([
@@ -12,7 +13,7 @@ async function downloadTune(page: Page, button: Locator) {
 }
 
 test('exports and shows two Measures of the Tune displayed during Before', async ({ page }) => {
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
   const tune = page.getByRole('region', { name: 'Write a tune' });
   await tune.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
@@ -51,7 +52,7 @@ const chosenDrumCode = '$: s("bd*4")\n_$: s("~ sd")\n$: s("hh*8")\n$: s("~ ~ ~ c
 
 async function openTuneWithDrumsAndVoice(page: Page, drumCode = chosenDrumCode) {
   await installVoiceMicrophone(page);
-  await page.goto('/');
+  await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
   const choosingFile = page.waitForEvent('filechooser');
@@ -65,6 +66,8 @@ async function openTuneWithDrumsAndVoice(page: Page, drumCode = chosenDrumCode) 
   await expect(drums.getByRole('group', { name: 'Kept beats' }).getByRole('button', { name: 'Cat' })).toBeVisible();
 
   await page.reload();
+
+  await openInstrumentDemo(page);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'My voice', exact: true }).click();
   await demo.getByRole('button', { name: 'Use it' }).click();
@@ -170,7 +173,7 @@ test.describe('German touch controls', () => {
   test.use({ locale: 'de-DE', hasTouch: true });
 
   test('shows Strudel code and downloads a WAV', async ({ page }) => {
-    await page.goto('/');
+    await gotoInstrumentDemo(page);
     await page.getByRole('button', { name: 'Schreibe eine Melodie' }).tap();
     const tune = page.getByRole('region', { name: 'Schreibe eine Melodie' });
     await tune.getByRole('switch', { name: 'Takt 1, Schlag 1, C4' }).tap();
