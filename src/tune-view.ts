@@ -6,6 +6,7 @@ import { drawTuneStaff } from './staff';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudio } from './tune-audio';
+import { setupTuneKeeper } from './tune-keeper';
 
 type EditKind = 'pitch' | 'switch';
 type Comparison = 'before' | 'after';
@@ -42,6 +43,13 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
   let lastEdit: { before: Tune; beat: number } | undefined;
   let pitchEditOpen = false;
   let comparison: Comparison | undefined;
+  const keeper = setupTuneKeeper(section, labels, copy.voiceKeeper, language, () => tune, score => {
+    tune = score;
+    selected = undefined;
+    clearEditHistory();
+    drawTune();
+    playTune();
+  });
   const changed = document.createElement('span');
   changed.className = 'tune-changed';
   changed.setAttribute('role', 'img');
@@ -139,6 +147,7 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
     next[beat] = value;
     tune = next;
     audio.update(tune);
+    void keeper.update(beat, value);
     drawTune();
   }
 
@@ -195,6 +204,7 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
   stop.addEventListener('click', stopTune);
   back.addEventListener('click', () => {
     stopTune();
+    keeper.close();
     section.hidden = true;
     backToDemo();
   });
@@ -207,6 +217,7 @@ export function setupTuneView(copy: typeof en, language: string, backToDemo: () 
     section.hidden = false;
     staff.parentElement!.scrollLeft = 0;
     document.title = `${labels.heading} · ScoreWeave`;
+    void keeper.open();
     drawTune();
     heading.focus();
     playTune();
