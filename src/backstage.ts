@@ -113,6 +113,12 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     audio.stop();
   }
 
+  function beginOperation() {
+    cancel();
+    operation = new AbortController();
+    return operation.signal;
+  }
+
   function stop() {
     cancel();
     status.textContent = '';
@@ -120,9 +126,7 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
   }
 
   async function play(next: MelodySelection, message = '') {
-    cancel();
-    const attempt = new AbortController();
-    operation = attempt;
+    const signal = beginOperation();
     selection = next;
     if (next.voice) lastVoice = next.voice;
     status.textContent = message;
@@ -130,9 +134,9 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     render('starting');
     try {
       await audio.play(selection);
-      if (!attempt.signal.aborted) render('playing');
+      if (!signal.aborted) render('playing');
     } catch (error) {
-      if (attempt.signal.aborted) return;
+      if (signal.aborted) return;
       stop();
       console.error('Backstage playback failed', error);
       status.textContent = instrumentDemo.audioError;
@@ -140,24 +144,22 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
   }
 
   async function record() {
-    cancel();
-    const attempt = new AbortController();
-    operation = attempt;
+    const signal = beginOperation();
     status.textContent = '';
     render('opening');
     let countdown: number | undefined;
     try {
-      const sound = await recordVoiceSound(attempt.signal, () => {
+      const sound = await recordVoiceSound(signal, () => {
         render('recording');
         status.textContent = voiceSound.recording(2);
         countdown = window.setTimeout(() => {
-          if (!attempt.signal.aborted) status.textContent = voiceSound.recording(1);
+          if (!signal.aborted) status.textContent = voiceSound.recording(1);
         }, 1000);
       });
-      if (attempt.signal.aborted) return;
+      if (signal.aborted) return;
       void play({ instrument: 'voice', voice: sound });
     } catch (error) {
-      if (attempt.signal.aborted) return;
+      if (signal.aborted) return;
       if (error instanceof MicrophoneUnavailableError) {
         void play({ instrument: 'marimba' }, copy.microphoneFallback);
       } else {

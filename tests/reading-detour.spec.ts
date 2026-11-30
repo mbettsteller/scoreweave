@@ -24,6 +24,25 @@ test('opens the reading detour on the third measure and stops the demonstration'
   await expectSilentOutput(page);
 });
 
+test('returns to Backstage from the demo after leaving the Reading Detour', async ({ page }) => {
+  await gotoInstrumentDemo(page);
+  const demo = page.getByRole('region', { name: 'Instrument demo' });
+  const backstage = page.getByRole('button', { name: 'Back to Backstage', exact: true });
+  await expect(backstage).toBeVisible();
+  await demo.getByRole('button', { name: 'Read three notes' }).press('Enter');
+
+  const detour = page.getByRole('region', { name: 'Read three notes' });
+  await expect(detour.getByRole('heading')).toBeFocused();
+  await expect(backstage).toBeHidden();
+  await detour.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+
+  await expect(demo.getByRole('heading')).toBeFocused();
+  await backstage.press('Enter');
+  await page.getByRole('button', { name: 'Instrument demo', exact: true }).press('Enter');
+  await expect(demo.getByRole('heading')).toBeFocused();
+  await expect(demo.getByRole('button', { name: 'Play', exact: true })).toBeVisible();
+});
+
 test('names the three marked notes by keyboard and returns to the start of the selected instrument', async ({ page }) => {
   await observeOutput(page);
   await gotoInstrumentDemo(page);

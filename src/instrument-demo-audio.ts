@@ -162,7 +162,7 @@ export function createInstrumentDemoAudio(
       melody.buffer(selection);
       const bus = getOutput(context);
       const start = context.currentTime + startLead;
-      const player = startMelody(context, bus, melody, start, accompaniment.duration, selection, follow);
+      const player = startMelody(context, bus, melody, start, accompaniment.duration, selection, { follow });
       const backing = context.createBufferSource();
       backing.buffer = accompaniment;
       backing.loop = true;

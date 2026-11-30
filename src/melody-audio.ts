@@ -1,13 +1,17 @@
 import { writeMarimbaNote } from './marimba';
 import { demoMelody, demoSecondsPerBeat, type DemoPitch } from './instrument-demo-score';
 import { createOutputClock } from './output-clock';
-import { renderVoiceSound, type VoiceSound } from './voice-sound';
+import { renderVoiceSound, voiceSoundDirectDuration, type VoiceSound } from './voice-sound';
 import pianoUrl from './assets/demo-piano.wav?url';
 
 const sketchSampleRate = 22_050;
 export type DemoInstrument = 'piano' | 'marimba' | 'voice';
 export type MelodySelection = { instrument: DemoInstrument; voice?: VoiceSound };
 export type MelodyEvent = { index: number; instrument: DemoInstrument };
+type MelodyFollowing = {
+  follow?: (event?: MelodyEvent) => void;
+  followRenderedVoice?: boolean;
+};
 
 // The listening sketch rounds its cut points to an even frame on a tie.
 function clipTime(beats: number) {
@@ -80,7 +84,7 @@ export function startMelody(
   start: number,
   loopDuration: number,
   initial: MelodySelection,
-  follow?: (event?: MelodyEvent) => void,
+  { follow, followRenderedVoice = false }: MelodyFollowing = {},
 ) {
   let selection = initial;
   const malletLoop = buffers.buffer({ instrument: 'marimba' })!;
@@ -92,7 +96,17 @@ export function startMelody(
     marimba: context.createGain(),
     voice: context.createGain(),
   };
-  let soundingInstrument = selection.instrument;
+  function followSelection({ instrument, voice }: MelodySelection) {
+    const notes = followRenderedVoice && instrument === 'voice' && voice
+      ? timeline.map(({ pitch, start, end }) => {
+        const onset = Math.round(start * context.sampleRate) / context.sampleRate;
+        const duration = voiceSoundDirectDuration(voice, context.sampleRate, pitch, end - start);
+        return { pitch, start: onset, end: onset + duration };
+      })
+      : timeline;
+    return { instrument, notes };
+  }
+  let sounding = followSelection(initial);
 
   function setMelodyLevels(at: number) {
     for (const [name, level] of Object.entries(levels)) {
@@ -137,7 +151,7 @@ export function startMelody(
       : { at: cycleStart + timeline[index].start / rate, offset: timeline[index].start, index, cycleEnd };
   }
 
-  const pending: { at: number; instrument: DemoInstrument }[] = [];
+  const pending: (ReturnType<typeof followSelection> & { at: number })[] = [];
   function select(next: MelodySelection) {
     selection = next;
     const nextVoice = selection.instrument === 'voice' ? selection.voice : undefined;
@@ -169,7 +183,7 @@ export function startMelody(
       scheduledVoice = nextVoice;
     }
     if (pending.at(-1)?.at === at) pending.pop();
-    if (follow) pending.push({ at, instrument: selection.instrument });
+    if (follow) pending.push({ at, ...followSelection(selection) });
     return at;
   }
 
@@ -180,10 +194,10 @@ export function startMelody(
     if (time === undefined || time < start) {
       follow?.();
     } else {
-      while (pending[0]?.at <= time) soundingInstrument = pending.shift()!.instrument;
+      while (pending[0]?.at <= time) sounding = pending.shift()!;
       const position = (time - start) % loopDuration * rate;
-      const index = timeline.findIndex(note => position >= note.start && position < note.end);
-      follow?.(index < 0 ? undefined : { index, instrument: soundingInstrument });
+      const index = sounding.notes.findIndex(note => position >= note.start && position < note.end);
+      follow?.(index < 0 ? undefined : { index, instrument: sounding.instrument });
     }
     frame = requestAnimationFrame(followOutput);
   }

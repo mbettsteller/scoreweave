@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
-import { drumOutputSteps, expectSilentOutput, observeOutput } from './web-audio';
+import { drumOutputSteps, drumOutputStepTone, expectSilentOutput, observeOutput } from './web-audio';
 
 test('the first phone screen puts the recording invitation and Melody in reach', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -56,6 +56,49 @@ test('a keyboard recording becomes the two-measure Melody with drums', async ({ 
 
 });
 
+test('the score follows a short Voice Sound through transposition and Echo', async ({ page }) => {
+  await installVoiceMicrophone(page, { frequency: 880, toneDuration: 0.14 });
+  await observeOutput(page, true);
+  await page.goto('/');
+
+  const scoreCues = page.evaluate(() => new Promise<{ notes: string; time: number }[]>(resolve => {
+    const score = document.querySelector('#backstage-score')!;
+    const cues: { notes: string; time: number }[] = [];
+    const observer = new MutationObserver(() => {
+      const active = score.querySelectorAll('[data-active][data-note]');
+      const notes = Array.from(active, note => note.getAttribute('data-note')).join(' ');
+      if (notes === (cues.at(-1)?.notes ?? '')) return;
+      cues.push({ notes, time: performance.now() });
+      if (notes === '5') {
+        observer.disconnect();
+        resolve(cues);
+      }
+    });
+    observer.observe(score, { attributes: true, attributeFilter: ['data-active'], subtree: true });
+  }));
+  await page.getByRole('button', { name: 'Record my voice' }).press('Enter');
+
+  expect(await drumOutputStepTone(page, 0.25, 880)).toBeGreaterThan(0.15);
+  expect(await drumOutputStepTone(page, 1.25, 880)).toBeLessThan(0.025);
+  const echo = page.getByRole('button', { name: 'Echo', exact: true });
+  await echo.press('Space');
+  await expect(echo).toHaveAttribute('aria-pressed', 'true');
+
+  const a4Frequency = 1479.98;
+  expect(await drumOutputStepTone(page, 12.25, a4Frequency)).toBeGreaterThan(0.15);
+  expect(await drumOutputStepTone(page, 12.75, a4Frequency)).toBeLessThan(0.025);
+  expect(await drumOutputStepTone(page, 13.75, a4Frequency)).toBeGreaterThan(0.06);
+
+  const cues = await scoreCues;
+  expect(cues.map(cue => cue.notes)).toEqual(['1', '', '2', '', '3', '', '4', '', '5']);
+  const firstNote = cues[1].time - cues[0].time;
+  const fourthNote = cues[7].time - cues[6].time;
+  expect(firstNote).toBeGreaterThan(95);
+  expect(firstNote).toBeLessThan(185);
+  expect(fourthNote).toBeGreaterThan(40);
+  expect(fourthNote).toBeLessThan(125);
+});
+
 test('Stop silences Backstage and Play again restarts the Melody and Drum Loop', async ({ page }) => {
   await installVoiceMicrophone(page, { amplitude: 0 });
   await observeOutput(page, true);
@@ -88,7 +131,7 @@ test('Stop silences Backstage and Play again restarts the Melody and Drum Loop',
   await expectSilentOutput(page);
 });
 
-test('the opening links to the beat builder, Tune and Exercises', async ({ page }) => {
+test('the opening links to the Drum Loop editor, Tune and Exercises', async ({ page }) => {
   for (const [activity, title] of [
     ['Build a beat', 'Build a beat'], ['Write a tune', 'Write a tune'], ['Exercises', 'C-major phrase'],
   ]) {

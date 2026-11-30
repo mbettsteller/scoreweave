@@ -19,9 +19,9 @@ async function loadDrum(context: AudioContext, sound: DrumSound) {
   return context.decodeAudioData(await response.arrayBuffer());
 }
 
-type Steps = ReturnType<typeof drumSteps>;
+export type DrumMeasureSteps = readonly (readonly { readonly sound: DrumSound }[])[];
 
-function renderMeasure(context: AudioContext, samples: Map<DrumSound, AudioBuffer>, steps: Steps, peakLimit: number) {
+function renderMeasure(context: AudioContext, samples: Map<DrumSound, AudioBuffer>, steps: DrumMeasureSteps, peakLimit: number) {
   const { sampleRate } = context;
   const buffer = context.createBuffer(1, Math.round(sampleRate * drumMeasureDuration), sampleRate);
   const output = buffer.getChannelData(0);
@@ -61,7 +61,7 @@ function createDrumRenderer(context: AudioContext) {
   const samples = new Map<DrumSound, AudioBuffer>();
   const loading = new Map<DrumSound, Promise<void>>();
 
-  function missingSamples(steps: Steps) {
+  function missingSamples(steps: DrumMeasureSteps) {
     const sounds = new Set(steps.flatMap(hits => hits.map(hit => hit.sound)));
     return [...sounds].filter(sound => !samples.has(sound));
   }
@@ -79,7 +79,7 @@ function createDrumRenderer(context: AudioContext) {
     }));
   }
 
-  function prepare(steps: Steps) {
+  function prepare(steps: DrumMeasureSteps) {
     const missing = missingSamples(steps);
     if (missing.length) return loadSamples(missing);
   }
@@ -88,7 +88,7 @@ function createDrumRenderer(context: AudioContext) {
     return loadSamples(Object.keys(drumUrls) as DrumSound[]).catch(() => {});
   }
 
-  function render(steps: Steps, peakLimit = drumMeasurePeakLimit) {
+  function render(steps: DrumMeasureSteps, peakLimit = drumMeasurePeakLimit) {
     return renderMeasure(context, samples, steps, peakLimit);
   }
 

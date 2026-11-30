@@ -68,9 +68,18 @@ export function prepareVoiceSound(samples: Float32Array<ArrayBuffer>, sampleRate
   return { samples: samples.map(sample => sample * gain), sampleRate, trimStart, trimEnd, effect: 'none' };
 }
 
-export function renderVoiceSound(sound: VoiceSound, sampleRate: number, pitch: CMajorPitch = 'C4', gate = Infinity) {
+function voicePlayback(sound: VoiceSound, sampleRate: number, pitch: CMajorPitch, gate: number) {
   const step = sound.sampleRate / sampleRate * 2 ** (semitonesAboveC[pitch] / 12);
   const count = Math.min(Math.floor((sound.trimEnd - sound.trimStart) / step), Math.round(gate * sampleRate));
+  return { step, count };
+}
+
+export function voiceSoundDirectDuration(sound: VoiceSound, sampleRate: number, pitch: CMajorPitch, gate: number) {
+  return voicePlayback(sound, sampleRate, pitch, gate).count / sampleRate;
+}
+
+export function renderVoiceSound(sound: VoiceSound, sampleRate: number, pitch: CMajorPitch = 'C4', gate = Infinity) {
+  const { step, count } = voicePlayback(sound, sampleRate, pitch, gate);
   const frames = new Float32Array(count);
 
   for (let frame = 0; frame < count; frame++) {
