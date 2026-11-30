@@ -28,13 +28,34 @@ test('the served JavaScript includes the audio processor and excludes unused wor
   await expect(page.getByRole('heading', { name: 'Instrument demo' })).toBeVisible();
   expect(scripts.size).toBeGreaterThan(0);
 
+  const inventory = await request.get('/release-javascript.json');
+  await expect(inventory).toBeOK();
+  expect(inventory.headers()['content-type']).toContain('application/json');
+  const paths: string[] = await inventory.json();
+  expect(Array.isArray(paths)).toBe(true);
+  for (const path of paths) {
+    expect(path).toMatch(/^\/(?!\/).+\.(?:js|mjs|cjs)$/i);
+  }
+  for (const script of scripts) {
+    expect(new URL(script).origin).toBe(new URL(page.url()).origin);
+    expect(paths).toContain(new URL(script).pathname);
+  }
+
   const sources: string[] = [];
   const digests: string[] = [];
-  for (const url of scripts) {
-    const asset = await request.get(url);
+  let foundVoiceWorklet = false;
+  for (const path of paths) {
+    const asset = await request.get(path);
     await expect(asset).toBeOK();
-    const source = await asset.text();
+    expect(asset.headers()['content-type'], path).toMatch(/javascript|ecmascript/i);
+    const bytes = await asset.body();
+    const source = bytes.toString('utf8');
     sources.push(source);
+    digests.push(createHash('sha256').update(bytes).digest('hex'));
+    if (/\/voice-capture\.worklet-[^/]+\.js$/.test(path)) {
+      expect(source).toMatch(/registerProcessor\(\s*["']voice-capture["']/);
+      foundVoiceWorklet = true;
+    }
     const inlineJavaScript = /data:(?:application|text)\/javascript(?:;charset=[^;,]+)?;base64,([A-Za-z0-9+/=]+)/gi;
     for (const match of source.matchAll(inlineJavaScript)) {
       const decoded = Buffer.from(match[1], 'base64');
@@ -42,6 +63,7 @@ test('the served JavaScript includes the audio processor and excludes unused wor
       sources.push(decoded.toString('utf8'));
     }
   }
+  expect(foundVoiceWorklet, 'external Voice Sound capture worklet').toBe(true);
 
   for (const { name, marker, digest } of excludedPrograms) {
     expect.soft(sources.some(source => marker.test(source)), name + ' marker').toBe(false);

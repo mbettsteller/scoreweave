@@ -108,6 +108,8 @@ test.describe('German kept Voice Sound editing', () => {
     await start.press('End');
     await expect(page.getByText('Änderungen gespeichert')).toBeVisible();
 
+    // Start measuring on beat six so we see the transition into seven before editing.
+    await page.waitForFunction(() => document.querySelector('#demo-staff [data-note="6"][data-active]') !== null);
     const listen = page.evaluate(async () => {
       let peakD4 = -Infinity;
       let trimmed = false;
@@ -130,7 +132,6 @@ test.describe('German kept Voice Sound editing', () => {
       }
       return { trimmed, robotSideband };
     });
-    // Observe the start of the beat so the key press still falls within note seven.
     await page.waitForFunction(() => document.querySelector('#demo-staff [data-note="7"][data-active]') !== null);
     await effect.getByRole('button', { name: 'Roboter' }).press('Space');
     await expect(currentNote).toHaveAttribute('data-note', '7');
