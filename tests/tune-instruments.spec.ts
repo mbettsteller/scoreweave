@@ -98,3 +98,18 @@ test('keeps the Melody on the beat when a score edit moves the next onset', asyn
   await expect(active).toHaveAttribute('data-beat', '6', { timeout: 750 });
   await expectG4(page);
 });
+
+test('plays Before and After on the selected instrument', async ({ page }) => {
+  await observeOutput(page);
+  await page.goto('/');
+  await openTune(page);
+  const tune = tuneView(page);
+  await setG4(page, 1);
+  await tune.getByRole('switch', { name: 'Measure 1, beat 2, C4' }).press('Space');
+  await tune.getByRole('radio', { name: 'Marimba' }).press('Space');
+  for (const version of ['Before', 'After']) {
+    await tune.getByRole('button', { name: version, exact: true }).press('Space');
+    await expectG4(page);
+    await tune.getByRole('button', { name: 'Stop', exact: true }).press('Space');
+  }
+});
