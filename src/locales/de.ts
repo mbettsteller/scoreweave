@@ -29,6 +29,8 @@ export const de = {
     microphoneFallback: 'Kein Zugriff auf das Mikrofon. Die Marimba spielt die Melodie.',
     starting: 'Der Beat wird vorbereitet …',
     stop: 'Stopp',
+    echo: 'Echo',
+    retake: 'Nochmal aufnehmen',
     replay: 'Erneut abspielen',
     activities: 'Weitere Aktivitäten',
     exercises: 'Übungen',

@@ -114,6 +114,20 @@ body[data-view='backstage'] .brand::before {
   cursor: default;
 }
 
+.backstage-secondary {
+  min-height: 3.125rem;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--backstage-line);
+  color: inherit;
+  background: transparent;
+}
+
+.backstage-secondary[aria-pressed='true'] {
+  border-color: var(--backstage-action);
+  color: #102333;
+  background: var(--backstage-action);
+}
+
 #backstage-marimba {
   min-height: 2.75rem;
   margin-top: 0.25rem;

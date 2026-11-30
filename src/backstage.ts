@@ -5,7 +5,7 @@ import type { MelodySelection } from './melody-audio';
 import { pitchLetter } from './naming';
 import { drawBackstageMeasure } from './staff';
 import { MicrophoneUnavailableError, recordVoiceSound } from './voice-recording';
-import type { VoiceSound } from './voice-sound';
+import { editVoiceSound, type VoiceSound } from './voice-sound';
 import './backstage.css';
 
 type Phase = 'idle' | 'opening' | 'recording' | 'starting' | 'playing' | 'stopped';
@@ -17,6 +17,8 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
   const score = view.querySelector<HTMLElement>('#backstage-score')!;
   const primary = view.querySelector<HTMLButtonElement>('#backstage-primary')!;
   const status = view.querySelector<HTMLElement>('#backstage-status')!;
+  const echo = view.querySelector<HTMLButtonElement>('#backstage-echo')!;
+  const retake = view.querySelector<HTMLButtonElement>('#backstage-retake')!;
   const marimba = view.querySelector<HTMLButtonElement>('#backstage-marimba')!;
   const beats = Array.from(view.querySelectorAll('.backstage-beats i'));
   let phase: Phase = 'idle';
@@ -31,6 +33,8 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
   });
 
   view.lang = language;
+  echo.textContent = copy.echo;
+  retake.textContent = copy.retake;
   view.querySelector('#backstage-score-heading')!.textContent = copy.score;
   score.setAttribute('aria-description', tune.picture(backstageMeasures.map(measure => [...measure])));
 
@@ -76,6 +80,11 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     beats.forEach((beat, index) => beat.toggleAttribute('data-active', active !== undefined && active % 4 === index));
   }
 
+  function renderEcho() {
+    echo.hidden = phase !== 'playing' || !selection?.voice;
+    echo.setAttribute('aria-pressed', String(selection?.voice?.effect === 'echo'));
+  }
+
   function render(next: Phase) {
     phase = next;
     view.dataset.phase = phase;
@@ -91,6 +100,8 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     primary.textContent = waiting ? voiceSound.opening : recording ? copy.capturing : starting ? copy.starting
       : playing ? copy.stop : phase === 'stopped' ? copy.replay : copy.record;
     primary.setAttribute('aria-disabled', String(waiting || recording || starting));
+    renderEcho();
+    retake.hidden = !selection?.voice || (!playing && phase !== 'stopped');
     marimba.hidden = phase !== 'idle' && !marimbaSelected;
     marimba.textContent = marimbaSelected ? copy.record : copy.playMarimba;
     marimba.setAttribute('aria-disabled', String(waiting || recording || starting));
@@ -163,6 +174,20 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     if (phase === 'playing') stop();
     else if (phase === 'stopped' && selection) void play(selection);
     else if (phase === 'idle') void record();
+  });
+  echo.addEventListener('click', () => {
+    if (phase !== 'playing' || !selection?.voice) return;
+    const voice = selection.voice;
+    const effect = voice.effect === 'echo' ? 'none' : 'echo';
+    lastVoice = editVoiceSound(voice, { effect });
+    selection = { instrument: 'voice', voice: lastVoice };
+    audio.select(selection);
+    renderEcho();
+  });
+  retake.addEventListener('click', () => {
+    if (retake.hidden) return;
+    primary.focus();
+    void record();
   });
   marimba.addEventListener('click', () => {
     if (phase === 'idle') void play({ instrument: 'marimba' });

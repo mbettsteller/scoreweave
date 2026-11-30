@@ -28,6 +28,8 @@ export const en = {
     microphoneFallback: 'Microphone access is unavailable. The marimba will play the melody.',
     starting: 'Getting the beat ready…',
     stop: 'Stop',
+    echo: 'Echo',
+    retake: 'Another take',
     replay: 'Play again',
     activities: 'More activities',
     exercises: 'Exercises',
