@@ -6,6 +6,7 @@ import { drawTuneStaff } from './staff';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudio } from './tune-audio';
+import { setupTuneDrums } from './tune-drums';
 import { setupTuneInstrumentPicker } from './tune-instrument-picker';
 import type { VoiceSound } from './voice-sound';
 
@@ -104,6 +105,10 @@ export function setupTuneView(
     if (active !== undefined) controls[active].marker.removeAttribute('data-active');
     active = beat;
     if (active !== undefined) controls[active].marker.setAttribute('data-active', '');
+  });
+  const drums = setupTuneDrums(section.querySelector<HTMLFieldSetElement>('#tune-drums')!, copy, loop => {
+    audioStatus.textContent = '';
+    void audio.setDrumLoop(loop).catch(showAudioError);
   });
 
   const instruments = setupTuneInstrumentPicker(section, copy, sessionVoice, selection => {
@@ -212,12 +217,17 @@ export function setupTuneView(
 
   back.addEventListener('click', () => {
     close();
+    drums.reset();
     section.hidden = true;
     backToDemo();
   });
   window.addEventListener('pagehide', close);
 
   function open() {
+    void audio.setDrumLoop();
+    void drums.open().then(kept => {
+      if (kept) return audio.prepareDrums();
+    });
     tune = freshTune();
     instruments.open();
     selected = undefined;

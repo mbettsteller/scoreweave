@@ -1,5 +1,8 @@
 import { getAudioContext } from '@strudel/webaudio';
+import type { DrumLoop } from './drum-loop';
+import { getDrumRenderer, prepareDrumMeasure } from './drum-measure';
 import { createOutputClock } from './output-clock';
+import { beatsPerMeasure } from './phrase';
 import { prepareTuneInstrument, tunePiano, type TuneInstrument, type TuneNotes } from './tune-instruments';
 import { tuneBeatCount, tuneBeatDuration, type Tune } from './tune';
 import { createTuneTrack, nextTuneBeat, nextTuneMeasure } from './tune-transport';
@@ -39,6 +42,7 @@ interface TunePlayback {
   start: number;
   output: GainNode;
   track: ReturnType<typeof createTuneTrack>;
+  drums: ReturnType<typeof createTuneTrack>;
   scores: { beat: number; tune: Tune }[];
   notes: TuneNotes;
   instrumentSwitch?: { beat: number; notes: TuneNotes };
@@ -52,11 +56,14 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
   let instrument = tunePiano;
   let instrumentChange = 0;
   let selectedNotes: TuneNotes | undefined;
+  let drumLoop: DrumLoop | undefined;
+  let drumRequest = 0;
 
   function stop() {
     generation++;
     cancelAnimationFrame(frame);
     playback?.track.stop();
+    playback?.drums.stop();
     playback?.output.disconnect();
     playback = undefined;
     onBeat();
@@ -86,24 +93,38 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     const context = getAudioContext();
     try {
       const resume = context.state === 'running' ? undefined : context.resume();
-      let selection: TuneInstrument;
       let notes: TuneNotes;
-      do {
-        selection = instrument;
-        [notes] = await Promise.all([prepareTuneInstrument(context, selection), resume]);
+      let drumBuffer: AudioBuffer | undefined;
+      while (true) {
+        const instrumentRevision = instrumentChange;
+        const drumRevision = drumRequest;
+        try {
+          [notes, drumBuffer] = await Promise.all([
+            prepareTuneInstrument(context, instrument),
+            drumLoop ? prepareDrumMeasure(context, drumLoop) : undefined,
+            resume,
+          ]);
+        } catch (error) {
+          if (current !== generation) return;
+          if (instrumentRevision !== instrumentChange || drumRevision !== drumRequest) continue;
+          throw error;
+        }
         if (current !== generation) return;
-      } while (selection !== instrument);
-
+        if (instrumentRevision === instrumentChange && drumRevision === drumRequest) break;
+      }
       selectedNotes = notes;
       const score = once ? tune : currentTune;
       const buffer = renderTuneMelody(context, score, notes);
       const start = context.currentTime + 0.06;
       const output = context.createGain();
       output.connect(context.destination);
-      const track = createTuneTrack(output, start, once ? tuneBeatCount : undefined);
+      const endBeat = once ? tuneBeatCount : undefined;
+      const track = createTuneTrack(output, start, endBeat);
+      const drums = createTuneTrack(output, start, endBeat);
       const scores = [{ beat: 0, tune: score }];
-      playback = { once, context, start, notes, output, track, scores };
+      playback = { once, context, start, notes, output, track, drums, scores };
       track.replace(0, buffer, tuneBeatCount);
+      drums.replace(0, drumBuffer, beatsPerMeasure);
 
       const outputTime = createOutputClock(context);
       function followOutput() {
@@ -187,5 +208,24 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     }
   }
 
-  return { play, update, stop, selectInstrument };
+  async function setDrumLoop(loop?: DrumLoop) {
+    drumLoop = loop;
+    const requested = ++drumRequest;
+    const current = playback;
+    if (!current) return;
+    const { context, start, drums } = current;
+    try {
+      const buffer = loop ? await prepareDrumMeasure(context, loop) : undefined;
+      if (current !== playback || requested !== drumRequest) return;
+      drums.replace(nextTuneMeasure(start, context), buffer, beatsPerMeasure);
+    } catch (error) {
+      if (current === playback && requested === drumRequest) throw error;
+    }
+  }
+
+  function prepareDrums() {
+    return getDrumRenderer(getAudioContext()).prefetch();
+  }
+
+  return { play, update, stop, selectInstrument, setDrumLoop, prepareDrums };
 }
