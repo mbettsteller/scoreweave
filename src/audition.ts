@@ -1,28 +1,21 @@
 import { mini } from '@strudel/mini';
 import type { Hap } from '@strudel/core';
 import {
-  getAudioContext, getSampleBuffer, getSampleInfo, getSuperdoughAudioController, registerSampleSource,
+  getAudioContext, getSuperdoughAudioController,
   resetGlobalEffects, webaudioOutput,
 } from '@strudel/webaudio';
-import c4 from '../tools/demo-audio/piano-c4.wav?url';
-import ds4 from './assets/piano-ds4.wav?url';
-import fs4 from './assets/piano-fs4.wav?url';
-import a4 from './assets/piano-a4.wav?url';
-import c5 from './assets/piano-c5.wav?url';
+import { loadPianoSample, pianoRelease, pianoSound as sound } from './piano';
 import { createOutputClock } from './output-clock';
 import { beatsPerMeasure, changeTempo, measures, miniSource, phrase, secondsPerBeat } from './phrase';
 import { rhythmMeasure, type RhythmMeasure } from './rhythm';
 
-const sound = 'piano';
 const gain = 1;
-const piano = { C4: [c4], 'D#4': [ds4], 'F#4': [fs4], A4: [a4], C5: [c5] };
 // Keep the successor editable while leaving time to schedule its attack.
 const renderLookahead = 0.1;
 const renderGuard = 0.01;
 const minimumLead = 0.003;
 const recoveryLead = 0.02;
 export const patternSuffix = `").s("${sound}").gain(${gain})`;
-registerSampleSource(sound, piano);
 
 const events = mini(miniSource).note().s(sound).gain(gain).queryArc(0, measures.length)
   .sort((a, b) => Number(a.whole.begin) - Number(b.whole.begin));
@@ -33,7 +26,6 @@ export function rhythmPattern(measure: RhythmMeasure = rhythmMeasure) {
   return `note("${rhythmSource(measure)}${patternSuffix}`;
 }
 
-let sampleRetry = 0;
 let generation = 0;
 let sounding = false;
 let frame = 0;
@@ -56,23 +48,6 @@ export function stopSound() {
   sounding = false;
 }
 
-async function loadPianoSample(note: Hap) {
-  const { url } = getSampleInfo(note.value, piano);
-  try {
-    await getSampleBuffer(note.value, piano);
-  } catch (error) {
-    const sample = Object.values(piano).find(([current]) => current === url);
-    if (sample) {
-      // SuperDough 1.3.0 retains failed loads by URL. Replace the failed key once,
-      // even if several notes were waiting for the same sample.
-      const retry = new URL(url, document.baseURI);
-      retry.searchParams.set('retry', String(++sampleRetry));
-      sample[0] = retry.href;
-    }
-    throw error;
-  }
-}
-
 async function startOutput(notes: readonly Hap[]) {
   stopSound();
   const current = generation;
@@ -81,7 +56,7 @@ async function startOutput(notes: readonly Hap[]) {
     // Resume in the user gesture, but set the attack time after decoding every needed sample.
     await Promise.all([
       context.state === 'running' ? undefined : context.resume(),
-      ...notes.map(loadPianoSample),
+      ...notes.map(note => loadPianoSample(note.value)),
     ]);
   } catch (error) {
     if (current === generation) throw error;
@@ -145,10 +120,10 @@ async function playTimeline(
   function setRelease(index: number, cancelAt: number) {
     const end = start + timeline[index].end;
     // Start the fixed-tempo fade inside the note so a following rest is silent.
-    const fadeStart = adjustableTempo ? end : end - 0.01;
+    const fadeStart = adjustableTempo ? end : end - pianoRelease;
     gate.cancelScheduledValues(cancelAt);
     gate.setValueAtTime(1, fadeStart);
-    gate.linearRampToValueAtTime(0, fadeStart + 0.01);
+    gate.linearRampToValueAtTime(0, fadeStart + pianoRelease);
   }
 
   function recoverOverdueSuffix(index: number, renderTime: number) {

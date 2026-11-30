@@ -717,3 +717,47 @@ a {
 #drum-kept:not([hidden]) { margin-bottom: 0.35rem; }
 #drum-picture-picker p { margin: 0.45rem 0 0.2rem; }
 #drum-keep-status:empty { margin: 0; }
+
+#tune-staff-art svg {
+  display: block;
+}
+
+#tune-staff {
+  padding-bottom: 52px;
+}
+
+.tune-toggle {
+  position: absolute;
+  bottom: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  transform: translateX(-50%);
+}
+
+.tune-toggle[aria-checked="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.tune-sounding[data-active] {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px rgb(23 90 70 / 26%);
+  pointer-events: none;
+}
+
+.tune-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+
+#tune button {
+  min-width: 44px;
+  min-height: 44px;
+}
