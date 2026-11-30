@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 
 declare global {
   interface Window {
@@ -9,6 +9,7 @@ declare global {
 export async function installVoiceMicrophone(page: Page, {
   frequency = 261.63, subsequentFrequency = frequency, amplitude = 0.04, refuseFirst = false,
 }: { frequency?: number; subsequentFrequency?: number; amplitude?: number; refuseFirst?: boolean } = {}) {
+  test.skip(Boolean(process.env.SCOREWEAVE_BASE_URL), 'Local-only test requires a test microphone.');
   await page.addInitScript(({ frequency, subsequentFrequency, amplitude, refuseFirst }) => {
     window.voiceMicrophoneTracks = [];
     let requests = 0;

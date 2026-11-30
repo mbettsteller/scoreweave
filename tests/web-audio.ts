@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 type DrumStepOutput = { rms: number; attack: number };
 
@@ -13,6 +13,7 @@ declare global {
 }
 
 export async function observeOutput(page: Page, captureDrumOutput = false) {
+  test.skip(Boolean(process.env.SCOREWEAVE_BASE_URL), 'Local-only test requires the headless audio analyser.');
   // Observe the live graph at its output without replacing or muting it.
   await page.addInitScript(captureDrumOutput => {
     const connect = AudioNode.prototype.connect;

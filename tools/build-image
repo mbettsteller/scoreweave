@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+changes=$(git status --porcelain --untracked-files=all)
+if [[ -n $changes ]]; then
+    echo "Commit or set aside working tree changes before building the image." >&2
+    exit 1
+fi
+
+revision=$(git rev-parse HEAD)
+tag=$(git rev-parse --short "$revision")
+context=$(mktemp -d)
+trap 'rm -rf -- "$context"' EXIT
+git archive "$revision" | tar -xf - -C "$context"
+# The Docker image format preserves the HEALTHCHECK when Podman saves the image.
+podman build --format docker --build-arg "REVISION=$revision" \
+    --tag "localhost/scoreweave:$tag" "$context"

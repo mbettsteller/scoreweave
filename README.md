@@ -41,6 +41,29 @@ npm test -- --browser=firefox
 
 The browser tests build the app and serve `dist/` with Vite preview.
 
+## Run the production container
+
+From a clean checkout, build the image with rootless Podman and start it with a Compose provider:
+
+```sh
+tools/build-image
+export SCOREWEAVE_TAG=$(git rev-parse --short HEAD)
+podman compose up -d
+```
+
+Open <http://127.0.0.1:8080>. The build uses tracked files from the tagged commit. To choose another listening address or port, set `SCOREWEAVE_BIND` or `SCOREWEAVE_PORT` before starting Compose. The default loopback address supports microphone access for local testing. Other devices need HTTPS for recording.
+
+With the test dependencies and Chromium installed as above, check the running container:
+
+```sh
+SCOREWEAVE_BASE_URL="http://127.0.0.1:${SCOREWEAVE_PORT:-8080}" \
+  npm test -- --browser=chromium tests/release-artifact.spec.ts tests/release-smoke.spec.ts
+```
+
+Set `SCOREWEAVE_BASE_URL` to another running build to check that origin. The suite then skips the preview server and tests that require the simulated microphone or audio analyser. The smoke test uses Chromium’s audible-tab indicator.
+
+Run `podman compose down` to stop the service. To switch back to a previously built image, export its short commit as `SCOREWEAVE_TAG` and run `podman compose up -d` again.
+
 ## Audition integration
 
 - VexFlow 5.11.0 engraves the two measures in SVG. A native button centered on each notehead provides pointer and keyboard access.

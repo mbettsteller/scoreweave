@@ -1,0 +1,13 @@
+*
+!Containerfile
+!container/
+!package.json
+!package-lock.json
+!index.html
+!tsconfig.json
+!playwright.config.ts
+!vite.config.ts
+!src/
+!public/
+!tests/
+!tools/demo-audio/piano-c4.wav
