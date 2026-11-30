@@ -133,7 +133,8 @@ export function setupRhythmLesson() {
     resetPractice();
     restoreStartingMeasure();
     resetPitchChange();
-    heading.focus();
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
     document.title = `${copy.heading} · ScoreWeave`;
   }
   function playMeasure(onComplete?: () => void) {
