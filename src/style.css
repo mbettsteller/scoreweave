@@ -603,7 +603,8 @@ a {
 #demo-open-drums,
 #drum-loop button { min-height: 44px; }
 
-#drum-code {
+#drum-code,
+#tune-code {
   margin: 1rem 0 0.75rem;
   padding: 0.75rem;
   border-radius: 0.5rem;
@@ -611,6 +612,11 @@ a {
   overflow: auto;
   font-size: 1rem;
   line-height: 1.65;
+}
+
+#tune-code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 #drum-code [data-active] {
