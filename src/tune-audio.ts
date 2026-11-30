@@ -1,7 +1,9 @@
 import { getAudioContext } from '@strudel/webaudio';
+import type { DrumLoop } from './drum-loop';
+import { getDrumRenderer, prepareDrumMeasure } from './drum-measure';
 import { createOutputClock } from './output-clock';
 import { loadPianoSample, pianoRelease } from './piano';
-import { cMajorPitches } from './phrase';
+import { beatsPerMeasure, cMajorPitches } from './phrase';
 import { tuneBeatCount, tuneBeatDuration, type Tune } from './tune';
 import { createTuneTrack, nextTuneMeasure } from './tune-transport';
 
@@ -53,6 +55,7 @@ interface TunePlayback {
   notes: TuneNotes;
   output: GainNode;
   track: ReturnType<typeof createTuneTrack>;
+  drums: ReturnType<typeof createTuneTrack>;
   scores: { beat: number; tune: Tune }[];
 }
 
@@ -61,11 +64,14 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
   let frame = 0;
   let currentTune: Tune;
   let playback: TunePlayback | undefined;
+  let drumLoop: DrumLoop | undefined;
+  let drumRequest = 0;
 
   function stop() {
     generation++;
     cancelAnimationFrame(frame);
     playback?.track.stop();
+    playback?.drums.stop();
     playback?.output.disconnect();
     playback = undefined;
     onBeat();
@@ -83,14 +89,29 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
       ]);
       if (current !== generation) return;
 
+      let drumBuffer: AudioBuffer | undefined;
+      let requested = drumRequest;
+      while (drumLoop) {
+        requested = drumRequest;
+        try {
+          drumBuffer = await prepareDrumMeasure(context, drumLoop);
+        } catch (error) {
+          if (requested === drumRequest) throw error;
+        }
+        if (current !== generation) return;
+        if (requested === drumRequest) break;
+        drumBuffer = undefined;
+      }
       const buffer = renderTuneMelody(context, currentTune, notes);
       const start = context.currentTime + 0.06;
       const output = context.createGain();
       output.connect(context.destination);
       const track = createTuneTrack(output, start);
+      const drums = createTuneTrack(output, start);
       const scores = [{ beat: 0, tune: currentTune }];
-      playback = { context, start, notes, output, track, scores };
+      playback = { context, start, notes, output, track, drums, scores };
       track.replace(0, buffer, tuneBeatCount);
+      drums.replace(0, drumBuffer, beatsPerMeasure);
 
       const outputTime = createOutputClock(context);
       function followOutput() {
@@ -123,5 +144,24 @@ export function createTuneAudio(onBeat: (beat?: number) => void) {
     scores.push({ beat, tune });
   }
 
-  return { play, update, stop };
+  async function setDrumLoop(loop?: DrumLoop) {
+    drumLoop = loop;
+    const requested = ++drumRequest;
+    const current = playback;
+    if (!current) return;
+    const { context, start, drums } = current;
+    try {
+      const buffer = loop ? await prepareDrumMeasure(context, loop) : undefined;
+      if (current !== playback || requested !== drumRequest) return;
+      drums.replace(nextTuneMeasure(start, context), buffer, beatsPerMeasure);
+    } catch (error) {
+      if (current === playback && requested === drumRequest) throw error;
+    }
+  }
+
+  function prepareDrums() {
+    return getDrumRenderer(getAudioContext()).prefetch();
+  }
+
+  return { play, update, stop, setDrumLoop, prepareDrums };
 }

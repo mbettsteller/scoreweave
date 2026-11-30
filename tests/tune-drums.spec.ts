@@ -1,0 +1,74 @@
+import { expect, test, type Page } from '@playwright/test';
+import { drumOutputSteps, drumOutputStepTone, observeOutput } from './web-audio';
+
+async function keepDrumLoop(page: Page, picture: string, code: string) {
+  const drums = page.getByRole('region', { name: 'Build a beat' });
+  const choosingFile = page.waitForEvent('filechooser');
+  await drums.getByRole('button', { name: 'Import', exact: true }).press('Enter');
+  await (await choosingFile).setFiles({
+    name: 'drums.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(code),
+  });
+  await drums.getByRole('group', { name: 'Choose a picture' }).getByRole('button', { name: picture }).press('Enter');
+  await expect(drums.getByRole('group', { name: 'Kept beats' }).getByRole('button', { name: picture })).toBeVisible();
+}
+
+test('offers only No drums on a device without kept Drum Loops', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+
+  const drums = page.getByRole('radiogroup', { name: 'Drums' });
+  await expect(drums.getByRole('radio')).toHaveCount(1);
+  await expect(drums.getByRole('radio', { name: 'No drums' })).toBeChecked();
+});
+
+test('changes kept Drum Loops and removes drums on the Tune’s next Measure', async ({ page }) => {
+  await observeOutput(page, true);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
+  await keepDrumLoop(page, 'Cat', '$: s("hh*2 ~ hh*2 ~")');
+  await keepDrumLoop(page, 'Dog', '$: s("~ cp*2 ~ cp*2")');
+  await page.reload();
+  await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+
+  const drums = page.getByRole('radiogroup', { name: 'Drums' });
+  const none = drums.getByRole('radio', { name: 'No drums' });
+  const cat = drums.getByRole('radio', { name: 'Cat' });
+  const dog = drums.getByRole('radio', { name: 'Dog' });
+  await expect(none).toBeChecked();
+  await expect(cat).toBeVisible();
+  await expect(dog).toBeVisible();
+
+  // The piano starts the observer's sixteenth-note grid at 112 BPM.
+  expect(await drumOutputStepTone(page, 0, 261.63)).toBeGreaterThan(0.01);
+  await none.focus();
+  await none.press('ArrowRight');
+  await expect(cat).toBeChecked();
+
+  const baseline = await drumOutputSteps(page, 0, 16);
+  const attacks = async (start: number) =>
+    (await drumOutputSteps(page, start, 16)).flatMap(({ attack }, step) =>
+      step % 4 !== 0 && attack > baseline[step].attack + 0.003 ? [step] : []);
+  const [firstHat] = await drumOutputSteps(page, 18, 1);
+  expect(firstHat.attack).toBeGreaterThan(baseline[2].attack + 0.003);
+  await cat.press('ArrowRight');
+  await expect(dog).toBeChecked();
+
+  expect(await attacks(16)).toEqual([2, 10]);
+  const [firstClap] = await drumOutputSteps(page, 38, 1);
+  expect(firstClap.attack).toBeGreaterThan(baseline[6].attack + 0.003);
+  await dog.press('ArrowRight');
+  await expect(none).toBeChecked();
+
+  expect(await attacks(32)).toEqual([6, 14]);
+  expect(await attacks(48)).toEqual([]);
+  for (const step of [16, 32, 48]) {
+    expect(await drumOutputStepTone(page, step, 261.63)).toBeGreaterThan(0.01);
+  }
+
+  const tune = page.getByRole('region', { name: 'Write a tune' });
+  await tune.getByRole('button', { name: 'Back to instrument demo' }).press('Enter');
+  await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+  await expect(none).toBeChecked();
+});

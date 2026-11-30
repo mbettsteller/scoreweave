@@ -25,6 +25,8 @@ export const en = {
   tune: {
     heading: 'Write a tune',
     staff: 'Two measures in 4/4',
+    drums: 'Drums',
+    noDrums: 'No drums',
     beat: (measure: number, beat: number, symbol: string) => `Measure ${measure}, beat ${beat}, ${symbol}`,
     rest: 'rest',
   },

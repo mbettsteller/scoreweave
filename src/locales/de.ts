@@ -24,6 +24,8 @@ export const de = {
     audioError: "Die Wiedergabe ist fehlgeschlagen. Versuche es erneut.",
   },
   tune: {
+    drums: 'Schlagzeug',
+    noDrums: 'Ohne Schlagzeug',
     heading: 'Schreibe eine Melodie',
     staff: 'Zwei Takte im Viervierteltakt',
     beat: (measure: number, beat: number, symbol: string) => `Takt ${measure}, Schlag ${beat}, ${symbol}`,
