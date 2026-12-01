@@ -11,6 +11,7 @@ import { setupBackstage } from './backstage';
 import { de } from './locales/de';
 import { en } from './locales/en';
 import './style.css';
+import './backstage-activity.css';
 
 const staffArt = document.querySelector<HTMLDivElement>('#staff-art')!;
 const scoreScroll = document.querySelector<HTMLElement>('.score-scroll')!;

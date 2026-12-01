@@ -121,9 +121,18 @@ export function drawRhythmMeasure(container: HTMLDivElement, measure: RhythmMeas
   return symbols.map(symbolPosition);
 }
 
-export function drawTuneStaff(container: HTMLDivElement, measures: readonly RhythmMeasure[], measureWidth = 280) {
+export function drawTuneMeasure(container: HTMLDivElement, measure: RhythmMeasure, width: number, opening: boolean) {
   container.replaceChildren();
-  return drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), measureWidth);
+  const renderer = new Renderer(container, Renderer.Backends.SVG);
+  renderer.resize(width, 112);
+  const context = renderer.getContext();
+  context.setFillStyle('currentColor').setStrokeStyle('currentColor');
+  const stave = new Stave(4, 4, width - 8).addClef('treble');
+  if (opening) stave.addTimeSignature('4/4');
+  stave.setContext(context).draw();
+  const notes = measure.map(quarterSymbol);
+  Formatter.FormatAndDraw(context, stave, notes);
+  return notes.map(symbolPosition);
 }
 
 export function drawBackstageMeasure(container: HTMLDivElement, pitches: readonly WrittenPitch[], width: number) {
@@ -144,7 +153,7 @@ export function drawBackstageMeasure(container: HTMLDivElement, pitches: readonl
 
 export function drawTunePicture(measures: readonly RhythmMeasure[]) {
   const container = document.createElement('div');
-  drawTuneStaff(container, measures, 210);
+  drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), 210);
   const picture = container.querySelector('svg')!;
   picture.style.removeProperty('width');
   picture.style.removeProperty('height');

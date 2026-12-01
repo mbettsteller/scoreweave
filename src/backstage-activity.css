@@ -1,0 +1,245 @@
+body:has(.backstage-activity:not([hidden])) main {
+  max-width: 64rem;
+}
+
+.backstage-activity {
+  --ink: var(--backstage-ink);
+  --line: var(--backstage-line);
+  --accent: var(--backstage-action);
+  --selected: var(--backstage-action);
+  --paper: var(--backstage-paper);
+  --activity-panel: #202b36;
+  padding: clamp(0.75rem, 3vw, 2rem) 0 0;
+  border: 0;
+  background: transparent;
+}
+
+.backstage-activity h1 {
+  font: 900 clamp(2.75rem, 7vw, 5rem)/0.95 'Barlow Condensed', sans-serif;
+  letter-spacing: -0.025em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.backstage-activity button:where(:not(.staff-note, .drum-slot button)) {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--backstage-line);
+  background: transparent;
+}
+
+.backstage-activity button:where([aria-pressed='true'], [aria-checked='true']),
+.backstage-activity button:where(#tune-play, #demo-play, #demo-voice-use, #drum-play, #drum-next) {
+  border-color: var(--backstage-action);
+  color: var(--backstage-action-ink);
+  background: var(--backstage-action);
+}
+
+.backstage-activity button:where(#tune-play, #demo-play, #demo-voice-use, #drum-play, #drum-next) {
+  box-shadow: 4px 4px 0 var(--backstage-shadow);
+  font-weight: 750;
+}
+
+.backstage-activity button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.backstage-activity :is(button, input, .voice-trim-handle):focus-visible {
+  outline: 3px solid var(--backstage-focus);
+  outline-offset: 3px;
+}
+
+#tune-staff {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.tune-measure {
+  position: relative;
+  min-width: 0;
+  padding-bottom: 3.25rem;
+  border-block: 1px solid var(--backstage-line);
+  background: var(--activity-panel);
+}
+
+.tune-measure-art svg {
+  display: block;
+}
+
+#tune .staff-note[aria-pressed='true'] {
+  border-color: var(--backstage-ink);
+  color: inherit;
+  background: rgb(242 245 248 / 12%);
+}
+
+#tune .staff-note:focus-visible {
+  z-index: 1;
+}
+
+#tune .tune-sounding[data-active] {
+  width: 36px;
+  height: 36px;
+  border: 4px double var(--backstage-action);
+  box-shadow: none;
+}
+
+#tune .tune-changed {
+  border-color: var(--backstage-line);
+}
+
+#tune .demo-instruments {
+  margin-top: 0.75rem;
+  max-width: 100%;
+}
+
+#tune section {
+  margin-block: 1rem 0.5rem;
+  padding: 0.75rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--backstage-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+#tune-code {
+  background: var(--activity-panel);
+}
+
+#tune-audio-status:empty {
+  display: none;
+}
+
+#tune-kept button {
+  padding: 0.15rem;
+}
+
+#tune-kept svg {
+  color: var(--backstage-action-ink);
+}
+
+#tune-kept button:not([aria-pressed='true']) svg {
+  color: var(--backstage-ink);
+}
+
+#instrument-demo.backstage-activity h1 {
+  font-size: clamp(2.75rem, 7vw, 5rem);
+}
+
+#instrument-demo.backstage-activity .demo-score-scroll {
+  margin-top: 1.25rem;
+  border-block: 1px solid var(--backstage-line);
+  background: var(--activity-panel);
+}
+
+#instrument-demo.backstage-activity #demo-staff-art svg {
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+#instrument-demo.backstage-activity #demo-staff-art path[stroke='#444'] {
+  stroke: currentColor;
+}
+
+#instrument-demo.backstage-activity .demo-note[data-active] {
+  border-color: var(--backstage-action);
+  background: rgb(142 212 255 / 18%);
+}
+
+#instrument-demo.backstage-activity #demo-voice-recording {
+  max-width: 34rem;
+  padding: 0.75rem;
+  border-block: 1px solid var(--backstage-line);
+  background: var(--activity-panel);
+}
+
+#instrument-demo.backstage-activity #demo-voice-effects {
+  gap: 0.5rem;
+}
+
+#instrument-demo.backstage-activity .voice-trim-waveform {
+  background: var(--backstage-paper);
+}
+
+#instrument-demo.backstage-activity .voice-trim-selection {
+  box-shadow: 0 0 0 100vmax rgb(20 26 34 / 72%);
+}
+
+#instrument-demo.backstage-activity .demo-singing-keys button {
+  padding: 0.2rem;
+}
+
+#instrument-demo.backstage-activity .demo-singing-keys button[data-struck] {
+  color: var(--backstage-action-ink);
+}
+
+#drum-code {
+  overflow: visible;
+  border-block: 1px solid var(--backstage-line);
+  background: var(--activity-panel);
+}
+
+#drum-code [data-active] {
+  color: var(--backstage-action-ink);
+}
+
+#drum-loop .drum-line {
+  row-gap: 0.4rem;
+}
+
+#drum-loop .drum-line code {
+  min-width: 0;
+}
+
+#drum-loop .drum-line.is-muted code,
+#drum-loop .drum-pending {
+  color: var(--backstage-line);
+}
+
+#drum-loop .drum-slot {
+  gap: 0.125rem;
+  padding: 2px;
+}
+
+#drum-loop .drum-slot button {
+  min-width: 2.75rem;
+  padding: 0.2rem;
+  border: 1px solid var(--backstage-line);
+  text-decoration: none;
+}
+
+#drum-loop .drum-slot[data-active] button {
+  border-color: var(--backstage-shadow);
+}
+
+#drum-loop .drum-slot[data-active] button:focus-visible {
+  outline-color: var(--backstage-action-ink);
+  outline-offset: -3px;
+}
+
+#drum-loop .drum-line-controls,
+#drum-loop .drum-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#drum-loop .drum-steps span {
+  border-radius: 0;
+  background: var(--backstage-shadow);
+}
+
+#drum-loop .drum-steps span:nth-child(4n + 1) {
+  background: var(--backstage-line);
+}
+
+#drum-loop .drum-steps span[data-active] {
+  background: var(--backstage-action);
+}
+
+#drum-loop .drum-melody-controls input {
+  accent-color: var(--backstage-action);
+}

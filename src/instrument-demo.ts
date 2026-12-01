@@ -265,6 +265,7 @@ export function setupInstrumentDemo() {
 
   function open(focus = true) {
     status.textContent = '';
+    demo.classList.add('backstage-activity');
     demo.hidden = false;
     heading.textContent = copy.heading;
     if (markers.length === 0) {
@@ -392,6 +393,7 @@ export function setupInstrumentDemo() {
     audio.stop();
     status.textContent = '';
     playbackControls.hidden = activityControls.hidden = true;
+    demo.classList.remove('backstage-activity');
     illustration.enableKeys(false);
     readingControls.hidden = false;
     answers.hidden = false;
