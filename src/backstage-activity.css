@@ -12,6 +12,11 @@ body:has(.backstage-activity:not([hidden])) main {
   padding: clamp(0.75rem, 3vw, 2rem) 0 0;
   border: 0;
   background: transparent;
+  color-scheme: dark;
+}
+
+.backstage-activity:not([hidden]) ~ footer {
+  margin-top: 1.25rem;
 }
 
 .backstage-activity h1 {
@@ -117,16 +122,8 @@ body:has(.backstage-activity:not([hidden])) main {
   padding: 0.15rem;
 }
 
-#tune-kept svg {
+#tune-kept button[aria-pressed='true'] svg {
   color: var(--backstage-action-ink);
-}
-
-#tune-kept button:not([aria-pressed='true']) svg {
-  color: var(--backstage-ink);
-}
-
-#instrument-demo.backstage-activity h1 {
-  font-size: clamp(2.75rem, 7vw, 5rem);
 }
 
 #instrument-demo.backstage-activity .demo-score-scroll {
@@ -135,13 +132,19 @@ body:has(.backstage-activity:not([hidden])) main {
   background: var(--activity-panel);
 }
 
-#instrument-demo.backstage-activity #demo-staff-art svg {
+.backstage-activity :is(#demo-staff-art, #tune-kept) svg {
   fill: currentColor;
   stroke: currentColor;
 }
 
-#instrument-demo.backstage-activity #demo-staff-art path[stroke='#444'] {
+.backstage-activity :is(.tune-measure-art, #demo-staff-art, #tune-kept) :is(.vf-stem, path[stroke='#444']) {
   stroke: currentColor;
+}
+
+#instrument-demo.backstage-activity #demo-playback-controls > p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 #instrument-demo.backstage-activity .demo-note[data-active] {
@@ -178,6 +181,7 @@ body:has(.backstage-activity:not([hidden])) main {
 
 #drum-code {
   overflow: visible;
+  border-radius: 0;
   border-block: 1px solid var(--backstage-line);
   background: var(--activity-panel);
 }
@@ -242,4 +246,8 @@ body:has(.backstage-activity:not([hidden])) main {
 
 #drum-loop .drum-melody-controls input {
   accent-color: var(--backstage-action);
+}
+
+#drum-loop :is(.drum-export, #drum-back) {
+  margin-top: 0.5rem;
 }
