@@ -2,6 +2,13 @@ import { expect, test, type Page } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
 import { drumOutputSteps, drumOutputStepTone, expectSilentOutput, observeOutput } from './web-audio';
 
+declare global {
+  interface Window {
+    delayNextMelodyRender?: boolean;
+    melodySourceStarts: { when: number; offset: number; submitted: number; duration: number }[];
+  }
+}
+
 async function expectSoundingBeat(page: Page, beat: number, pitch: string) {
   await page.waitForFunction(({ beat, pitch }) => {
     const active = document.querySelector('#backstage-score [data-active][data-note]');
@@ -97,6 +104,48 @@ test('Skip lets a learner edit with marimba and the ready Drum Loop on a fresh p
   expect(await page.evaluate(() => window.voiceMicrophoneTracks)).toEqual([]);
 });
 
+test('a late Melody render leaves the current Measure in time with the Drum Loop', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.melodySourceStarts = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0, duration?: number) {
+      if (this.buffer) {
+        window.melodySourceStarts.push({ when, offset, submitted: this.context.currentTime, duration: this.buffer.duration });
+      }
+      return Reflect.apply(start, this, duration === undefined ? [when, offset] : [when, offset, duration]);
+    };
+    const createBuffer = BaseAudioContext.prototype.createBuffer;
+    BaseAudioContext.prototype.createBuffer = function (channels, length, sampleRate) {
+      if (window.delayNextMelodyRender && length / sampleRate > 4 && length / sampleRate < 5) {
+        window.delayNextMelodyRender = false;
+        const resumeAt = performance.now() + 620;
+        // The audio thread keeps rendering while this buffer delays JavaScript.
+        while (performance.now() < resumeAt) { /* wait for the boundary to pass */ }
+      }
+      return Reflect.apply(createBuffer, this, [channels, length, sampleRate]);
+    };
+  });
+  await page.goto('/');
+
+  await page.getByRole('button', { name: 'Play with marimba' }).press('Enter');
+  await page.getByRole('button', { name: 'Measure 2, beat 1, G4' }).press('Enter');
+  await expectSoundingBeat(page, 4, 'A4');
+  await page.evaluate(() => { window.delayNextMelodyRender = true; });
+  await page.getByRole('button', { name: 'Higher' }).press('Enter');
+
+  expect(await page.evaluate(() => window.delayNextMelodyRender)).toBe(false);
+  const starts = await page.evaluate(() => window.melodySourceStarts);
+  expect(starts).toHaveLength(3);
+  const [initial, drums, replacement] = starts;
+  expect(drums.when).toBe(initial.when);
+  expect(initial.duration).toBeCloseTo(2 * drums.duration, 4);
+  expect(replacement.when).toBeGreaterThan(replacement.submitted);
+  expect(replacement.when - drums.when).toBeCloseTo(2 * drums.duration, 4);
+  expect(replacement.offset).toBe(0);
+  await expectSoundingBeat(page, 5, 'G4');
+  await expectSoundingBeat(page, 5, 'A4');
+});
+
 test.describe('German Backstage pitch controls', () => {
   test.use({ locale: 'de-DE', viewport: { width: 1440, height: 900 } });
 
@@ -134,6 +183,23 @@ test.describe('German Backstage pitch controls', () => {
     await expect(fifthBeat).toHaveAccessibleName('Takt 2, Schlag 1, H4');
     expect(await page.evaluate(() => window.voiceMicrophoneTracks)).toEqual([]);
   });
+});
+
+test('focus returns to the edited Beat when Lower reaches C4', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Play with marimba' }).press('Enter');
+  const second = page.getByRole('button', { name: /Measure 1, beat 2, / });
+  await second.press('Enter');
+  const down = page.getByRole('button', { name: 'Lower' });
+  await down.press('Space');
+  await expect(second).toHaveAccessibleName('Measure 1, beat 2, D4');
+  await expect(down).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(second).toHaveAccessibleName('Measure 1, beat 2, C4');
+  await expect(down).toBeDisabled();
+  await expect(second).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(second).toHaveAccessibleName('Measure 1, beat 2, D4');
 });
 
 test('applying Echo while a pitch edit is pending preserves both handoffs', async ({ page }) => {

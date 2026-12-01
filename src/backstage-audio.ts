@@ -1,13 +1,13 @@
 import { getAudioContext } from '@strudel/webaudio';
 import { getDrumRenderer, type DrumMeasureSteps } from './drum-measure';
-import { renderMarimba, renderVoiceMelody, type MelodySelection, type TimedNote } from './melody-audio';
+import { renderMarimba, renderVoiceMelody, type TimedNote } from './melody-audio';
 import { createOutputClock } from './output-clock';
 import { beatsPerMeasure } from './phrase';
 import { tuneBeatCount, tuneBeatDuration, tuneDuration, type Tune } from './tune';
 import type { SoundingTuneNote } from './tune-audio';
 import { createTuneMelody } from './tune-melody';
 import { createTuneTrack, nextTuneMeasure } from './tune-transport';
-import { voiceSoundDirectDuration } from './voice-sound';
+import { voiceSoundDirectDuration, type VoiceSound } from './voice-sound';
 
 const steps: DrumMeasureSteps = [
   [{ sound: 'bd' }], [], [{ sound: 'hh' }], [],
@@ -20,10 +20,12 @@ const noteGate = 0.38;
 
 type DrumChoice = 'opening' | AudioBuffer | undefined;
 
+export type BackstageInstrument = { instrument: 'marimba' } | { instrument: 'voice'; voice: VoiceSound };
+
 export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) {
   let generation = 0;
   let release: (() => void) | undefined;
-  let melody: ReturnType<typeof createTuneMelody<MelodySelection>> | undefined;
+  let melody: ReturnType<typeof createTuneMelody<BackstageInstrument>> | undefined;
   let drumChoice: DrumChoice = 'opening';
   let openingMeasure: AudioBuffer | undefined;
   let replaceDrums: ((measure?: AudioBuffer) => void) | undefined;
@@ -52,7 +54,7 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     if (replace === replaceDrums && choice === drumChoice) replace(measure);
   }
 
-  async function play(tune: Tune, selection: MelodySelection) {
+  async function play(tune: Tune, selection: BackstageInstrument) {
     stop();
     const current = generation;
     const context = getAudioContext();
@@ -72,8 +74,8 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     const output = context.createGain();
     output.gain.value = 0.65;
     const track = createTuneMelody(output, tune, selection, {
-      hasTails: ({ voice }) => voice?.effect === 'echo' || voice?.effect === 'hall',
-      render: (tune, { voice }, firstBeat) => {
+      hasTails: notes => notes.instrument === 'voice' && (notes.voice.effect === 'echo' || notes.voice.effect === 'hall'),
+      render: (tune, notes, firstBeat) => {
         const timeline: TimedNote[] = [];
         let tailEnd: number | undefined;
         for (let beat = tune.length - 1; beat >= firstBeat; beat--) {
@@ -83,7 +85,9 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
           else timeline.push({ pitch: pitch.name, start, end: start + noteGate, tailEnd });
         }
         timeline.reverse();
-        return voice ? renderVoiceMelody(context, length, timeline, voice) : renderMarimba(context, length, timeline);
+        return notes.instrument === 'voice'
+          ? renderVoiceMelody(context, length, timeline, notes.voice)
+          : renderMarimba(context, length, timeline);
       },
     });
     melody = track;
@@ -102,10 +106,10 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
         const elapsed = now - start;
         const elapsedBeats = Math.floor(elapsed / tuneBeatDuration);
         const beat = elapsedBeats % tuneBeatCount;
-        const { tune, notes: { voice } } = track.at(elapsedBeats);
+        const { tune, notes } = track.at(elapsedBeats);
         const { pitch, rest } = tune[beat];
-        const gate = voice
-          ? voiceSoundDirectDuration(voice, context.sampleRate, pitch.name, noteGate)
+        const gate = notes.instrument === 'voice'
+          ? voiceSoundDirectDuration(notes.voice, context.sampleRate, pitch.name, noteGate)
           : noteGate;
         follow(!rest && elapsed - elapsedBeats * tuneBeatDuration < gate ? { beat, pitch } : undefined);
       }
@@ -124,7 +128,7 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     play,
     stop,
     update: (tune: Tune) => melody?.update(tune),
-    select: (selection: MelodySelection) => melody?.select(selection),
+    select: (selection: BackstageInstrument) => melody?.select(selection),
     selectDrums,
   };
 }

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { installVoiceMicrophone } from './voice-microphone';
-import { drumOutputStepTone, expectSilentOutput, observeOutput } from './web-audio';
+import { drumOutputSteps, drumOutputStepTone, expectSilentOutput, observeOutput } from './web-audio';
 
 test.describe('Backstage rests on a phone', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
@@ -60,9 +60,42 @@ test.describe('German Backstage rest controls', () => {
     await page.getByRole('button', { name: 'Stopp', exact: true }).press('Enter');
     await expectSilentOutput(page, 650);
     await page.getByRole('button', { name: 'Erneut abspielen' }).press('Enter');
+    await expect(page.getByRole('button', { name: 'Stopp', exact: true })).toBeVisible();
     expect(await drumOutputStepTone(page, 16, 4 * 440)).toBeGreaterThan(0.06);
     expect(await drumOutputStepTone(page, 16, 70)).toBeGreaterThan(0.02);
   });
+});
+
+test('a live Quarter Rest lets the outgoing Big hall tail fade into silence', async ({ page }) => {
+  await installVoiceMicrophone(page, { frequency: 880, toneDuration: 0.14 });
+  await observeOutput(page, true);
+  await page.goto('/');
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+
+  await button('Record my voice').press('Enter');
+  await button('Big hall').press('Space');
+  await button('Stop').press('Enter');
+  await page.getByRole('radio', { name: 'No drums' }).press('Space');
+  await expectSilentOutput(page, 300);
+  await button('Play again').press('Enter');
+  await expect(button('Stop')).toBeVisible();
+  // Measure 2 starts at sixteenth 16. The four-millisecond window just
+  // before it gives a reference level for the uninterrupted Hall tail.
+  const [uninterrupted] = await drumOutputSteps(page, 16, 1, 4);
+  expect(uninterrupted.rms).toBeGreaterThan(0.008);
+
+  await button('Stop').press('Enter');
+  await expectSilentOutput(page, 300);
+  await button('Play again').press('Enter');
+  await expect(button('Stop')).toBeVisible();
+  expect(await drumOutputStepTone(page, 0.25, 880)).toBeGreaterThan(0.10);
+  await button('Measure 2, beat 1, G4').press('Enter');
+  await button('Make a rest').press('Space');
+
+  const [releasing] = await drumOutputSteps(page, 16, 1, 4);
+  const [rest] = await drumOutputSteps(page, 16.15, 1);
+  expect(releasing.rms).toBeLessThan(uninterrupted.rms * 0.35);
+  expect(rest.rms).toBeLessThan(0.001);
 });
 
 test('Echo stays on the Voice Sound and falls silent for the Quarter Rest', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { shortAudioRelease } from './audio-mix';
 import { beatsPerMeasure } from './phrase';
 import { tuneBeatCount, type Tune } from './tune';
 import { createTuneTrack, nextTuneBeat } from './tune-transport';
@@ -17,77 +18,101 @@ export function createTuneMelody<Notes>(
   const { context } = output;
   const buffer = renderer.render(initialTune, initialNotes, 0);
   const start = context.currentTime + 0.06;
-  const track = createTuneTrack(output, start, once ? tuneBeatCount : undefined);
-  const scores = [{ beat: 0, tune: initialTune }];
+  const track = createTuneTrack(output, start, once ? tuneBeatCount : undefined, shortAudioRelease);
+  let scores = [{ beat: 0, tune: initialTune }];
   const outputRevisions = [{ beat: 0, tune: initialTune, notes: initialNotes }];
   let renderedNotes = initialNotes;
   let selectedNotes = initialNotes;
   let pendingSwitch: { beat: number; notes: Notes } | undefined;
 
-  function scoreAt(beat: number) {
-    const next = scores.findIndex(score => score.beat > beat);
-    return scores.at(next === -1 ? -1 : next - 1)!.tune;
-  }
+  function plan(earliest: number, edit?: Tune) {
+    const scoreBeat = edit ? Math.ceil(earliest / beatsPerMeasure) * beatsPerMeasure : Infinity;
+    const plannedScores = edit
+      ? [...scores.filter(score => score.beat < scoreBeat), { beat: scoreBeat, tune: edit }]
+      : scores;
+    const previousSwitch = pendingSwitch && pendingSwitch.beat >= earliest ? pendingSwitch : undefined;
+    const currentNotes = previousSwitch ? renderedNotes : pendingSwitch?.notes ?? renderedNotes;
+    let nextSwitch: typeof pendingSwitch;
 
-  function schedule(earliest: number, scoreBeat = Infinity) {
-    if (pendingSwitch && pendingSwitch.beat < earliest) {
-      renderedNotes = pendingSwitch.notes;
-      pendingSwitch = undefined;
+    function scoreAt(beat: number) {
+      const next = plannedScores.findIndex(score => score.beat > beat);
+      return plannedScores.at(next === -1 ? -1 : next - 1)!.tune;
     }
-    const previousSwitch = pendingSwitch;
-    pendingSwitch = undefined;
 
     // Score changes can move a pending instrument or effect switch to another onset.
-    if (selectedNotes !== renderedNotes) {
-      const end = once ? tuneBeatCount : Math.max(earliest, scores.at(-1)!.beat) + tuneBeatCount;
+    if (selectedNotes !== currentNotes) {
+      const end = once ? tuneBeatCount : Math.max(earliest, plannedScores.at(-1)!.beat) + tuneBeatCount;
       for (let beat = earliest; beat < end; beat++) {
         if (scoreAt(beat)[beat % tuneBeatCount].rest) continue;
-        pendingSwitch = { beat, notes: selectedNotes };
+        nextSwitch = { beat, notes: selectedNotes };
         break;
       }
     }
 
-    const instrumentBeat = pendingSwitch?.beat ?? Infinity;
+    const instrumentBeat = nextSwitch?.beat ?? Infinity;
     const firstChange = Math.min(scoreBeat, previousSwitch?.beat ?? Infinity, instrumentBeat);
-    if (!Number.isFinite(firstChange)) return;
+    const changes = new Set<number>();
+    if (Number.isFinite(firstChange)) changes.add(firstChange);
+    for (const { beat } of plannedScores) if (beat > firstChange) changes.add(beat);
+    if (Number.isFinite(instrumentBeat)) changes.add(instrumentBeat);
+    const handoffs = [...changes].sort((a, b) => a - b).map(beat => ({
+      beat,
+      tune: scoreAt(beat),
+      notes: nextSwitch && instrumentBeat <= beat ? nextSwitch.notes : currentNotes,
+    }));
+    return { firstChange, handoffs, plannedScores, currentNotes, nextSwitch };
+  }
 
-    const changes = new Set([firstChange]);
-    for (const { beat } of scores) if (beat > firstChange) changes.add(beat);
-    if (instrumentBeat > firstChange && Number.isFinite(instrumentBeat)) changes.add(instrumentBeat);
-    const handoffs = [...changes].sort((a, b) => a - b);
-    const superseded = outputRevisions.findIndex(revision => revision.beat >= firstChange);
-    if (superseded !== -1) outputRevisions.splice(superseded);
+  function schedule(edit?: Tune) {
+    const prepared: { tune: Tune; notes: Notes; firstBeat: number; buffer: AudioBuffer }[] = [];
 
-    for (const [index, beat] of handoffs.entries()) {
-      const notes = pendingSwitch && instrumentBeat <= beat ? pendingSwitch.notes : renderedNotes;
-      const tune = scoreAt(beat);
-      outputRevisions.push({ beat, tune, notes });
-      const position = beat % tuneBeatCount;
-      const firstBeat = renderer.hasTails(notes) ? position : 0;
-      track.replace(beat, renderer.render(tune, notes, firstBeat), tuneBeatCount);
+    function getBuffer(tune: Tune, notes: Notes, firstBeat: number) {
+      const existing = prepared.find(item => item.tune === tune && item.notes === notes && item.firstBeat === firstBeat);
+      if (existing) return existing.buffer;
+      const buffer = renderer.render(tune, notes, firstBeat);
+      prepared.push({ tune, notes, firstBeat, buffer });
+      return buffer;
+    }
 
-      // Omit reflections from notes the listener did not hear with this score and instrument.
-      const repeat = beat + tuneBeatCount - position;
-      if (!once && firstBeat > 0 && repeat < (handoffs[index + 1] ?? Infinity)) {
-        track.replace(repeat, renderer.render(tune, notes, 0), tuneBeatCount);
+    while (true) {
+      const earliest = nextTuneBeat(start, context, shortAudioRelease);
+      const { firstChange, handoffs, plannedScores, currentNotes, nextSwitch } = plan(earliest, edit);
+      const replacements: { beat: number; buffer: AudioBuffer }[] = [];
+      for (const [index, { beat, tune, notes }] of handoffs.entries()) {
+        const position = beat % tuneBeatCount;
+        const firstBeat = renderer.hasTails(notes) ? position : 0;
+        replacements.push({ beat, buffer: getBuffer(tune, notes, firstBeat) });
+
+        // Omit reflections from notes the listener did not hear with this score and instrument.
+        const repeat = beat + tuneBeatCount - position;
+        if (!once && firstBeat > 0 && repeat < (handoffs[index + 1]?.beat ?? Infinity)) {
+          replacements.push({ beat: repeat, buffer: getBuffer(tune, notes, 0) });
+        }
       }
+
+      // Rendering can span a handoff while the audio thread keeps playing.
+      // Replan against the committed score and selection before replacing any sources.
+      if (nextTuneBeat(start, context, shortAudioRelease) > firstChange) continue;
+
+      scores = plannedScores;
+      while (scores[1]?.beat < earliest) scores.shift();
+      renderedNotes = currentNotes;
+      pendingSwitch = nextSwitch;
+      const superseded = outputRevisions.findIndex(revision => revision.beat >= firstChange);
+      if (superseded !== -1) outputRevisions.splice(superseded);
+      outputRevisions.push(...handoffs);
+      for (const { beat, buffer } of replacements) track.replace(beat, buffer, tuneBeatCount);
+      return;
     }
   }
 
   function update(tune: Tune) {
-    if (once) return;
-    const earliest = nextTuneBeat(start, context);
-    const beat = Math.ceil(earliest / beatsPerMeasure) * beatsPerMeasure;
-    const superseded = scores.findIndex(score => score.beat >= beat);
-    if (superseded !== -1) scores.splice(superseded);
-    scores.push({ beat, tune });
-    while (scores[1]?.beat <= earliest) scores.shift();
-    schedule(earliest, beat);
+    if (!once) schedule(tune);
   }
 
   function select(notes: Notes) {
     selectedNotes = notes;
-    schedule(nextTuneBeat(start, context));
+    schedule();
   }
 
   function at(beat: number) {

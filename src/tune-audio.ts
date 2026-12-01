@@ -1,4 +1,5 @@
 import { getAudioContext } from '@strudel/webaudio';
+import { mixAudioSamples, shortAudioRelease } from './audio-mix';
 import type { DrumLoop } from './drum-loop';
 import { prepareDrumMeasure } from './drum-measure';
 import { createOutputClock } from './output-clock';
@@ -21,7 +22,7 @@ export function renderTuneMelody(context: BaseAudioContext, tune: Tune, notes: T
   const framesPerBeat = tuneBeatDuration * context.sampleRate;
   const buffer = context.createBuffer(1, Math.round(tuneBeatCount * framesPerBeat), context.sampleRate);
   const output = buffer.getChannelData(0);
-  const releaseFrames = Math.round(0.012 * context.sampleRate);
+  const releaseFrames = Math.round(shortAudioRelease * context.sampleRate);
   let silence = output.length;
   for (let beat = tuneBeatCount - 1; beat >= fromBeat; beat--) {
     const { pitch, rest } = tune[beat];
@@ -30,13 +31,7 @@ export function renderTuneMelody(context: BaseAudioContext, tune: Tune, notes: T
       silence = start;
       continue;
     }
-    const samples = notes.get(pitch.token)!;
-    const length = Math.min(samples.length, silence - start);
-    const fadeFrom = samples.length > length ? Math.max(0, length - releaseFrames) : length;
-    for (let frame = 0; frame < fadeFrom; frame++) output[start + frame] += samples[frame];
-    for (let frame = fadeFrom; frame < length; frame++) {
-      output[start + frame] += samples[frame] * (length - 1 - frame) / (length - fadeFrom);
-    }
+    mixAudioSamples(output, notes.get(pitch.token)!, start, silence, releaseFrames);
   }
   // Reflections from consecutive Voice Sound notes can overlap.
   let peak = 0;

@@ -45,6 +45,23 @@ test.describe('Backstage drums on a phone', () => {
     expect(await drumOutputStepTone(page, 8, 4 * 440)).toBeGreaterThan(0.06);
     expect(await drumOutputStepTone(page, 8, 70)).toBeGreaterThan(0.02);
   });
+
+  test('selects a kept Drum Loop in Backstage by touch', async ({ page }) => {
+    await observeOutput(page, true);
+    await gotoInstrumentDemo(page);
+    await keepClaps(page, { beat: 'Build a beat', import: 'Import', picker: 'Choose a picture', kept: 'Kept beats', picture: 'Dog' });
+    await page.reload();
+
+    await page.getByRole('button', { name: 'Play with marimba' }).tap();
+    const drums = page.getByRole('radiogroup', { name: 'Drums' });
+    await expect(drums.getByRole('radio', { name: 'Opening drums' })).toBeChecked();
+    const dog = drums.getByRole('radio', { name: 'Dog' });
+    await dog.tap();
+    await expect(dog).toBeChecked();
+    await expect(dog).toBeInViewport();
+    const [clap, betweenClaps] = await drumOutputSteps(page, 22, 2);
+    expect(clap.attack).toBeGreaterThan(betweenClaps.attack + 0.003);
+  });
 });
 
 test.describe('Backstage drums in German', () => {
@@ -72,7 +89,10 @@ test.describe('Backstage drums in German', () => {
     await page.getByRole('button', { name: 'Takt 1, Schlag 1, C4' }).press('ArrowUp');
     await expect(page.getByRole('button', { name: 'Takt 1, Schlag 1, D4' })).toHaveAttribute('aria-pressed', 'true');
     expect(await drumOutputStepTone(page, 0.25, 880)).toBeGreaterThan(0.14);
-    await opening.press('ArrowLeft');
+    await opening.press('ArrowRight');
+    await expect(none).toBeChecked();
+    await expect(none).toBeFocused();
+    await page.keyboard.press('ArrowRight');
     await expect(dog).toBeChecked();
     await expect(dog).toBeFocused();
 

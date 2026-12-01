@@ -7,7 +7,7 @@ declare global {
     outputLevel?: () => number;
     outputPitch?: (minimumLevel?: number) => number;
     outputLevelNear?: (frequency: number) => number;
-    drumOutputSteps?: (from: number, count: number) => DrumStepOutput[] | undefined;
+    drumOutputSteps?: (from: number, count: number, windowMs?: number) => DrumStepOutput[] | undefined;
     drumOutputStepTone?: (step: number, frequency: number) => number | undefined;
   }
 }
@@ -85,21 +85,22 @@ export async function observeOutput(page: Page, captureDrumOutput = false) {
         return frame >= 0 ? blocks[Math.floor(frame / size)][frame % size] : 0;
       }
 
-      window.drumOutputSteps = (from, count) => {
-        if (firstAttack === undefined || stepStart(from + count - 1) + length > blocks.length * size) return;
+      window.drumOutputSteps = (from, count, windowMs = 36) => {
+        const frames = Math.ceil(sampleRate * windowMs / 1000);
+        if (firstAttack === undefined || stepStart(from + count - 1) + frames > blocks.length * size) return;
 
         return Array.from({ length: count }, (_, step) => {
           const start = stepStart(from + step);
           let energy = 0;
           let attackEnergy = 0;
           let previous = sampleAt(start - 1);
-          for (let offset = 0; offset < length; offset++) {
+          for (let offset = 0; offset < frames; offset++) {
             const sample = sampleAt(start + offset);
             energy += sample * sample;
             attackEnergy += (sample - previous) ** 2;
             previous = sample;
           }
-          return { rms: Math.sqrt(energy / length), attack: Math.sqrt(attackEnergy / length) };
+          return { rms: Math.sqrt(energy / frames), attack: Math.sqrt(attackEnergy / frames) };
         });
       };
 
@@ -173,8 +174,10 @@ export async function expectSilentOutput(page: Page, duration = 1350, action?: (
   expect(heardSound).toBe(false);
 }
 
-export async function drumOutputSteps(page: Page, from: number, count: number) {
-  const read = () => page.evaluate(({ from, count }) => window.drumOutputSteps?.(from, count), { from, count });
+export async function drumOutputSteps(page: Page, from: number, count: number, windowMs?: number) {
+  const read = () => page.evaluate(({ from, count, windowMs }) => window.drumOutputSteps?.(from, count, windowMs), {
+    from, count, windowMs,
+  });
   let steps: DrumStepOutput[] | undefined;
   await expect.poll(async () => {
     steps = await read();
