@@ -114,7 +114,14 @@ body[data-view='backstage'] .brand::before {
   cursor: default;
 }
 
-.backstage-secondary {
+#backstage-effects:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.backstage-secondary,
+#backstage-effects button {
   min-height: 3.125rem;
   padding: 0.625rem 1rem;
   border: 1px solid var(--backstage-line);
@@ -122,7 +129,7 @@ body[data-view='backstage'] .brand::before {
   background: transparent;
 }
 
-.backstage-secondary[aria-pressed='true'] {
+#backstage-effects button[aria-pressed='true'] {
   border-color: var(--backstage-action);
   color: #102333;
   background: var(--backstage-action);
