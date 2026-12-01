@@ -3,6 +3,7 @@ import { pitchName } from './naming';
 import { beatsPerMeasure } from './phrase';
 import type { RhythmPitch } from './rhythm';
 import { drawTuneMeasure } from './staff';
+import { portableStrudelCode } from './staff-band/portable-code';
 import { evaluateStaffBandCode } from './staff-band/strudel';
 import { drawStaffBand } from './staff-band/view';
 import { setupStaffPitchControls } from './staff-pitch-controls';
@@ -36,6 +37,8 @@ export function setupTuneView(
   const before = section.querySelector<HTMLButtonElement>('#tune-before')!;
   const after = section.querySelector<HTMLButtonElement>('#tune-after')!;
   const code = section.querySelector<HTMLElement>('#tune-code code')!;
+  const copyCode = section.querySelector<HTMLButtonElement>('#tune-copy-code')!;
+  const copyStatus = section.querySelector<HTMLElement>('#tune-copy-status')!;
   const staffBands = section.querySelector<HTMLElement>('#tune-staff-bands')!;
   const exportSound = section.querySelector<HTMLButtonElement>('#tune-export')!;
   const back = section.querySelector<HTMLButtonElement>('#tune-back')!;
@@ -51,6 +54,7 @@ export function setupTuneView(
   back.textContent = copy.instrumentDemo.back;
   exportSound.textContent = copy.drumLoop.exportSound;
   section.querySelector('#tune-code-heading')!.textContent = labels.code;
+  copyCode.textContent = labels.copyCode;
 
   let tune = freshTune();
   let selected: number | undefined;
@@ -160,6 +164,7 @@ export function setupTuneView(
     const score = displayedTune();
     const source = tuneCode(score, instruments.selection(), drums.current());
     if (code.textContent === source) return;
+    copyStatus.textContent = '';
     code.textContent = source;
     const previousTune = engravedTune;
     if (previousTune && score.every(({ rest, pitch }, index) => {
@@ -298,6 +303,31 @@ export function setupTuneView(
     playScore(displayedTune(), true);
   }
 
+  document.addEventListener('copy', event => {
+    if (section.hidden || !event.clipboardData) return;
+    const selection = document.getSelection();
+    if (!selection || selection.isCollapsed) return;
+    const includesCode = Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index))
+      .some(range => range.intersectsNode(code));
+    if (!includesCode) return;
+
+    const selected = selection.toString();
+    const portable = portableStrudelCode(selected);
+    if (portable === selected) return;
+    event.clipboardData.setData('text/plain', portable);
+    event.preventDefault();
+  });
+
+  copyCode.addEventListener('click', async () => {
+    copyStatus.textContent = '';
+    try {
+      await navigator.clipboard.writeText(portableStrudelCode(code.textContent ?? ''));
+      copyStatus.textContent = labels.codeCopied;
+    } catch {
+      copyStatus.textContent = labels.copyCodeFailed;
+    }
+  });
+
   exportSound.addEventListener('click', async () => {
     exportSound.disabled = true;
     audioStatus.textContent = '';
@@ -333,6 +363,7 @@ export function setupTuneView(
   window.addEventListener('pagehide', close);
 
   function open() {
+    copyStatus.textContent = '';
     audio.setDrumMeasure();
     void drums.open();
     tune = freshTune();
