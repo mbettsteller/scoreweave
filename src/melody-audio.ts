@@ -1,3 +1,4 @@
+import { mixAudioSamples, shortAudioRelease } from './audio-mix';
 import { writeMarimbaNote } from './marimba';
 import { demoMelody, demoSecondsPerBeat } from './instrument-demo-score';
 import type { CMajorPitch } from './phrase';
@@ -221,21 +222,14 @@ export function renderVoiceMelody(
   const buffer = context.createBuffer(1, length, sampleRate);
   const frames = buffer.getChannelData(0);
 
-  const releaseFrames = Math.round(0.012 * sampleRate);
+  const releaseFrames = Math.round(shortAudioRelease * sampleRate);
   for (let index = firstNote; index < timeline.length; index++) {
     const { pitch, start, end, tailEnd } = timeline[index];
     const noteFrames = renderVoiceSound(sound, sampleRate, pitch, end - start);
     const offset = Math.round(start * sampleRate);
     const cutoff = tailEnd === undefined ? length : Math.min(length, Math.round(tailEnd * sampleRate));
-    const count = Math.min(noteFrames.length, cutoff - offset);
     // Let a truncated reflection fade out before the rest begins.
-    const fadeFrom = tailEnd !== undefined && count < noteFrames.length ? Math.max(0, count - releaseFrames) : count;
-    for (let frame = 0; frame < fadeFrom; frame++) {
-      frames[offset + frame] += noteFrames[frame];
-    }
-    for (let frame = fadeFrom; frame < count; frame++) {
-      frames[offset + frame] += noteFrames[frame] * (count - 1 - frame) / (count - fadeFrom);
-    }
+    mixAudioSamples(frames, noteFrames, offset, cutoff, tailEnd === undefined ? 0 : releaseFrames);
   }
 
   // Let the last release ring, then leave a short quiet gap before the repeat.

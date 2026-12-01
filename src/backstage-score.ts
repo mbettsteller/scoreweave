@@ -95,7 +95,12 @@ export function setupBackstageScore(
     down,
     selectedPitch: () => selected === undefined || tune[selected].rest ? undefined : tune[selected].pitch,
     movePitch: pitch => {
-      if (selected !== undefined) edit(selected, { pitch, rest: false });
+      if (selected === undefined) return;
+      const focused = document.activeElement;
+      edit(selected, { pitch, rest: false });
+      if ((focused === up && up.disabled) || (focused === down && down.disabled)) {
+        controls[selected].focus();
+      }
     },
   });
 

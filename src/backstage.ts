@@ -1,7 +1,6 @@
-import { createBackstageAudio } from './backstage-audio';
+import { createBackstageAudio, type BackstageInstrument } from './backstage-audio';
 import { setupBackstageScore } from './backstage-score';
 import type { en } from './locales/en';
-import type { MelodySelection } from './melody-audio';
 import { beatsPerMeasure } from './phrase';
 import { setupTuneDrums } from './tune-drums';
 import { createVoiceEffectPicker } from './voice-effect-picker';
@@ -25,7 +24,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   const marimba = view.querySelector<HTMLButtonElement>('#backstage-marimba')!;
   const beats = Array.from(view.querySelectorAll('.backstage-beats i'));
   let phase: Phase = 'idle';
-  let selection: MelodySelection | undefined;
+  let selection: BackstageInstrument | undefined;
   let lastVoice: VoiceSound | undefined;
   let operation: AbortController | undefined;
   let withDrums = true;
@@ -57,7 +56,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     effect: voiceSound.effect,
     effects: { ...voiceSound.effects, none: copy.original },
   }, effect => {
-    if (phase !== 'playing' || !selection?.voice || selection.voice.effect === effect) return;
+    if (phase !== 'playing' || selection?.instrument !== 'voice' || selection.voice.effect === effect) return;
     lastVoice = editVoiceSound(selection.voice, { effect });
     selection = { instrument: 'voice', voice: lastVoice };
     audio.select(selection);
@@ -87,10 +86,10 @@ export function setupBackstage(locale: typeof en, language: string) {
     primary.textContent = waiting ? voiceSound.opening : recording ? copy.capturing : starting ? copy.starting
       : playing ? copy.stop : phase === 'stopped' ? copy.replay : copy.record;
     primary.setAttribute('aria-disabled', String(waiting || recording || starting));
-    const voice = playing ? selection?.voice : undefined;
-    effects.hidden = !voice;
-    if (voice) effectPicker.show(voice.effect);
-    retake.hidden = !selection?.voice || (!playing && phase !== 'stopped');
+    const voice = selection?.instrument === 'voice' ? selection.voice : undefined;
+    effects.hidden = !playing || !voice;
+    if (playing && voice) effectPicker.show(voice.effect);
+    retake.hidden = !voice || (!playing && phase !== 'stopped');
     marimba.hidden = phase !== 'idle' && !marimbaSelected;
     marimba.textContent = marimbaSelected ? copy.record : copy.playMarimba;
     marimba.setAttribute('aria-disabled', String(waiting || recording || starting));
@@ -114,10 +113,10 @@ export function setupBackstage(locale: typeof en, language: string) {
     render(selection ? 'stopped' : 'idle');
   }
 
-  async function play(next: MelodySelection, message = '') {
+  async function play(next: BackstageInstrument, message = '') {
     const signal = beginOperation();
     selection = next;
-    if (next.voice) lastVoice = next.voice;
+    if (next.instrument === 'voice') lastVoice = next.voice;
     status.textContent = message;
     if (document.activeElement === marimba) primary.focus();
     render('starting');
