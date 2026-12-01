@@ -10,7 +10,7 @@ const openingPitches: readonly CMajorPitch[] = ['C4', 'E4', 'G4', 'A4', 'G4', 'F
 
 export function setupBackstageScore(
   score: HTMLElement,
-  { tune: labels, rhythm }: typeof en,
+  { backstage, tune: labels, rhythm }: typeof en,
   language: string,
   updateAudio: (tune: Tune) => void,
 ) {
@@ -29,7 +29,14 @@ export function setupBackstageScore(
   noteStatus.setAttribute('aria-live', 'polite');
   const up = pitchButton('↑', rhythm.pitchChange.comparisons.higher);
   const down = pitchButton('↓', rhythm.pitchChange.comparisons.lower);
-  editor.append(noteStatus, down, up);
+  const toggleRest = document.createElement('button');
+  toggleRest.type = 'button';
+  toggleRest.addEventListener('click', () => {
+    if (selected === undefined) return;
+    const note = tune[selected];
+    edit(selected, { ...note, rest: !note.rest });
+  });
+  editor.append(noteStatus, down, up, toggleRest);
   editor.setAttribute('role', 'group');
   editor.setAttribute('aria-labelledby', noteStatus.id);
 
@@ -78,7 +85,8 @@ export function setupBackstageScore(
 
   function beatLabel(beat: number) {
     const { pitch, rest } = tune[beat];
-    return labels.beat(measureAt(beat) + 1, beat % beatsPerMeasure + 1, rest ? labels.rest : pitchName(pitch, language));
+    const symbol = rest ? rhythm.quarterRest : pitchName(pitch, language);
+    return labels.beat(measureAt(beat) + 1, beat % beatsPerMeasure + 1, symbol);
   }
 
   const updatePitchControls = setupStaffPitchControls({
@@ -105,6 +113,7 @@ export function setupBackstageScore(
       button.setAttribute('aria-pressed', String(beat === selected));
     });
     noteStatus.textContent = selected === undefined ? '' : beatLabel(selected);
+    toggleRest.textContent = selected !== undefined && tune[selected].rest ? backstage.restoreNote : backstage.makeRest;
     updatePitchControls();
   }
 
@@ -183,7 +192,7 @@ export function setupBackstageScore(
     score.setAttribute('role', editable ? 'group' : 'img');
     if (editable) score.removeAttribute('aria-description');
     else score.setAttribute('aria-description', labels.picture(tuneMeasures(tune).map(measure =>
-      measure.map(pitch => pitch ? pitchName(pitch, language) : labels.rest),
+      measure.map(pitch => pitch ? pitchName(pitch, language) : rhythm.quarterRest),
     )));
     controls.forEach(control => { control.hidden = !editable; });
     editor.hidden = !editable || selected === undefined;

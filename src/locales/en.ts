@@ -33,6 +33,8 @@ export const en = {
     retake: 'Another take',
     replay: 'Play again',
     openingDrums: 'Opening drums',
+    makeRest: 'Make a rest',
+    restoreNote: 'Restore note',
     activities: 'More activities',
     exercises: 'Exercises',
     back: 'Back to Backstage',

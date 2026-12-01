@@ -74,11 +74,15 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     const track = createTuneMelody(output, tune, selection, {
       hasTails: ({ voice }) => voice?.effect === 'echo' || voice?.effect === 'hall',
       render: (tune, { voice }, firstBeat) => {
-        const timeline: TimedNote[] = tune.flatMap(({ pitch, rest }, beat) => {
-          if (rest || beat < firstBeat) return [];
+        const timeline: TimedNote[] = [];
+        let tailEnd: number | undefined;
+        for (let beat = tune.length - 1; beat >= firstBeat; beat--) {
+          const { pitch, rest } = tune[beat];
           const start = beat * tuneBeatDuration;
-          return [{ pitch: pitch.name, start, end: start + noteGate }];
-        });
+          if (rest) tailEnd = start;
+          else timeline.push({ pitch: pitch.name, start, end: start + noteGate, tailEnd });
+        }
+        timeline.reverse();
         return voice ? renderVoiceMelody(context, length, timeline, voice) : renderMarimba(context, length, timeline);
       },
     });
