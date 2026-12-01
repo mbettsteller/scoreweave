@@ -4,9 +4,10 @@ export function createVoiceEffectPicker(
   root: HTMLElement,
   labels: { effect: string; effects: Record<VoiceEffect, string> },
   onChange: (effect: VoiceEffect) => void,
+  order: readonly VoiceEffect[] = voiceEffects,
 ) {
   root.setAttribute('aria-label', labels.effect);
-  const choices = voiceEffects.map(effect => {
+  const choices = order.map(effect => {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = labels.effects[effect];

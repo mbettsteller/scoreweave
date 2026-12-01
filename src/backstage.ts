@@ -4,6 +4,7 @@ import type { en } from './locales/en';
 import type { MelodySelection } from './melody-audio';
 import { pitchLetter } from './naming';
 import { drawBackstageMeasure } from './staff';
+import { createVoiceEffectPicker } from './voice-effect-picker';
 import { MicrophoneUnavailableError, recordVoiceSound } from './voice-recording';
 import { editVoiceSound, type VoiceSound } from './voice-sound';
 import './backstage.css';
@@ -17,7 +18,7 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
   const score = view.querySelector<HTMLElement>('#backstage-score')!;
   const primary = view.querySelector<HTMLButtonElement>('#backstage-primary')!;
   const status = view.querySelector<HTMLElement>('#backstage-status')!;
-  const echo = view.querySelector<HTMLButtonElement>('#backstage-echo')!;
+  const effects = view.querySelector<HTMLElement>('#backstage-effects')!;
   const retake = view.querySelector<HTMLButtonElement>('#backstage-retake')!;
   const marimba = view.querySelector<HTMLButtonElement>('#backstage-marimba')!;
   const beats = Array.from(view.querySelectorAll('.backstage-beats i'));
@@ -32,8 +33,18 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     highlight();
   });
 
+  const effectPicker = createVoiceEffectPicker(effects, {
+    effect: voiceSound.effect,
+    effects: { ...voiceSound.effects, none: copy.original },
+  }, effect => {
+    if (phase !== 'playing' || !selection?.voice || selection.voice.effect === effect) return;
+    lastVoice = editVoiceSound(selection.voice, { effect });
+    selection = { instrument: 'voice', voice: lastVoice };
+    audio.select(selection);
+    effectPicker.show(effect);
+  }, ['none', 'robot', 'hall', 'echo']);
+
   view.lang = language;
-  echo.textContent = copy.echo;
   retake.textContent = copy.retake;
   view.querySelector('#backstage-score-heading')!.textContent = copy.score;
   score.setAttribute('aria-description', tune.picture(backstageMeasures.map(measure => [...measure])));
@@ -80,11 +91,6 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     beats.forEach((beat, index) => beat.toggleAttribute('data-active', active !== undefined && active % 4 === index));
   }
 
-  function renderEcho() {
-    echo.hidden = phase !== 'playing' || !selection?.voice;
-    echo.setAttribute('aria-pressed', String(selection?.voice?.effect === 'echo'));
-  }
-
   function render(next: Phase) {
     phase = next;
     view.dataset.phase = phase;
@@ -100,7 +106,9 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     primary.textContent = waiting ? voiceSound.opening : recording ? copy.capturing : starting ? copy.starting
       : playing ? copy.stop : phase === 'stopped' ? copy.replay : copy.record;
     primary.setAttribute('aria-disabled', String(waiting || recording || starting));
-    renderEcho();
+    const voice = playing ? selection?.voice : undefined;
+    effects.hidden = !voice;
+    if (voice) effectPicker.show(voice.effect);
     retake.hidden = !selection?.voice || (!playing && phase !== 'stopped');
     marimba.hidden = phase !== 'idle' && !marimbaSelected;
     marimba.textContent = marimbaSelected ? copy.record : copy.playMarimba;
@@ -176,15 +184,6 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     if (phase === 'playing') stop();
     else if (phase === 'stopped' && selection) void play(selection);
     else if (phase === 'idle') void record();
-  });
-  echo.addEventListener('click', () => {
-    if (phase !== 'playing' || !selection?.voice) return;
-    const voice = selection.voice;
-    const effect = voice.effect === 'echo' ? 'none' : 'echo';
-    lastVoice = editVoiceSound(voice, { effect });
-    selection = { instrument: 'voice', voice: lastVoice };
-    audio.select(selection);
-    renderEcho();
   });
   retake.addEventListener('click', () => {
     if (retake.hidden) return;
