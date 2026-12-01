@@ -53,8 +53,9 @@ test('switches among four audible Voice Sound effects at note onsets over the sa
   await waitForBeat('4');
   await button('Big hall').press('Space');
   await expect(selected).toHaveText('Big hall');
-  expect(await tone(12.35, a4 + modulation)).toBeGreaterThan(0.04);
-  // G4 has ended, and Big hall is already audible before Echo's first delay.
+  // The A4 in progress stays short. The following G4 gains Big hall's tail
+  // before Echo's first delay would be audible.
+  expect(await tone(13.1, a4)).toBeLessThan(0.02);
   expect(await tone(17.1, g4)).toBeGreaterThan(0.015);
 
   await waitForBeat('6');
