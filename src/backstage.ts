@@ -1,9 +1,8 @@
-import { backstageMeasures, createBackstageAudio } from './backstage-audio';
-import { writtenDemoPitch } from './instrument-demo-score';
+import { createBackstageAudio } from './backstage-audio';
+import { setupBackstageScore } from './backstage-score';
 import type { en } from './locales/en';
 import type { MelodySelection } from './melody-audio';
-import { pitchLetter } from './naming';
-import { drawBackstageMeasure } from './staff';
+import { beatsPerMeasure } from './phrase';
 import { createVoiceEffectPicker } from './voice-effect-picker';
 import { MicrophoneUnavailableError, recordVoiceSound } from './voice-recording';
 import { editVoiceSound, type VoiceSound } from './voice-sound';
@@ -11,7 +10,8 @@ import './backstage.css';
 
 type Phase = 'idle' | 'opening' | 'recording' | 'starting' | 'playing' | 'stopped';
 
-export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tune }: typeof en, language: string) {
+export function setupBackstage(locale: typeof en, language: string) {
+  const { backstage: copy, voiceSound, instrumentDemo } = locale;
   const view = document.querySelector<HTMLElement>('#backstage')!;
   const heading = view.querySelector<HTMLElement>('#backstage-heading')!;
   const invitation = view.querySelector<HTMLElement>('#backstage-invitation')!;
@@ -26,12 +26,13 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
   let selection: MelodySelection | undefined;
   let lastVoice: VoiceSound | undefined;
   let operation: AbortController | undefined;
-  let active: number | undefined;
-  const audio = createBackstageAudio(event => {
-    if (active === event?.index) return;
-    active = event?.index;
-    highlight();
+  const audio = createBackstageAudio(note => {
+    staff.follow(note);
+    beats.forEach((beat, index) =>
+      beat.toggleAttribute('data-active', note !== undefined && note.beat % beatsPerMeasure === index),
+    );
   });
+  const staff = setupBackstageScore(score, locale, language, tune => audio.update(tune));
 
   const effectPicker = createVoiceEffectPicker(effects, {
     effect: voiceSound.effect,
@@ -47,49 +48,6 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
   view.lang = language;
   retake.textContent = copy.retake;
   view.querySelector('#backstage-score-heading')!.textContent = copy.score;
-  score.setAttribute('aria-description', tune.picture(backstageMeasures.map(measure => [...measure])));
-
-  const resize = new ResizeObserver(entries => {
-    for (const { target, contentRect } of entries) {
-      const measure = layouts.find(({ element }) => element === target)!;
-      const width = Math.floor(contentRect.width);
-      if (width <= 0 || measure.width === width) continue;
-      measure.width = width;
-      measure.notes = drawBackstageMeasure(measure.element, measure.pitches, width).map(({ element, x }, index) => {
-        element.classList.add('backstage-note');
-        element.dataset.note = String(measure.first + index + 1);
-        element.dataset.pitch = measure.tokens[index];
-        const label = document.createElement('span');
-        label.className = 'backstage-pitch';
-        label.style.left = `${x}px`;
-        label.textContent = pitchLetter(measure.pitches[index], language);
-        measure.element.append(label);
-        return { element, label };
-      });
-    }
-    highlight();
-  });
-  const layouts = backstageMeasures.map((pitches, index) => {
-    const element = document.createElement('div');
-    element.className = 'backstage-measure';
-    element.setAttribute('aria-hidden', 'true');
-    score.append(element);
-    resize.observe(element);
-    return {
-      element, tokens: pitches, pitches: pitches.map(writtenDemoPitch),
-      first: index * pitches.length, width: 0, notes: [] as { element: SVGElement; label: HTMLElement }[],
-    };
-  });
-
-  function highlight() {
-    for (const { notes, first } of layouts) {
-      notes.forEach(({ element, label }, index) => {
-        element.toggleAttribute('data-active', first + index === active);
-        label.toggleAttribute('data-active', first + index === active);
-      });
-    }
-    beats.forEach((beat, index) => beat.toggleAttribute('data-active', active !== undefined && active % 4 === index));
-  }
 
   function render(next: Phase) {
     phase = next;
@@ -98,6 +56,7 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     const recording = phase === 'recording';
     const starting = phase === 'starting';
     const playing = phase === 'playing';
+    staff.setEditable(playing || phase === 'stopped');
     const marimbaSelected = selection?.instrument === 'marimba';
     const melodyHeading = marimbaSelected ? copy.marimbaOnBeat : copy.voiceOnBeat;
     const melodyInvitation = marimbaSelected ? copy.hearMarimba : copy.hearVoice;
@@ -141,7 +100,7 @@ export function setupBackstage({ backstage: copy, voiceSound, instrumentDemo, tu
     if (document.activeElement === marimba) primary.focus();
     render('starting');
     try {
-      await audio.play(selection);
+      await audio.play(staff.current(), selection);
       if (!signal.aborted) render('playing');
     } catch (error) {
       if (signal.aborted) return;

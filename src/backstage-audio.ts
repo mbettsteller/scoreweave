@@ -1,13 +1,13 @@
 import { getAudioContext } from '@strudel/webaudio';
-import { drumMeasureDuration } from './drum-loop';
-import { createDrumMeasureSource, getDrumRenderer, type DrumMeasureSteps } from './drum-measure';
-import { demoSecondsPerBeat, type DemoPitch } from './instrument-demo-score';
-import { createMelodyBuffers, startMelody, type MelodyEvent, type MelodySelection } from './melody-audio';
-
-export const backstageMeasures: readonly (readonly DemoPitch[])[] = [
-  ['C4', 'E4', 'G4', 'A4'],
-  ['G4', 'F4', 'D4', 'C4'],
-];
+import { getDrumRenderer, type DrumMeasureSteps } from './drum-measure';
+import { renderMarimba, renderVoiceMelody, type MelodySelection, type TimedNote } from './melody-audio';
+import { createOutputClock } from './output-clock';
+import { beatsPerMeasure } from './phrase';
+import { tuneBeatCount, tuneBeatDuration, tuneDuration, type Tune } from './tune';
+import type { SoundingTuneNote } from './tune-audio';
+import { createTuneMelody } from './tune-melody';
+import { createTuneTrack } from './tune-transport';
+import { voiceSoundDirectDuration } from './voice-sound';
 
 const steps: DrumMeasureSteps = [
   [{ sound: 'bd' }], [], [{ sound: 'hh' }], [],
@@ -16,29 +16,22 @@ const steps: DrumMeasureSteps = [
   [{ sound: 'sd' }], [], [{ sound: 'hh' }], [],
 ];
 
-const melodyDuration = backstageMeasures.length * drumMeasureDuration;
-const timeline = backstageMeasures.flat().map((pitch, beat) => {
-  const start = beat * demoSecondsPerBeat;
-  return { pitch, start, end: start + 0.38 };
-});
+const noteGate = 0.38;
 
-export function createBackstageAudio(
-  follow: (event?: MelodyEvent) => void,
-) {
+export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) {
   let generation = 0;
-  let melody: ReturnType<typeof createMelodyBuffers> | undefined;
   let release: (() => void) | undefined;
-  let selectMelody: ReturnType<typeof startMelody>['select'] | undefined;
+  let melody: ReturnType<typeof createTuneMelody<MelodySelection>> | undefined;
 
   function stop() {
     generation++;
     release?.();
     release = undefined;
-    selectMelody = undefined;
+    melody = undefined;
     follow();
   }
 
-  async function play(selection: MelodySelection) {
+  async function play(tune: Tune, selection: MelodySelection) {
     stop();
     const current = generation;
     const context = getAudioContext();
@@ -46,25 +39,58 @@ export function createBackstageAudio(
     await Promise.all([context.resume(), renderer.prepare(steps)]);
     if (generation !== current) return;
 
-    melody ??= createMelodyBuffers(context, Math.round(melodyDuration * context.sampleRate), timeline);
-    melody.buffer(selection);
-    melody.buffer({ instrument: 'marimba' });
-    const drums = createDrumMeasureSource(context, renderer.render(steps));
+    const length = Math.round(tuneDuration * context.sampleRate);
+    const drumMeasure = renderer.render(steps);
     const output = context.createGain();
     output.gain.value = 0.65;
-    drums.connect(output);
-    const start = context.currentTime + 0.06;
-    const player = startMelody(context, output, melody, start, melodyDuration, selection, { follow, followRenderedVoice: true });
-    selectMelody = player.select;
-    drums.start(start);
+    const track = createTuneMelody(output, tune, selection, {
+      hasTails: ({ voice }) => voice?.effect === 'echo' || voice?.effect === 'hall',
+      render: (tune, { voice }, firstBeat) => {
+        const timeline: TimedNote[] = tune.flatMap(({ pitch, rest }, beat) => {
+          if (rest || beat < firstBeat) return [];
+          const start = beat * tuneBeatDuration;
+          return [{ pitch: pitch.name, start, end: start + noteGate }];
+        });
+        return voice ? renderVoiceMelody(context, length, timeline, voice) : renderMarimba(context, length, timeline);
+      },
+    });
+    melody = track;
+    const { start } = track;
+    const drums = createTuneTrack(output, start);
+    drums.replace(0, drumMeasure, beatsPerMeasure);
     output.connect(context.destination);
+
+    const outputTime = createOutputClock(context);
+    let frame = requestAnimationFrame(followOutput);
+
+    function followOutput() {
+      const now = outputTime();
+      if (now !== undefined && now >= start) {
+        const elapsed = now - start;
+        const elapsedBeats = Math.floor(elapsed / tuneBeatDuration);
+        const beat = elapsedBeats % tuneBeatCount;
+        const { tune, notes: { voice } } = track.at(elapsedBeats);
+        const { pitch, rest } = tune[beat];
+        const gate = voice
+          ? voiceSoundDirectDuration(voice, context.sampleRate, pitch.name, noteGate)
+          : noteGate;
+        follow(!rest && elapsed - elapsedBeats * tuneBeatDuration < gate ? { beat, pitch } : undefined);
+      }
+      frame = requestAnimationFrame(followOutput);
+    }
+
     release = () => {
+      cancelAnimationFrame(frame);
       output.disconnect();
-      player.stop();
+      track.stop();
       drums.stop();
-      drums.disconnect();
     };
   }
 
-  return { play, stop, select: (selection: MelodySelection) => selectMelody?.(selection) };
+  return {
+    play,
+    stop,
+    update: (tune: Tune) => melody?.update(tune),
+    select: (selection: MelodySelection) => melody?.select(selection),
+  };
 }

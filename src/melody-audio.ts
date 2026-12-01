@@ -1,7 +1,8 @@
 import { writeMarimbaNote } from './marimba';
-import { demoMelody, demoSecondsPerBeat, type DemoPitch } from './instrument-demo-score';
+import { demoMelody, demoSecondsPerBeat } from './instrument-demo-score';
+import type { CMajorPitch } from './phrase';
 import { createOutputClock } from './output-clock';
-import { renderVoiceSound, voiceSoundDirectDuration, type VoiceSound } from './voice-sound';
+import { renderVoiceSound, type VoiceSound } from './voice-sound';
 import pianoUrl from './assets/demo-piano.wav?url';
 
 const sketchSampleRate = 22_050;
@@ -10,7 +11,6 @@ export type MelodySelection = { instrument: DemoInstrument; voice?: VoiceSound }
 export type MelodyEvent = { index: number; instrument: DemoInstrument };
 type MelodyFollowing = {
   follow?: (event?: MelodyEvent) => void;
-  followRenderedVoice?: boolean;
 };
 
 // The listening sketch rounds its cut points to an even frame on a tie.
@@ -19,7 +19,7 @@ function clipTime(beats: number) {
   return (frame % 2 === 0.5 ? Math.floor(frame) : Math.round(frame)) / sketchSampleRate;
 }
 
-type TimedNote = { pitch: DemoPitch; start: number; end: number };
+export type TimedNote = { pitch: CMajorPitch; start: number; end: number };
 
 export const melodyTimeline = demoMelody.map(({ pitch, beat, gate }) => {
   const start = clipTime(beat);
@@ -84,7 +84,7 @@ export function startMelody(
   start: number,
   loopDuration: number,
   initial: MelodySelection,
-  { follow, followRenderedVoice = false }: MelodyFollowing = {},
+  { follow }: MelodyFollowing = {},
 ) {
   let selection = initial;
   const malletLoop = buffers.buffer({ instrument: 'marimba' })!;
@@ -96,17 +96,7 @@ export function startMelody(
     marimba: context.createGain(),
     voice: context.createGain(),
   };
-  function followSelection({ instrument, voice }: MelodySelection) {
-    const notes = followRenderedVoice && instrument === 'voice' && voice
-      ? timeline.map(({ pitch, start, end }) => {
-        const onset = Math.round(start * context.sampleRate) / context.sampleRate;
-        const duration = voiceSoundDirectDuration(voice, context.sampleRate, pitch, end - start);
-        return { pitch, start: onset, end: onset + duration };
-      })
-      : timeline;
-    return { instrument, notes };
-  }
-  let sounding = followSelection(initial);
+  let sounding = initial.instrument;
 
   function setMelodyLevels(at: number) {
     for (const [name, level] of Object.entries(levels)) {
@@ -151,7 +141,7 @@ export function startMelody(
       : { at: cycleStart + timeline[index].start / rate, offset: timeline[index].start, index, cycleEnd };
   }
 
-  const pending: (ReturnType<typeof followSelection> & { at: number })[] = [];
+  const pending: { instrument: DemoInstrument; at: number }[] = [];
   function select(next: MelodySelection) {
     selection = next;
     const nextVoice = selection.instrument === 'voice' ? selection.voice : undefined;
@@ -183,7 +173,7 @@ export function startMelody(
       scheduledVoice = nextVoice;
     }
     if (pending.at(-1)?.at === at) pending.pop();
-    if (follow) pending.push({ at, ...followSelection(selection) });
+    if (follow) pending.push({ at, instrument: selection.instrument });
     return at;
   }
 
@@ -194,10 +184,10 @@ export function startMelody(
     if (time === undefined || time < start) {
       follow?.();
     } else {
-      while (pending[0]?.at <= time) sounding = pending.shift()!;
+      while (pending[0]?.at <= time) sounding = pending.shift()!.instrument;
       const position = (time - start) % loopDuration * rate;
-      const index = sounding.notes.findIndex(note => position >= note.start && position < note.end);
-      follow?.(index < 0 ? undefined : { index, instrument: sounding.instrument });
+      const index = timeline.findIndex(note => position >= note.start && position < note.end);
+      follow?.(index < 0 ? undefined : { index, instrument: sounding });
     }
     frame = requestAnimationFrame(followOutput);
   }
@@ -214,7 +204,7 @@ export function startMelody(
   return { select, stop };
 }
 
-function renderMarimba(context: BaseAudioContext, length: number, timeline: readonly TimedNote[]) {
+export function renderMarimba(context: BaseAudioContext, length: number, timeline: readonly TimedNote[]) {
   const { sampleRate } = context;
   const buffer = context.createBuffer(1, length, sampleRate);
   const frames = buffer.getChannelData(0);
@@ -224,7 +214,7 @@ function renderMarimba(context: BaseAudioContext, length: number, timeline: read
   return buffer;
 }
 
-function renderVoiceMelody(
+export function renderVoiceMelody(
   context: BaseAudioContext, length: number, timeline: readonly TimedNote[], sound: VoiceSound, firstNote = 0,
 ) {
   const { sampleRate } = context;
