@@ -120,7 +120,14 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand
   cursor: default;
 }
 
-.backstage-secondary {
+#backstage-effects:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.backstage-secondary,
+#backstage-effects button {
   min-height: 3.125rem;
   padding: 0.625rem 1rem;
   border: 1px solid var(--backstage-line);
@@ -128,7 +135,7 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand
   background: transparent;
 }
 
-.backstage-secondary[aria-pressed='true'] {
+#backstage-effects button[aria-pressed='true'] {
   border-color: var(--backstage-action);
   color: var(--backstage-action-ink);
   background: var(--backstage-action);
