@@ -60,7 +60,7 @@ export function createTuneMelody<Notes>(
       tune: scoreAt(beat),
       notes: nextSwitch && instrumentBeat <= beat ? nextSwitch.notes : currentNotes,
     }));
-    return { firstChange, handoffs, plannedScores, currentNotes, nextSwitch };
+    return { scoreBeat, firstChange, handoffs, plannedScores, currentNotes, nextSwitch };
   }
 
   function schedule(edit?: Tune) {
@@ -76,7 +76,7 @@ export function createTuneMelody<Notes>(
 
     while (true) {
       const earliest = nextTuneBeat(start, context, shortAudioRelease);
-      const { firstChange, handoffs, plannedScores, currentNotes, nextSwitch } = plan(earliest, edit);
+      const { scoreBeat, firstChange, handoffs, plannedScores, currentNotes, nextSwitch } = plan(earliest, edit);
       const replacements: { beat: number; buffer: AudioBuffer }[] = [];
       for (const [index, { beat, tune, notes }] of handoffs.entries()) {
         const position = beat % tuneBeatCount;
@@ -102,12 +102,12 @@ export function createTuneMelody<Notes>(
       if (superseded !== -1) outputRevisions.splice(superseded);
       outputRevisions.push(...handoffs);
       for (const { beat, buffer } of replacements) track.replace(beat, buffer, tuneBeatCount);
-      return;
+      return scoreBeat;
     }
   }
 
   function update(tune: Tune) {
-    if (!once) schedule(tune);
+    if (!once) return schedule(tune);
   }
 
   function select(notes: Notes) {

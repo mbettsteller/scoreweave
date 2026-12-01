@@ -1,9 +1,9 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { gotoInstrumentDemo } from './navigation';
 
-async function expectBandFitsCodePanel(band: Locator, codePanel: Locator) {
+async function expectBandFitsCodePanel(band: Locator, codePanel: Locator, count: number) {
   const measures = band.locator('svg');
-  await expect(measures).toHaveCount(2);
+  await expect(measures).toHaveCount(count);
   const panel = (await codePanel.boundingBox())!;
   for (const measure of await measures.all()) {
     const bounds = (await measure.boundingBox())!;
@@ -25,7 +25,7 @@ test('engraves the Tune beneath its Strudel code and follows a rest edit', async
   await expect(firstMeasure).toHaveAccessibleName('Measure 1: C4 quarter note, C4 quarter note, C4 quarter note, C4 quarter note');
   await expect(firstMeasure.locator('svg')).toBeVisible();
   expect((await band.boundingBox())!.y).toBeGreaterThan((await codePanel.locator('code').boundingBox())!.y);
-  await expectBandFitsCodePanel(band, codePanel);
+  await expectBandFitsCodePanel(band, codePanel, 4);
 
   await tune.getByRole('switch', { name: 'Measure 1, beat 1, C4' }).press('Space');
   await expect(codePanel.locator('code')).toContainText('<[~ c4 c4 c4]');
@@ -45,7 +45,7 @@ test.describe('German Tune on a phone', () => {
     const band = codePanel.getByRole('group', { name: 'Notenband', exact: true });
     const firstMeasure = band.getByRole('group', { name: /^Takt 1:/ });
     await expect(firstMeasure).toHaveAccessibleName('Takt 1: C4 Viertelnote, C4 Viertelnote, C4 Viertelnote, C4 Viertelnote');
-    await expectBandFitsCodePanel(band, codePanel);
+    await expectBandFitsCodePanel(band, codePanel, 2);
 
     await tune.getByRole('switch', { name: 'Takt 1, Schlag 1, C4' }).tap();
     await expect(firstMeasure).toHaveAccessibleName('Takt 1: Viertelpause, C4 Viertelnote, C4 Viertelnote, C4 Viertelnote');

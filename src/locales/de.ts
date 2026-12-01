@@ -54,6 +54,7 @@ export const de = {
   },
   staffBand: {
     name: 'Notenband',
+    audition: (note: string) => `${note} anhören`,
     measure: (number: number, items: string[]) => `Takt ${number}: ${items.join(', ')}`,
     mark: (reason: string) => `Markiertes Ereignis. ${reason}`,
     continued: 'Ein Klang aus dem vorigen Takt klingt weiter.',

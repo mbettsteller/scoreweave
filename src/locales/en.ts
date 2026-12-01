@@ -53,6 +53,7 @@ export const en = {
   },
   staffBand: {
     name: 'Staff Band',
+    audition: (note: string) => `Play ${note}`,
     measure: (number: number, items: string[]) => `Measure ${number}: ${items.join(', ')}`,
     mark: (reason: string) => `Marked event. ${reason}`,
     continued: 'Sound continues from the previous measure.',

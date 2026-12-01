@@ -7,7 +7,8 @@ import { evaluateStaffBandCode } from './staff-band/strudel';
 import { drawStaffBand } from './staff-band/view';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
-import { createTuneAudio, type SoundingTuneNote } from './tune-audio';
+import { createTuneAudition } from './tune-audition';
+import { createTuneAudio, type TuneOutput } from './tune-audio';
 import { tuneCode } from './tune-code';
 import { setupTuneDrums } from './tune-drums';
 import { downloadTune } from './tune-export';
@@ -53,7 +54,9 @@ export function setupTuneView(
 
   let tune = freshTune();
   let selected: number | undefined;
-  let sounding: SoundingTuneNote | undefined;
+  let output: TuneOutput | undefined;
+  let bands: ReturnType<typeof drawStaffBand>[] = [];
+  let engravedTune: Tune | undefined;
   let active: number | undefined;
   let lastEdit: { before: Tune; beat: number } | undefined;
   let pitchEditOpen = false;
@@ -127,10 +130,12 @@ export function setupTuneView(
     movePitch,
   });
 
-  const audio = createTuneAudio(note => {
-    sounding = note;
+  const audio = createTuneAudio(sample => {
+    output = sample;
     updateSoundingMarker(displayedTune());
+    bands.forEach(band => band.follow(sample?.cycle));
   });
+  const audition = createTuneAudition();
   const drums = setupTuneDrums(section.querySelector<HTMLFieldSetElement>('#tune-drums')!, copy, buffer => {
     audioStatus.textContent = '';
     audio.setDrumMeasure(buffer);
@@ -151,19 +156,42 @@ export function setupTuneView(
     return comparison === 'before' && lastEdit ? lastEdit.before : tune;
   }
 
-  function updateCode() {
-    const source = tuneCode(displayedTune(), instruments.selection(), drums.current());
+  function updateCode(fromCycle?: number) {
+    const score = displayedTune();
+    const source = tuneCode(score, instruments.selection(), drums.current());
     if (code.textContent === source) return;
     code.textContent = source;
-    const { bands } = evaluateStaffBandCode(source);
-    staffBands.replaceChildren(...bands.map(({ pattern }) => {
-      const band = document.createElement('div');
-      drawStaffBand(band, pattern, { language, labels: copy.staffBand, measureCount: measures.length });
+    const previousTune = engravedTune;
+    if (previousTune && score.every(({ rest, pitch }, index) => {
+      const previous = previousTune[index];
+      return rest === previous.rest && (rest || pitch.token === previous.pitch.token);
+    })) return;
+    engravedTune = score;
+    const evaluated = evaluateStaffBandCode(source).bands;
+    if (bands.length === evaluated.length) {
+      bands.forEach((band, index) => band.replacePattern(evaluated[index].pattern, fromCycle));
+      return;
+    }
+    bands.forEach(band => band.disconnect());
+    const elements = evaluated.map(() => document.createElement('div'));
+    staffBands.replaceChildren(...elements);
+    bands = evaluated.map(({ pattern }, index) => {
+      const band = drawStaffBand(elements[index], pattern, {
+        language,
+        labels: copy.staffBand,
+        measureCount: measures.length,
+        audition: pitch => {
+          audioStatus.textContent = '';
+          void audition.play(pitch, instruments.selection()).catch(showAudioError);
+        },
+      });
+      band.follow(output?.cycle);
       return band;
-    }));
+    });
   }
 
   function updateSoundingMarker(score: Tune) {
+    const sounding = output?.note;
     let next: number | undefined;
     if (sounding) {
       const written = score[sounding.beat];
@@ -175,8 +203,8 @@ export function setupTuneView(
     if (active !== undefined) controls[active].marker.setAttribute('data-active', '');
   }
 
-  function drawTune() {
-    updateCode();
+  function drawTune(fromCycle?: number) {
+    updateCode(fromCycle);
     const score = displayedTune();
     const positions = tuneMeasures(score).flatMap((beats, index) => {
       const { measure, art } = measures[index];
@@ -217,9 +245,9 @@ export function setupTuneView(
     const next = tune.slice();
     next[beat] = value;
     tune = next;
-    audio.update(tune);
+    const fromCycle = audio.update(tune);
     void keeper.update(beat, value);
-    drawTune();
+    drawTune(fromCycle);
   }
 
   function movePitch(pitch: RhythmPitch) {
@@ -244,6 +272,7 @@ export function setupTuneView(
   }
 
   function playScore(score: Tune, once = false) {
+    audition.stop();
     audioStatus.textContent = '';
     void audio.play(score, { once, onComplete: endComparison }).catch(error => {
       endComparison();
@@ -257,6 +286,7 @@ export function setupTuneView(
   }
 
   function stopTune() {
+    audition.stop();
     audio.stop();
     endComparison();
   }
