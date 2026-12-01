@@ -170,6 +170,22 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   cursor: default;
 }
 
+#backstage-drums {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0.5rem 0 0;
+  border-color: var(--backstage-line);
+}
+
+#backstage-drums input {
+  accent-color: var(--backstage-action);
+}
+
+#backstage-drums input:focus-visible {
+  outline: 2px solid var(--backstage-focus);
+  outline-offset: 2px;
+}
+
 #backstage-status {
   margin: 0.75rem 0 0;
 }

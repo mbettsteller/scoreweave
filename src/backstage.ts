@@ -3,6 +3,7 @@ import { setupBackstageScore } from './backstage-score';
 import type { en } from './locales/en';
 import type { MelodySelection } from './melody-audio';
 import { beatsPerMeasure } from './phrase';
+import { setupTuneDrums } from './tune-drums';
 import { createVoiceEffectPicker } from './voice-effect-picker';
 import { MicrophoneUnavailableError, recordVoiceSound } from './voice-recording';
 import { editVoiceSound, type VoiceSound } from './voice-sound';
@@ -19,6 +20,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   const primary = view.querySelector<HTMLButtonElement>('#backstage-primary')!;
   const status = view.querySelector<HTMLElement>('#backstage-status')!;
   const effects = view.querySelector<HTMLElement>('#backstage-effects')!;
+  const drumChoices = view.querySelector<HTMLFieldSetElement>('#backstage-drums')!;
   const retake = view.querySelector<HTMLButtonElement>('#backstage-retake')!;
   const marimba = view.querySelector<HTMLButtonElement>('#backstage-marimba')!;
   const beats = Array.from(view.querySelectorAll('.backstage-beats i'));
@@ -26,6 +28,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   let selection: MelodySelection | undefined;
   let lastVoice: VoiceSound | undefined;
   let operation: AbortController | undefined;
+  let withDrums = true;
   const audio = createBackstageAudio(note => {
     staff.follow(note);
     beats.forEach((beat, index) =>
@@ -33,6 +36,22 @@ export function setupBackstage(locale: typeof en, language: string) {
     );
   });
   const staff = setupBackstageScore(score, locale, language, tune => audio.update(tune));
+
+  function reportDrumError(error: unknown) {
+    console.error('Backstage drums failed', error);
+    if (!view.hidden) status.textContent = instrumentDemo.audioError;
+  }
+
+  function selectDrums(choice: Parameters<typeof audio.selectDrums>[0]) {
+    void audio.selectDrums(choice).catch(reportDrumError);
+    withDrums = choice !== undefined;
+    render(phase);
+  }
+
+  const drums = setupTuneDrums(drumChoices, locale, selectDrums, reportDrumError, {
+    label: copy.openingDrums,
+    select: () => selectDrums('opening'),
+  });
 
   const effectPicker = createVoiceEffectPicker(effects, {
     effect: voiceSound.effect,
@@ -57,8 +76,11 @@ export function setupBackstage(locale: typeof en, language: string) {
     const starting = phase === 'starting';
     const playing = phase === 'playing';
     staff.setEditable(playing || phase === 'stopped');
+    drumChoices.hidden = !playing && phase !== 'stopped';
     const marimbaSelected = selection?.instrument === 'marimba';
-    const melodyHeading = marimbaSelected ? copy.marimbaOnBeat : copy.voiceOnBeat;
+    const melodyHeading = marimbaSelected
+      ? (withDrums ? copy.marimbaOnBeat : instrumentDemo.marimba)
+      : (withDrums ? copy.voiceOnBeat : copy.voiceAlone);
     const melodyInvitation = marimbaSelected ? copy.hearMarimba : copy.hearVoice;
     heading.textContent = waiting ? copy.opening : recording ? copy.recording : selection ? melodyHeading : copy.heading;
     invitation.textContent = waiting ? copy.permission : recording ? copy.sing : selection ? melodyInvitation : copy.invitation;
@@ -99,6 +121,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     status.textContent = message;
     if (document.activeElement === marimba) primary.focus();
     render('starting');
+    drums.prepareOptions();
     try {
       await audio.play(staff.current(), selection);
       if (!signal.aborted) render('playing');
@@ -156,6 +179,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   window.addEventListener('pagehide', stop);
 
   function open(focus = true) {
+    void drums.open();
     render(selection ? 'stopped' : 'idle');
     document.body.dataset.view = 'backstage';
     view.hidden = false;
