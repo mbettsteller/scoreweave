@@ -121,7 +121,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     status.textContent = message;
     if (document.activeElement === marimba) primary.focus();
     render('starting');
-    drums.prepareOptions();
+    void drums.open();
     try {
       await audio.play(staff.current(), selection);
       if (!signal.aborted) render('playing');
@@ -179,7 +179,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   window.addEventListener('pagehide', stop);
 
   function open(focus = true) {
-    void drums.open();
+    if (selection) void drums.open();
     render(selection ? 'stopped' : 'idle');
     document.body.dataset.view = 'backstage';
     view.hidden = false;
