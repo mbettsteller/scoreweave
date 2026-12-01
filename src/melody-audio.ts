@@ -19,7 +19,7 @@ function clipTime(beats: number) {
   return (frame % 2 === 0.5 ? Math.floor(frame) : Math.round(frame)) / sketchSampleRate;
 }
 
-export type TimedNote = { pitch: CMajorPitch; start: number; end: number };
+export type TimedNote = { pitch: CMajorPitch; start: number; end: number; tailEnd?: number };
 
 export const melodyTimeline = demoMelody.map(({ pitch, beat, gate }) => {
   const start = clipTime(beat);
@@ -221,12 +221,20 @@ export function renderVoiceMelody(
   const buffer = context.createBuffer(1, length, sampleRate);
   const frames = buffer.getChannelData(0);
 
+  const releaseFrames = Math.round(0.012 * sampleRate);
   for (let index = firstNote; index < timeline.length; index++) {
-    const { pitch, start, end } = timeline[index];
+    const { pitch, start, end, tailEnd } = timeline[index];
     const noteFrames = renderVoiceSound(sound, sampleRate, pitch, end - start);
     const offset = Math.round(start * sampleRate);
-    for (let frame = 0; frame < noteFrames.length && offset + frame < length; frame++) {
+    const cutoff = tailEnd === undefined ? length : Math.min(length, Math.round(tailEnd * sampleRate));
+    const count = Math.min(noteFrames.length, cutoff - offset);
+    // Let a truncated reflection fade out before the rest begins.
+    const fadeFrom = tailEnd !== undefined && count < noteFrames.length ? Math.max(0, count - releaseFrames) : count;
+    for (let frame = 0; frame < fadeFrom; frame++) {
       frames[offset + frame] += noteFrames[frame];
+    }
+    for (let frame = fadeFrom; frame < count; frame++) {
+      frames[offset + frame] += noteFrames[frame] * (count - 1 - frame) / (count - fadeFrom);
     }
   }
 

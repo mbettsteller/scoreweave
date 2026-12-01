@@ -32,6 +32,8 @@ export const de = {
     original: 'Original',
     retake: 'Nochmal aufnehmen',
     replay: 'Erneut abspielen',
+    makeRest: 'Pause setzen',
+    restoreNote: 'Note wiederherstellen',
     activities: 'Weitere Aktivitäten',
     exercises: 'Übungen',
     back: 'Zurück zu Backstage',
