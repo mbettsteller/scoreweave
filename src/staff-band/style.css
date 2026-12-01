@@ -14,3 +14,41 @@
 .staff-band-measure :is(.vf-stem, path[stroke='#444']) {
   stroke: currentColor;
 }
+
+.staff-band-art {
+  position: relative;
+}
+
+#tune .staff-band-mark,
+.staff-band-mark {
+  position: absolute;
+  top: 85%;
+  width: 20px;
+  height: 20px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 0;
+  background: none;
+}
+
+.staff-band-mark:focus-visible {
+  outline-offset: -2px;
+}
+
+.staff-band-mark::before {
+  content: '';
+  display: block;
+  width: 8px;
+  height: 8px;
+  margin: auto;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.staff-band-explanation {
+  margin: 0.25rem 0;
+  font: inherit;
+  font-size: 0.875rem;
+}

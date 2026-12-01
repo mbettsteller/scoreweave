@@ -18,6 +18,7 @@ const recoveryLead = 0.02;
 export const patternSuffix = `").s("${sound}").gain(${gain})`;
 
 const events = mini(miniSource).note().s(sound).gain(gain).queryArc(0, measures.length)
+  .filter(hap => hap.hasOnset())
   .sort((a, b) => Number(a.whole.begin) - Number(b.whole.begin));
 const cps = 1 / (beatsPerMeasure * secondsPerBeat);
 const rhythmSource = (measure: RhythmMeasure) => measure.map(pitch => pitch?.token ?? '~').join(' ');
@@ -96,7 +97,7 @@ export async function playRhythmMeasure(
 ) {
   const rhythmEvents = mini(rhythmSource(measure)).note().s(sound).gain(gain).queryArc(0, 1);
   const timeline = measure.map((pitch, beat) => {
-    const event = pitch && rhythmEvents.find(hap => Number(hap.whole.begin) * beatsPerMeasure === beat);
+    const event = pitch && rhythmEvents.find(hap => hap.hasOnset() && Number(hap.whole.begin) * beatsPerMeasure === beat);
     if (pitch && !event) throw new Error(`Missing audio event for rhythm beat ${beat + 1}`);
     return { event, start: beat * secondsPerBeat, end: (beat + 1) * secondsPerBeat };
   });

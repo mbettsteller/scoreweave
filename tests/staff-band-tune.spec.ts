@@ -49,5 +49,7 @@ test.describe('German Tune on a phone', () => {
 
     await tune.getByRole('switch', { name: 'Takt 1, Schlag 1, C4' }).tap();
     await expect(firstMeasure).toHaveAccessibleName('Takt 1: Viertelpause, C4 Viertelnote, C4 Viertelnote, C4 Viertelnote');
+    await tune.getByRole('switch', { name: 'Takt 1, Schlag 2, C4' }).tap();
+    await expect(firstMeasure).toHaveAccessibleName('Takt 1: Halbe Pause, C4 Viertelnote, C4 Viertelnote');
   });
 });

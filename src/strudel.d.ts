@@ -1,9 +1,17 @@
 declare module '@strudel/core' {
+  import type Fraction from 'fraction.js';
+
+  interface TimeSpan {
+    readonly begin: Fraction;
+    readonly end: Fraction;
+  }
+
   export interface Hap {
     readonly value: unknown;
     withValue(transform: (value: Record<string, unknown>) => Record<string, unknown>): Hap;
-    hasOnset(): boolean;
-    readonly whole: { begin: { valueOf(): number }; end: { valueOf(): number } };
+    hasOnset(): this is Hap & { readonly whole: TimeSpan };
+    hasTag(tag: string): boolean | undefined;
+    readonly whole: TimeSpan | undefined;
   }
 
   export class Pattern {
@@ -19,6 +27,9 @@ declare module '@strudel/core' {
 
   export const rand: Pattern;
   export const silence: Pattern;
+  export function tokenizeNote(note: string): [] | [step: string, accidental: string, octave: number | undefined];
+  export function noteToMidi(note: string): number;
+  export function freqToMidi(frequency: number): number;
   export function note(pattern: Pattern): Pattern;
   export function freq(pattern: Pattern): Pattern;
   export function n(pattern: Pattern): Pattern;
