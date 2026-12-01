@@ -20,36 +20,49 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   color: var(--backstage-ink);
   background: var(--backstage-paper);
   min-height: 100vh;
-}
 
-body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) main {
-  max-width: 90.625rem;
-  padding: 0 clamp(1.125rem, 4vw, 4.375rem) 1.75rem;
-}
+  & main {
+    max-width: 90.625rem;
+    padding: 0 clamp(1.125rem, 4vw, 4.375rem) 1.75rem;
+  }
 
-body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) header {
-  margin: 0;
-  min-height: 3.5rem;
-  display: flex;
-  align-items: center;
-}
+  & header {
+    margin: 0;
+    min-height: 3.5rem;
+    display: flex;
+    align-items: center;
+  }
 
-body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  margin: 0;
-  color: inherit;
-  font: 900 1.875rem/1 'Barlow Condensed', sans-serif;
-  letter-spacing: -0.035em;
-}
+  & .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    color: inherit;
+    font: 900 1.875rem/1 'Barlow Condensed', sans-serif;
+    letter-spacing: -0.035em;
+  }
 
-body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand::before {
-  content: '';
-  width: 26px;
-  height: 24px;
-  background: currentColor;
-  clip-path: polygon(0 42%, 12% 42%, 12% 19%, 27% 19%, 27% 50%, 41% 50%, 41% 0, 55% 0, 55% 66%, 72% 66%, 72% 25%, 86% 25%, 86% 48%, 100% 48%, 100% 64%, 89% 64%, 89% 87%, 70% 87%, 70% 78%, 52% 78%, 52% 100%, 38% 100%, 38% 62%, 25% 62%, 25% 43%, 17% 43%, 17% 60%, 0 60%);
+  & .brand::before {
+    content: '';
+    width: 26px;
+    height: 24px;
+    background: currentColor;
+    clip-path: polygon(0 42%, 12% 42%, 12% 19%, 27% 19%, 27% 50%, 41% 50%, 41% 0, 55% 0, 55% 66%, 72% 66%, 72% 25%, 86% 25%, 86% 48%, 100% 48%, 100% 64%, 89% 64%, 89% 87%, 70% 87%, 70% 78%, 52% 78%, 52% 100%, 38% 100%, 38% 62%, 25% 62%, 25% 43%, 17% 43%, 17% 60%, 0 60%);
+  }
+
+  & footer a {
+    color: inherit;
+  }
+
+  & footer a:focus-visible {
+    outline-color: var(--backstage-focus);
+  }
+
+  @media (max-width: 680px) {
+    & header { min-height: 43px; }
+    & .brand { font-size: 1.625rem; }
+  }
 }
 
 #backstage {
@@ -247,13 +260,7 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand
   background: transparent;
 }
 
-body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) footer a {
-  color: inherit;
-}
-
 @media (max-width: 680px) {
-  body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) header { min-height: 43px; }
-  body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand { font-size: 1.625rem; }
   .backstage-desk { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .backstage-art {
     width: calc(100% + 2.25rem);

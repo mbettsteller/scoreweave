@@ -26,8 +26,10 @@ test('keyboard Skip plays the Backstage Melody on marimba with drums without ope
   await observeOutput(page, true);
   await page.goto('/');
 
+  const record = page.getByRole('button', { name: 'Record my voice' });
+  await expect(record).toBeVisible();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Record my voice' })).toBeFocused();
+  await expect(record).toBeFocused();
   await page.keyboard.press('Tab');
   const skip = page.getByRole('button', { name: 'Play with marimba' });
   await expect(skip).toBeFocused();
