@@ -54,8 +54,26 @@ export const en = {
   staffBand: {
     name: 'Staff Band',
     measure: (number: number, items: string[]) => `Measure ${number}: ${items.join(', ')}`,
-    quarterNote: (name: string) => `${name} quarter note`,
-    quarterRest: 'quarter rest',
+    mark: (reason: string) => `Marked event. ${reason}`,
+    continued: 'Sound continues from the previous measure.',
+    tied: (values: string[]) => values.join(' tied to '),
+    notes: {
+      whole: 'whole note', half: 'half note', quarter: 'quarter note',
+      eighth: 'eighth note', sixteenth: 'sixteenth note',
+      'dotted-quarter': 'dotted quarter note', 'dotted-eighth': 'dotted eighth note',
+    },
+    rests: {
+      whole: 'whole rest', half: 'half rest', quarter: 'quarter rest',
+      eighth: 'eighth rest', sixteenth: 'sixteenth rest',
+      'dotted-quarter': 'dotted quarter rest', 'dotted-eighth': 'dotted eighth rest',
+    },
+    reasons: {
+      chord: 'Several sounds overlap here.',
+      unpitched: 'This sound has no pitch to write.',
+      'off-grid': 'This rhythm falls outside the sixteenth-note grid.',
+      'crosses-measure': 'This sound continues into the next measure.',
+      'out-of-range': 'This pitch is outside the range of this staff.',
+    },
   },
   tune: {
     heading: 'Write a tune',

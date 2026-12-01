@@ -55,8 +55,26 @@ export const de = {
   staffBand: {
     name: 'Notenband',
     measure: (number: number, items: string[]) => `Takt ${number}: ${items.join(', ')}`,
-    quarterNote: (name: string) => `${name} Viertelnote`,
-    quarterRest: 'Viertelpause',
+    mark: (reason: string) => `Markiertes Ereignis. ${reason}`,
+    continued: 'Ein Klang aus dem vorigen Takt klingt weiter.',
+    tied: (values: string[]) => values.join(' mit Haltebogen zur '),
+    notes: {
+      whole: 'ganze Note', half: 'halbe Note', quarter: 'Viertelnote',
+      eighth: 'Achtelnote', sixteenth: 'Sechzehntelnote',
+      'dotted-quarter': 'punktierte Viertelnote', 'dotted-eighth': 'punktierte Achtelnote',
+    },
+    rests: {
+      whole: 'Ganze Pause', half: 'Halbe Pause', quarter: 'Viertelpause',
+      eighth: 'Achtelpause', sixteenth: 'Sechzehntelpause',
+      'dotted-quarter': 'punktierte Viertelpause', 'dotted-eighth': 'punktierte Achtelpause',
+    },
+    reasons: {
+      chord: 'Hier überlappen sich mehrere Klänge.',
+      unpitched: 'Dieser Klang hat keine notierbare Tonhöhe.',
+      'off-grid': 'Dieser Rhythmus liegt außerhalb des Sechzehntelrasters.',
+      'crosses-measure': 'Dieser Klang reicht über den Taktstrich hinaus.',
+      'out-of-range': 'Diese Tonhöhe liegt außerhalb des Bereichs dieses Notensystems.',
+    },
   },
   tune: {
     heading: 'Schreibe eine Melodie',
