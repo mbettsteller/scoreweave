@@ -52,6 +52,12 @@ export const de = {
     back: "Zurück zur Instrumenten-Demo",
     audioError: "Die Wiedergabe ist fehlgeschlagen. Versuche es erneut.",
   },
+  staffBand: {
+    name: 'Notenband',
+    measure: (number: number, items: string[]) => `Takt ${number}: ${items.join(', ')}`,
+    quarterNote: (name: string) => `${name} Viertelnote`,
+    quarterRest: 'Viertelpause',
+  },
   tune: {
     heading: 'Schreibe eine Melodie',
     staff: 'Zwei Takte im Viervierteltakt',

@@ -40,10 +40,10 @@ test('exports and shows two Measures of the Tune displayed during Before', async
   const secondBeat = 44 + 2 * Math.round(60 / 112 * rate);
   expect(wav.subarray(44, secondBeat).some(byte => byte !== 0)).toBe(true);
   expect(wav.subarray(secondBeat).some(byte => byte !== 0)).toBe(true);
-  await expect(code).toHaveText('$: note("<[c4 c4 c4 c4] [c4 c4 c4 c4]>").s("piano")');
+  await expect(code).toHaveText('$: note("<[c4 c4 c4 c4] [c4 c4 c4 c4]>").s("piano")._staff()');
 
   await tune.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
-  await expect(code).toHaveText('$: note("<[~ c4 c4 c4] [c4 c4 c4 c4]>").s("piano")');
+  await expect(code).toHaveText('$: note("<[~ c4 c4 c4] [c4 c4 c4 c4]>").s("piano")._staff()');
   const edited = await downloadTune(page, exportSound);
   expect(edited.subarray(44, secondBeat).every(byte => byte === 0)).toBe(true);
 });
@@ -83,7 +83,7 @@ test('shows the edited Tune as Strudel code with every instrument and optional D
   const tune = await openTuneWithDrumsAndVoice(page);
   const panel = tune.getByRole('region', { name: 'Strudel code' });
   const code = panel.locator('code');
-  await expect(code).toHaveText('$: note("<[c4 c4 c4 c4] [c4 c4 c4 c4]>").s("piano")');
+  await expect(code).toHaveText('$: note("<[c4 c4 c4 c4] [c4 c4 c4 c4]>").s("piano")._staff()');
   await tune.getByRole('switch', { name: 'Measure 1, beat 2, C4' }).press('Space');
   await tune.getByRole('button', { name: 'Measure 1, beat 3, C4' }).press('Space');
   await tune.getByRole('button', { name: 'Move note up' }).press('Space');
@@ -93,7 +93,7 @@ test('shows the edited Tune as Strudel code with every instrument and optional D
     ['My voice', 'my_voice'],
   ];
   for (const [label, sound] of instruments) {
-    const melody = `$: note("<[c4 ~ d4 c4] [c4 c4 c4 c4]>").s("${sound}")`;
+    const melody = `$: note("<[c4 ~ d4 c4] [c4 c4 c4 c4]>").s("${sound}")._staff()`;
     await tune.getByRole('radio', { name: label, exact: true }).press('Space');
     await tune.getByRole('radio', { name: 'No drums' }).press('Space');
     await expect(code).toHaveText(melody);
@@ -178,7 +178,7 @@ test.describe('German touch controls', () => {
     const tune = page.getByRole('region', { name: 'Schreibe eine Melodie' });
     await tune.getByRole('switch', { name: 'Takt 1, Schlag 1, C4' }).tap();
     await expect(tune.getByRole('region', { name: 'Strudel-Code' }).locator('code'))
-      .toHaveText('$: note("<[~ c4 c4 c4] [c4 c4 c4 c4]>").s("piano")');
+      .toHaveText('$: note("<[~ c4 c4 c4] [c4 c4 c4 c4]>").s("piano")._staff()');
     const download = page.waitForEvent('download');
     await tune.getByRole('button', { name: 'Klang exportieren' }).tap();
     expect((await download).suggestedFilename()).toBe('scoreweave-tune.wav');
