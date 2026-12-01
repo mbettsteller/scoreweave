@@ -108,46 +108,44 @@ export function drawQuestion(container: HTMLDivElement, pitch: WrittenPitch | un
   Formatter.FormatAndDraw(context, staff, [quarterSymbol(pitch)]);
 }
 
-export function drawRhythmMeasure(container: HTMLDivElement, measure: RhythmMeasure) {
+function drawSingleMeasure(
+  container: HTMLDivElement,
+  pitches: readonly (WrittenPitch | undefined)[],
+  stave: Stave,
+  { width, height, currentColor = false }: { width: number; height: number; currentColor?: boolean },
+) {
   container.replaceChildren();
   const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(232, 124);
-  container.querySelector('svg')!.setAttribute('aria-hidden', 'true');
+  renderer.resize(width, height);
   const context = renderer.getContext();
-  const staff = new Stave(10, 4, 212).addClef('treble').addTimeSignature('4/4');
-  staff.setContext(context).draw();
-  const symbols = measure.map(quarterSymbol);
-  Formatter.FormatAndDraw(context, staff, symbols);
-  return symbols.map(symbolPosition);
+  if (currentColor) context.setFillStyle('currentColor').setStrokeStyle('currentColor');
+  stave.setContext(context).draw();
+  const notes = pitches.map(quarterSymbol);
+  Formatter.FormatAndDraw(context, stave, notes);
+  return notes;
+}
+
+export function drawRhythmMeasure(container: HTMLDivElement, measure: RhythmMeasure) {
+  const stave = new Stave(10, 4, 212).addClef('treble').addTimeSignature('4/4');
+  const notes = drawSingleMeasure(container, measure, stave, { width: 232, height: 124 });
+  container.querySelector('svg')!.setAttribute('aria-hidden', 'true');
+  return notes.map(symbolPosition);
 }
 
 export function drawTuneMeasure(container: HTMLDivElement, measure: RhythmMeasure, width: number, opening: boolean) {
-  container.replaceChildren();
-  const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(width, 112);
-  const context = renderer.getContext();
-  context.setFillStyle('currentColor').setStrokeStyle('currentColor');
   const stave = new Stave(4, 4, width - 8).addClef('treble');
   if (opening) stave.addTimeSignature('4/4');
-  stave.setContext(context).draw();
-  const notes = measure.map(quarterSymbol);
-  Formatter.FormatAndDraw(context, stave, notes);
+  const notes = drawSingleMeasure(container, measure, stave, { width, height: 112, currentColor: true });
   return notes.map(symbolPosition);
 }
 
 export function drawBackstageMeasure(container: HTMLDivElement, pitches: readonly WrittenPitch[], width: number) {
-  container.replaceChildren();
-  const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(width, 72);
-  container.style.removeProperty('width');
-  const context = renderer.getContext();
-  context.setFillStyle('currentColor').setStrokeStyle('currentColor');
+  const height = 72;
   const stave = new Stave(4, -12, width - 8, { spacingBetweenLinesPx: 8 }).addClef('treble');
-  stave.setContext(context).draw();
-  const notes = pitches.map(pitch => quarterSymbol(pitch));
-  Formatter.FormatAndDraw(context, stave, notes);
+  const notes = drawSingleMeasure(container, pitches, stave, { width, height, currentColor: true });
+  container.style.removeProperty('width');
   const svg = container.querySelector('svg')!;
-  svg.setAttribute('viewBox', `0 0 ${width} 72`);
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   return notes.map(note => ({ element: note.getSVGElement()!, ...symbolPosition(note) }));
 }
 
