@@ -104,7 +104,8 @@ test('Skip lets a learner edit with marimba and the ready Drum Loop on a fresh p
   expect(await page.evaluate(() => window.voiceMicrophoneTracks)).toEqual([]);
 });
 
-test('a late Melody render leaves the current Measure in time with the Drum Loop', async ({ page }) => {
+test('a late Melody render leaves the current Measure in time with the Drum Loop', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'The injected stall needs an audio clock that advances during a blocked JavaScript task.');
   await page.addInitScript(() => {
     window.melodySourceStarts = [];
     const start = AudioBufferSourceNode.prototype.start;
