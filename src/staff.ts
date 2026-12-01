@@ -139,14 +139,28 @@ export function drawTuneMeasure(container: HTMLDivElement, measure: RhythmMeasur
   return notes.map(symbolPosition);
 }
 
-export function drawBackstageMeasure(container: HTMLDivElement, pitches: readonly WrittenPitch[], width: number) {
+export function drawBackstageMeasure(container: HTMLDivElement, pitches: RhythmMeasure, width: number) {
   const height = 72;
   const stave = new Stave(4, -12, width - 8, { spacingBetweenLinesPx: 8 }).addClef('treble');
   const notes = drawSingleMeasure(container, pitches, stave, { width, height, currentColor: true });
   container.style.removeProperty('width');
   const svg = container.querySelector('svg')!;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  return notes.map(note => ({ element: note.getSVGElement()!, ...symbolPosition(note) }));
+  svg.setAttribute('aria-hidden', 'true');
+  return {
+    notes: notes.map(note => ({ element: note.getSVGElement()!, ...symbolPosition(note) })),
+    drawSounding(index: number, pitch: WrittenPitch) {
+      const written = notes[index];
+      const note = quarterSymbol(pitch).setStave(stave).setTickContext(written.checkTickContext());
+      // Let the written and sounding pitches both remain visible until the edit takes effect.
+      note.setXShift(-13);
+      const context = stave.checkContext();
+      const element: SVGGElement = context.openGroup();
+      note.setContext(context).draw();
+      context.closeGroup();
+      return element;
+    },
+  };
 }
 
 export function drawTunePicture(measures: readonly RhythmMeasure[]) {
