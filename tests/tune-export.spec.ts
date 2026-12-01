@@ -50,8 +50,16 @@ test('exports and shows two Measures of the Tune displayed during Before', async
 
 const chosenDrumCode = '$: s("bd*4")\n_$: s("~ sd")\n$: s("hh*8")\n$: s("~ ~ ~ cp")';
 
-async function openTuneWithDrumsAndVoice(page: Page, drumCode = chosenDrumCode) {
-  await installVoiceMicrophone(page);
+async function pasteCode(page: Page) {
+  const target = await page.evaluateHandle(() => document.body.appendChild(document.createElement('textarea')));
+  await target.focus();
+  await page.keyboard.press('Control+V');
+  const text = await target.evaluate(element => element.value);
+  await target.evaluate(element => element.remove());
+  return text.replaceAll('\r\n', '\n');
+}
+
+async function keepDrumLoop(page: Page, drumCode: string) {
   await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
@@ -66,8 +74,12 @@ async function openTuneWithDrumsAndVoice(page: Page, drumCode = chosenDrumCode) 
   await expect(drums.getByRole('group', { name: 'Kept beats' }).getByRole('button', { name: 'Cat' })).toBeVisible();
 
   await page.reload();
-
   await openInstrumentDemo(page);
+}
+
+async function openTuneWithDrumsAndVoice(page: Page, drumCode = chosenDrumCode) {
+  await installVoiceMicrophone(page);
+  await keepDrumLoop(page, drumCode);
   const demo = page.getByRole('region', { name: 'Instrument demo' });
   await demo.getByRole('button', { name: 'My voice', exact: true }).click();
   await demo.getByRole('button', { name: 'Use it' }).click();
@@ -78,6 +90,28 @@ async function openTuneWithDrumsAndVoice(page: Page, drumCode = chosenDrumCode) 
 
   return tune;
 }
+
+test('copies the selected Tune code with a piano roll and the chosen Drum Loop', async ({ page, browserName }) => {
+  await keepDrumLoop(page, chosenDrumCode);
+  await page.getByRole('button', { name: 'Write a tune' }).press('Enter');
+  const tune = page.getByRole('region', { name: 'Write a tune' });
+  await tune.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
+  const code = tune.getByRole('region', { name: 'Strudel code' }).locator('code');
+  await tune.getByRole('switch', { name: 'Measure 1, beat 2, C4' }).press('Space');
+  await tune.getByRole('radio', { name: 'Marimba' }).check();
+  await tune.getByRole('radio', { name: 'Cat' }).check();
+  const melody = '$: note("<[c4 ~ c4 c4] [c4 c4 c4 c4]>").s("marimba")';
+  await expect.poll(() => code.textContent()).toBe(`${melody}._staff()\n${chosenDrumCode}`);
+
+  await code.click();
+  await code.evaluate((element, useCopyCommand) => {
+    window.getSelection()!.selectAllChildren(element);
+    // Headless Linux WebKit has no Copy shortcut for read-only selections.
+    if (useCopyCommand) document.addEventListener('keydown', () => document.execCommand('copy'), { once: true });
+  }, browserName === 'webkit');
+  await page.keyboard.press('Control+C');
+  expect(await pasteCode(page)).toBe(`${melody}._pianoroll()\n${chosenDrumCode}`);
+});
 
 test('shows the edited Tune as Strudel code with every instrument and optional Drum Loop', async ({ page }) => {
   const tune = await openTuneWithDrumsAndVoice(page);
@@ -171,6 +205,21 @@ test('exports a Voice Sound with four clap lines below clipping', async ({ page 
 
 test.describe('German touch controls', () => {
   test.use({ locale: 'de-DE', hasTouch: true });
+
+  test('copies the current Tune as portable Strudel code', async ({ page, context, browserName }) => {
+    if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
+    await gotoInstrumentDemo(page);
+    await page.getByRole('button', { name: 'Schreibe eine Melodie' }).tap();
+    const tune = page.getByRole('region', { name: 'Schreibe eine Melodie' });
+    await tune.getByRole('button', { name: 'Stopp', exact: true }).tap();
+    await tune.getByRole('switch', { name: 'Takt 1, Schlag 1, C4' }).tap();
+    const panel = tune.getByRole('region', { name: 'Strudel-Code' });
+    const melody = '$: note("<[~ c4 c4 c4] [c4 c4 c4 c4]>").s("piano")';
+    await expect(panel.locator('code')).toHaveText(`${melody}._staff()`);
+    await panel.getByRole('button', { name: 'Code kopieren' }).tap();
+    await expect(panel.getByRole('status').filter({ hasText: 'Code kopiert.' })).toBeVisible();
+    expect(await pasteCode(page)).toBe(`${melody}._pianoroll()`);
+  });
 
   test('shows Strudel code and downloads a WAV', async ({ page }) => {
     await gotoInstrumentDemo(page);

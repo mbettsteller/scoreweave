@@ -10,6 +10,7 @@ import { de } from './locales/de';
 import { en } from './locales/en';
 import { languageFor } from './naming';
 import type { DemoInstrument } from './melody-audio';
+import { portableStrudelCode } from './staff-band/portable-code';
 import type { VoiceSound } from './voice-sound';
 import { listKeptVoices } from './voice-storage';
 import { pcmWav } from './wav';
@@ -287,7 +288,7 @@ export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => 
   }
 
   exportCode.addEventListener('click', () => {
-    const text = `// Made with ScoreWeave\n${drumLoopCode(visibleLoop())}\n`;
+    const text = `// Made with ScoreWeave\n${portableStrudelCode(drumLoopCode(visibleLoop()))}\n`;
     downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), exportName('txt'));
   });
   exportSound.addEventListener('click', async () => {
