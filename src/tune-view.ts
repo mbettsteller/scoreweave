@@ -3,6 +3,8 @@ import { pitchName } from './naming';
 import { beatsPerMeasure } from './phrase';
 import type { RhythmPitch } from './rhythm';
 import { drawTuneMeasure } from './staff';
+import { evaluateStaffBandCode } from './staff-band/strudel';
+import { drawStaffBand } from './staff-band/view';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudio, type SoundingTuneNote } from './tune-audio';
@@ -33,6 +35,7 @@ export function setupTuneView(
   const before = section.querySelector<HTMLButtonElement>('#tune-before')!;
   const after = section.querySelector<HTMLButtonElement>('#tune-after')!;
   const code = section.querySelector<HTMLElement>('#tune-code code')!;
+  const staffBands = section.querySelector<HTMLElement>('#tune-staff-bands')!;
   const exportSound = section.querySelector<HTMLButtonElement>('#tune-export')!;
   const back = section.querySelector<HTMLButtonElement>('#tune-back')!;
   const labels = copy.tune;
@@ -149,7 +152,15 @@ export function setupTuneView(
   }
 
   function updateCode() {
-    code.textContent = tuneCode(displayedTune(), instruments.selection(), drums.current());
+    const source = tuneCode(displayedTune(), instruments.selection(), drums.current());
+    if (code.textContent === source) return;
+    code.textContent = source;
+    const { bands } = evaluateStaffBandCode(source);
+    staffBands.replaceChildren(...bands.map(({ pattern }) => {
+      const band = document.createElement('div');
+      drawStaffBand(band, pattern, { language, labels: copy.staffBand, measureCount: measures.length });
+      return band;
+    }));
   }
 
   function updateSoundingMarker(score: Tune) {

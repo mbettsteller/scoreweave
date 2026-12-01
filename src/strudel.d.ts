@@ -2,20 +2,51 @@ declare module '@strudel/core' {
   export interface Hap {
     readonly value: unknown;
     withValue(transform: (value: Record<string, unknown>) => Record<string, unknown>): Hap;
-    readonly whole: { begin: { valueOf(): number } };
+    hasOnset(): boolean;
+    readonly whole: { begin: { valueOf(): number }; end: { valueOf(): number } };
   }
 
-  export interface Pattern {
+  export class Pattern {
     note(): Pattern;
     s(sound: string): Pattern;
     gain(level: number): Pattern;
     queryArc(begin: number, end: number): Hap[];
+    tag(id: string): Pattern;
+    staff(): Pattern;
+    _staff(id: string): Pattern;
+    p?: (label: string) => Pattern;
   }
+
+  export const rand: Pattern;
+  export const silence: Pattern;
+  export function note(pattern: Pattern): Pattern;
+  export function freq(pattern: Pattern): Pattern;
+  export function n(pattern: Pattern): Pattern;
+  export function s(pattern: Pattern): Pattern;
+  export function sound(pattern: Pattern): Pattern;
+  export function stack(...patterns: Pattern[]): Pattern;
 }
 
 declare module '@strudel/mini' {
   import type { Pattern } from '@strudel/core';
   export function mini(source: string): Pattern;
+  export function m(source: string, offset: number): Pattern;
+}
+
+declare module '@strudel/transpiler' {
+  export interface Widget {
+    to: number;
+    index: number;
+    type: string;
+    id?: string;
+  }
+
+  export function getWidgetID(widget: Widget): string;
+  export function registerWidgetType(type: string): void;
+  export function transpiler(source: string, options?: { id?: string; emitMiniLocations?: boolean }): {
+    output: string;
+    widgets: Widget[];
+  };
 }
 
 declare module '@strudel/webaudio' {

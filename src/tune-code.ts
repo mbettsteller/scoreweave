@@ -7,6 +7,6 @@ export function tuneCode(tune: Tune, instrument: TuneInstrument, drums?: DrumLoo
     .map(measure => `[${measure.map(pitch => pitch?.token ?? '~').join(' ')}]`)
     .join(' ');
   const sound = instrument.name === 'voice' ? 'my_voice' : instrument.name;
-  const melody = `$: note("<${measures}>").s("${sound}")`;
+  const melody = `$: note("<${measures}>").s("${sound}")._staff()`;
   return drums ? `${melody}\n${drumLoopCode(drums)}` : melody;
 }

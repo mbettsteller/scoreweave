@@ -51,6 +51,12 @@ export const en = {
     back: "Back to instrument demo",
     audioError: "Audio playback failed. Try again.",
   },
+  staffBand: {
+    name: 'Staff Band',
+    measure: (number: number, items: string[]) => `Measure ${number}: ${items.join(', ')}`,
+    quarterNote: (name: string) => `${name} quarter note`,
+    quarterRest: 'quarter rest',
+  },
   tune: {
     heading: 'Write a tune',
     staff: 'Two measures in 4/4',

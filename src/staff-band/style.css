@@ -1,0 +1,16 @@
+.staff-band {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.staff-band-measure svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.staff-band-measure :is(.vf-stem, path[stroke='#444']) {
+  stroke: currentColor;
+}

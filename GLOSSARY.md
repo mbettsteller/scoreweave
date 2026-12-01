@@ -46,3 +46,7 @@ An equal division of a **Measure** within a **Drum Loop Line**. It holds one dru
 **Tune**:
 A two-**Measure** line of **Quarter Notes** and **Quarter Rests** that the learner writes. It can play as the **Melody** on any instrument and over a **Drum Loop**, and it is kept on the device only when the learner chooses.
 _Avoid_: song, composition, piece
+
+**Staff Band**:
+A band of engraved notation that shows what a pattern plays, drawn when the pattern's code asks for it, like a piano roll. Events it cannot write as notes are marked, never silently changed.
+_Avoid_: score pane, notation pane
