@@ -5,30 +5,36 @@
   font-display: swap;
 }
 
-body[data-view='backstage'] {
+:root {
   --backstage-paper: #141a22;
   --backstage-ink: #f2f5f8;
   --backstage-action: #8ed4ff;
   --backstage-line: #8899aa;
+  --backstage-action-ink: #102333;
+  --backstage-shadow: #395975;
+  --backstage-focus: #bce6ff;
+}
+
+body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   margin: 0;
   color: var(--backstage-ink);
   background: var(--backstage-paper);
   min-height: 100vh;
 }
 
-body[data-view='backstage'] main {
+body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) main {
   max-width: 90.625rem;
   padding: 0 clamp(1.125rem, 4vw, 4.375rem) 1.75rem;
 }
 
-body[data-view='backstage'] header {
+body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) header {
   margin: 0;
   min-height: 3.5rem;
   display: flex;
   align-items: center;
 }
 
-body[data-view='backstage'] .brand {
+body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand {
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -38,7 +44,7 @@ body[data-view='backstage'] .brand {
   letter-spacing: -0.035em;
 }
 
-body[data-view='backstage'] .brand::before {
+body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand::before {
   content: '';
   width: 26px;
   height: 24px;
@@ -93,9 +99,9 @@ body[data-view='backstage'] .brand::before {
   min-height: 3.125rem;
   padding: 0.625rem 1.5rem;
   border: 0;
-  color: #102333;
+  color: var(--backstage-action-ink);
   background: var(--backstage-action);
-  box-shadow: 4px 4px 0 #395975;
+  box-shadow: 4px 4px 0 var(--backstage-shadow);
   font-weight: 750;
 }
 
@@ -131,7 +137,7 @@ body[data-view='backstage'] .brand::before {
 
 #backstage-effects button[aria-pressed='true'] {
   border-color: var(--backstage-action);
-  color: #102333;
+  color: var(--backstage-action-ink);
   background: var(--backstage-action);
 }
 
@@ -160,7 +166,7 @@ body[data-view='backstage'] .brand::before {
 }
 
 #backstage button:focus-visible {
-  outline-color: #bce6ff;
+  outline-color: var(--backstage-focus);
 }
 
 .backstage-sheet {
@@ -241,13 +247,13 @@ body[data-view='backstage'] .brand::before {
   background: transparent;
 }
 
-body[data-view='backstage'] footer a {
+body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) footer a {
   color: inherit;
 }
 
 @media (max-width: 680px) {
-  body[data-view='backstage'] header { min-height: 43px; }
-  body[data-view='backstage'] .brand { font-size: 1.625rem; }
+  body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) header { min-height: 43px; }
+  body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) .brand { font-size: 1.625rem; }
   .backstage-desk { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .backstage-art {
     width: calc(100% + 2.25rem);

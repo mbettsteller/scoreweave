@@ -261,7 +261,7 @@ a {
   outline-offset: 4px;
 }
 
-#demo-heading { font-size: clamp(1.75rem, 6vw, 3rem); }
+#instrument-demo:not(.backstage-activity) h1 { font-size: clamp(1.75rem, 6vw, 3rem); }
 
 #demo-staff { position: relative; }
 
@@ -592,8 +592,6 @@ a {
     var(--accent);
 }
 
-#drum-heading { font-size: clamp(1.75rem, 6vw, 3rem); }
-
 #demo-activity-controls:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
@@ -738,25 +736,12 @@ a {
 #drum-picture-picker p { margin: 0.45rem 0 0.2rem; }
 #drum-keep-status:empty { margin: 0; }
 
-#tune-staff-art svg {
-  display: block;
-}
-
-#tune-staff {
-  padding-bottom: 52px;
-}
-
 .tune-toggle {
   position: absolute;
   bottom: 4px;
   min-width: 44px;
   min-height: 44px;
   transform: translateX(-50%);
-}
-
-.tune-toggle[aria-checked="true"] {
-  border-color: var(--accent);
-  color: var(--accent);
 }
 
 .tune-sounding[data-active] {

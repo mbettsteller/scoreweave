@@ -228,7 +228,7 @@
           <button id="reading-back" type="button"></button>
         </div>
       </section>
-      <section id="drum-loop" hidden aria-labelledby="drum-heading">
+      <section id="drum-loop" class="backstage-activity" hidden aria-labelledby="drum-heading">
         <h1 id="drum-heading" tabindex="-1"></h1>
         <div id="drum-code"></div>
         <div class="drum-steps" role="img"></div>
@@ -272,14 +272,10 @@
         <p id="drum-audio-status" role="status"></p>
         <button id="drum-back" type="button"></button>
       </section>
-      <section id="tune" hidden aria-labelledby="tune-heading">
+      <section id="tune" class="backstage-activity" hidden aria-labelledby="tune-heading">
         <h1 id="tune-heading" tabindex="-1"></h1>
         <div id="tune-editor">
-          <div class="score-scroll">
-            <div class="staff" id="tune-staff" role="group">
-              <div id="tune-staff-art" aria-hidden="true"></div>
-            </div>
-          </div>
+          <div id="tune-staff" role="group"></div>
           <div class="tune-actions">
             <button id="tune-up" type="button">▲</button>
             <button id="tune-down" type="button">▼</button>

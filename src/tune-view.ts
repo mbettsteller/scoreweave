@@ -2,7 +2,7 @@ import type { en } from './locales/en';
 import { pitchName } from './naming';
 import { beatsPerMeasure } from './phrase';
 import type { RhythmPitch } from './rhythm';
-import { drawTuneStaff } from './staff';
+import { drawTuneMeasure } from './staff';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudio, type SoundingTuneNote } from './tune-audio';
@@ -24,7 +24,6 @@ export function setupTuneView(
   const heading = section.querySelector<HTMLElement>('#tune-heading')!;
   const editor = section.querySelector<HTMLElement>('#tune-editor')!;
   const staff = editor.querySelector<HTMLElement>('#tune-staff')!;
-  const art = section.querySelector<HTMLDivElement>('#tune-staff-art')!;
   const up = section.querySelector<HTMLButtonElement>('#tune-up')!;
   const down = section.querySelector<HTMLButtonElement>('#tune-down')!;
   const noteStatus = section.querySelector<HTMLElement>('#tune-note-status')!;
@@ -67,7 +66,16 @@ export function setupTuneView(
   changed.className = 'tune-changed';
   changed.setAttribute('role', 'img');
   changed.hidden = true;
-  staff.append(changed);
+  const measures = tuneMeasures(tune).map(() => {
+    const measure = document.createElement('div');
+    const art = document.createElement('div');
+    measure.className = 'tune-measure';
+    art.className = 'tune-measure-art';
+    art.setAttribute('aria-hidden', 'true');
+    measure.append(art);
+    staff.append(measure);
+    return { measure, art };
+  });
   const controls = tune.map((_, beat) => {
     const marker = document.createElement('span');
     marker.className = 'tune-sounding';
@@ -90,7 +98,7 @@ export function setupTuneView(
       if (selected === beat) selected = undefined;
       edit(beat, { ...tune[beat], rest: !tune[beat].rest }, 'switch');
     });
-    staff.append(marker, note, toggle);
+    measures[Math.floor(beat / beatsPerMeasure)].measure.append(marker, note, toggle);
     return { marker, note, toggle };
   });
 
@@ -159,7 +167,10 @@ export function setupTuneView(
   function drawTune() {
     updateCode();
     const score = displayedTune();
-    const positions = drawTuneStaff(art, tuneMeasures(score));
+    const positions = tuneMeasures(score).flatMap((beats, index) => {
+      const { measure, art } = measures[index];
+      return drawTuneMeasure(art, beats, measure.clientWidth, index === 0);
+    });
     controls.forEach(({ marker, note, toggle }, beat) => {
       const label = beatLabel(score, beat);
       const { x, y } = positions[beat];
@@ -176,6 +187,7 @@ export function setupTuneView(
     changed.hidden = before.hidden = after.hidden = !lastEdit;
     if (lastEdit) {
       const { x, y } = positions[lastEdit.beat];
+      measures[Math.floor(lastEdit.beat / beatsPerMeasure)].measure.append(changed);
       changed.style.left = `${x}px`;
       changed.style.top = `${y}px`;
       changed.setAttribute('aria-label', labels.changedBeat(beatLabel(score, lastEdit.beat)));
@@ -287,13 +299,16 @@ export function setupTuneView(
     selected = undefined;
     clearEditHistory();
     section.hidden = false;
-    staff.parentElement!.scrollLeft = 0;
     document.title = `${labels.heading} · ScoreWeave`;
     void keeper.open();
     drawTune();
     heading.focus();
     playTune();
   }
+
+  new ResizeObserver(() => {
+    if (!section.hidden) drawTune();
+  }).observe(staff);
 
   return { open };
 }
