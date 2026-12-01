@@ -6,6 +6,7 @@ import { prepareTuneDrumMeasure } from './tune-audio';
 import { voicePictures } from './voice-pictures';
 
 type DrumOption = {
+  label: HTMLLabelElement;
   radio: HTMLInputElement;
   loop: DrumLoop;
   buffer?: AudioBuffer;
@@ -17,64 +18,88 @@ export function setupTuneDrums(
   copy: typeof en,
   onChange: (buffer?: AudioBuffer) => void,
   onError: (error: unknown) => void,
+  opening?: { label: string; select: () => void },
 ) {
   row.querySelector('legend')!.textContent = copy.tune.drums;
   let visit = 0;
-  let selected: DrumLoop | undefined;
-  let options: DrumOption[] = [];
+  let selected: DrumOption | undefined;
+  const options = new Map<number, DrumOption>();
 
-  function option(entry?: KeptDrumLoop) {
+  function option(text: string, select: () => void) {
     const label = document.createElement('label');
     const radio = document.createElement('input');
     radio.type = 'radio';
-    radio.name = 'tune-drums';
-    radio.checked = entry === undefined;
-    let choice: DrumOption | undefined;
-    if (entry) {
-      choice = { radio, loop: entry.lines };
-      radio.disabled = true;
-      radio.setAttribute('aria-label', copy.voiceKeeper.pictures[entry.picture]);
-      options.push(choice);
-    }
-    radio.addEventListener('change', () => {
-      selected = choice?.loop;
-      onChange(choice?.buffer);
+    radio.name = row.id;
+    radio.addEventListener('change', select);
+    label.append(radio, text);
+    return { label, radio, select };
+  }
+
+  const noDrums = option(copy.tune.noDrums, () => {
+    selected = undefined;
+    onChange();
+  });
+  const initial = opening ? option(opening.label, () => {
+    selected = undefined;
+    opening.select();
+  }) : noDrums;
+  initial.radio.checked = true;
+  if (opening) row.append(initial.label);
+  row.append(noDrums.label);
+
+  function addKeptOption(entry: KeptDrumLoop) {
+    const { radio, label } = option(voicePictures[entry.picture], () => {
+      selected = choice;
+      onChange(choice.buffer);
     });
-    label.append(radio, entry ? voicePictures[entry.picture] : copy.tune.noDrums);
-    return label;
+    const choice: DrumOption = { label, radio, loop: entry.lines };
+    radio.disabled = true;
+    radio.setAttribute('aria-label', copy.voiceKeeper.pictures[entry.picture]);
+    options.set(entry.id, choice);
+    row.append(label);
   }
 
   function reset() {
     visit++;
     selected = undefined;
-    options = [];
-    row.querySelectorAll('label').forEach(label => label.remove());
-    row.append(option());
+    for (const { label } of options.values()) label.remove();
+    options.clear();
+    initial.radio.checked = true;
   }
 
   async function open() {
-    reset();
-    const current = visit;
-    const entries = await listKeptDrumLoops().catch(() => []);
-    if (current !== visit) return;
-    row.append(...entries.map(option));
+    const current = ++visit;
+    const entries = await listKeptDrumLoops().catch(() => undefined);
+    if (current !== visit || !entries) return;
+    const kept = new Set(entries.map(entry => entry.id));
+    for (const [id, choice] of options) {
+      if (kept.has(id)) continue;
+      choice.label.remove();
+      options.delete(id);
+      if (selected === choice) {
+        initial.radio.checked = true;
+        initial.select();
+      }
+    }
+    for (const entry of entries) {
+      if (!options.has(entry.id)) addKeptOption(entry);
+    }
     prepareOptions();
   }
 
   function prepareOptions() {
-    const current = visit;
-    for (const choice of options) {
+    for (const [id, choice] of options) {
       if (choice.buffer || choice.preparing) continue;
       choice.preparing = true;
       void prepareTuneDrumMeasure(getAudioContext(), choice.loop).then(buffer => {
-        if (current !== visit) return;
+        if (options.get(id) !== choice) return;
         choice.buffer = buffer;
         choice.radio.disabled = false;
       }).catch(error => {
-        if (current === visit) onError(error);
+        if (options.get(id) === choice) onError(error);
       }).finally(() => { choice.preparing = false; });
     }
   }
 
-  return { open, reset, prepareOptions, current: () => selected };
+  return { open, reset, prepareOptions, current: () => selected?.loop };
 }

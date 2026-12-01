@@ -6,7 +6,7 @@ import { beatsPerMeasure } from './phrase';
 import { tuneBeatCount, tuneBeatDuration, tuneDuration, type Tune } from './tune';
 import type { SoundingTuneNote } from './tune-audio';
 import { createTuneMelody } from './tune-melody';
-import { createTuneTrack } from './tune-transport';
+import { createTuneTrack, nextTuneMeasure } from './tune-transport';
 import { voiceSoundDirectDuration } from './voice-sound';
 
 const steps: DrumMeasureSteps = [
@@ -18,29 +18,57 @@ const steps: DrumMeasureSteps = [
 
 const noteGate = 0.38;
 
+type DrumChoice = 'opening' | AudioBuffer | undefined;
+
 export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) {
   let generation = 0;
   let release: (() => void) | undefined;
   let melody: ReturnType<typeof createTuneMelody<MelodySelection>> | undefined;
+  let drumChoice: DrumChoice = 'opening';
+  let openingMeasure: AudioBuffer | undefined;
+  let replaceDrums: ((measure?: AudioBuffer) => void) | undefined;
 
   function stop() {
     generation++;
     release?.();
     release = undefined;
     melody = undefined;
+    replaceDrums = undefined;
     follow();
+  }
+
+  async function prepareOpeningDrums(context: AudioContext) {
+    if (openingMeasure) return openingMeasure;
+    const renderer = getDrumRenderer(context);
+    await renderer.prepare(steps);
+    return openingMeasure ??= renderer.render(steps);
+  }
+
+  async function selectDrums(choice: DrumChoice) {
+    drumChoice = choice;
+    const replace = replaceDrums;
+    if (!replace) return;
+    const measure = choice === 'opening' ? openingMeasure ?? await prepareOpeningDrums(getAudioContext()) : choice;
+    if (replace === replaceDrums && choice === drumChoice) replace(measure);
   }
 
   async function play(tune: Tune, selection: MelodySelection) {
     stop();
     const current = generation;
     const context = getAudioContext();
-    const renderer = getDrumRenderer(context);
-    await Promise.all([context.resume(), renderer.prepare(steps)]);
-    if (generation !== current) return;
+    const resume = context.resume();
+    let choice: DrumChoice;
+    let drumMeasure: AudioBuffer | undefined;
+    do {
+      choice = drumChoice;
+      [, drumMeasure] = await Promise.all([
+        resume,
+        choice === 'opening' ? prepareOpeningDrums(context) : choice,
+      ]);
+      if (generation !== current) return;
+    } while (choice !== drumChoice);
 
     const length = Math.round(tuneDuration * context.sampleRate);
-    const drumMeasure = renderer.render(steps);
     const output = context.createGain();
     output.gain.value = 0.65;
     const track = createTuneMelody(output, tune, selection, {
@@ -62,6 +90,7 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     const { start } = track;
     const drums = createTuneTrack(output, start);
     drums.replace(0, drumMeasure, beatsPerMeasure);
+    replaceDrums = measure => drums.replace(nextTuneMeasure(start, context), measure, beatsPerMeasure);
     output.connect(context.destination);
 
     const outputTime = createOutputClock(context);
@@ -96,5 +125,6 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     stop,
     update: (tune: Tune) => melody?.update(tune),
     select: (selection: MelodySelection) => melody?.select(selection),
+    selectDrums,
   };
 }
