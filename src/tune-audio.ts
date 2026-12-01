@@ -57,8 +57,9 @@ interface TunePlayback {
 }
 
 export type SoundingTuneNote = { beat: number; pitch: RhythmPitch };
+export type TuneOutput = { cycle: number; note?: SoundingTuneNote };
 
-export function createTuneAudio(onNote: (note?: SoundingTuneNote) => void) {
+export function createTuneAudio(onOutput: (output?: TuneOutput) => void) {
   let generation = 0;
   let frame = 0;
   let currentTune: Tune;
@@ -74,7 +75,7 @@ export function createTuneAudio(onNote: (note?: SoundingTuneNote) => void) {
     playback?.drums.stop();
     playback?.output.disconnect();
     playback = undefined;
-    onNote();
+    onOutput();
   }
 
   async function selectInstrument(selection: TuneInstrument) {
@@ -133,7 +134,8 @@ export function createTuneAudio(onNote: (note?: SoundingTuneNote) => void) {
       function followOutput() {
         const now = outputTime();
         if (now !== undefined && now >= start) {
-          const elapsedBeats = Math.floor((now - start) / tuneBeatDuration);
+          const position = (now - start) / tuneBeatDuration;
+          const elapsedBeats = Math.floor(position);
           if (once && elapsedBeats >= tuneBeatCount) {
             stop();
             onComplete?.();
@@ -141,7 +143,7 @@ export function createTuneAudio(onNote: (note?: SoundingTuneNote) => void) {
           }
           const beat = elapsedBeats % tuneBeatCount;
           const { rest, pitch } = melody.at(elapsedBeats).tune[beat];
-          onNote(rest ? undefined : { beat, pitch });
+          onOutput({ cycle: position / beatsPerMeasure, note: rest ? undefined : { beat, pitch } });
         }
         frame = requestAnimationFrame(followOutput);
       }
@@ -155,7 +157,8 @@ export function createTuneAudio(onNote: (note?: SoundingTuneNote) => void) {
 
   function update(tune: Tune) {
     currentTune = tune;
-    playback?.melody.update(tune);
+    const revisionBeat = playback?.melody.update(tune);
+    if (revisionBeat !== undefined) return revisionBeat / beatsPerMeasure;
   }
 
   function setDrumMeasure(buffer?: AudioBuffer) {

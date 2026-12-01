@@ -1,5 +1,5 @@
 import type { Pattern } from '@strudel/core';
-import { Accidental, Beam, Dot, Formatter, Fraction, GhostNote, Renderer, Stave, StaveNote, StaveTie, Voice } from 'vexflow/bravura';
+import { Accidental, Beam, Dot, Formatter, Fraction, GhostNote, Renderer, Stave, StaveNote, StaveTie, Voice, prefix } from 'vexflow/bravura';
 import { pitchName, type WrittenPitch } from '../naming';
 import {
   createStaffBandReader, writtenSteps,
@@ -9,6 +9,7 @@ import './style.css';
 
 interface StaffBandLabels {
   name: string;
+  audition: (note: string) => string;
   measure: (number: number, items: string[]) => string;
   mark: (reason: string) => string;
   continued: string;
@@ -26,6 +27,7 @@ interface EngraveOptions {
 
 interface StaffBandOptions extends EngraveOptions {
   measureCount: number;
+  audition?: (pitch: WrittenPitch) => void;
 }
 
 const vexDuration: Record<WrittenValue, string> = {
@@ -116,15 +118,22 @@ function noteX(note: StaveNote | GhostNote) {
     : note.getAbsoluteX();
 }
 
-function xAt(timing: readonly TimePosition[], onset: number) {
+function xAt(timing: readonly TimePosition[], onset: number, nextMeasureX?: number) {
   const index = timing.findIndex(point => point.onset > onset);
   const from = timing[index - 1];
   const to = timing[index];
-  return from.x + (to.x - from.x) * (onset - from.onset) / (to.onset - from.onset);
+  const end = to.onset === 1 ? nextMeasureX ?? to.x : to.x;
+  return from.x + (end - from.x) * (onset - from.onset) / (to.onset - from.onset);
 }
 
 function measureWidth(measure: StaffBandMeasure) {
   return Math.max(232, 100 + measure.items.length * 22);
+}
+
+function setOffscreen(element: HTMLElement, offscreen: boolean) {
+  element.inert = offscreen;
+  if (offscreen) element.setAttribute('aria-hidden', 'true');
+  else element.removeAttribute('aria-hidden');
 }
 
 export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOptions) {
@@ -153,11 +162,12 @@ export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: Engr
   voice.setContext(context).setStave(stave).drawWithStyle();
   beams.forEach(beam => beam.setContext(context).drawWithStyle());
 
+  const svg = art.querySelector('svg')!;
   const notes: EngravedNote[] = [];
   let previousTiedNote: StaveNote | undefined;
   for (const { item, note } of written) {
     if (item.kind === 'rest') continue;
-    const noteElement = note.getSVGElement()!;
+    const noteElement = svg.getElementById(prefix(note.getAttribute('id')!)) as SVGElement;
     const end = item.onset + duration(item);
     if (previousTiedNote) {
       new StaveTie({ firstNote: previousTiedNote, lastNote: note }).setContext(context).draw();
@@ -170,7 +180,6 @@ export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: Engr
     previousTiedNote = item.tieToNext ? note : undefined;
   }
 
-  const svg = art.querySelector('svg')!;
   art.style.removeProperty('width');
   svg.style.removeProperty('width');
   svg.style.removeProperty('height');
@@ -206,15 +215,193 @@ export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: Engr
 }
 
 export function drawStaffBand(container: HTMLElement, pattern: Pattern, options: StaffBandOptions) {
+  const { measureCount } = options;
   container.classList.add('staff-band');
   container.setAttribute('role', 'group');
   container.setAttribute('aria-label', options.labels.name);
-  container.replaceChildren();
 
-  const readMeasure = createStaffBandReader(pattern, options);
-  const measures = Array.from({ length: options.measureCount }, (_, cycle) => readMeasure(cycle));
-  const width = Math.max(...measures.map(measureWidth));
-  for (const measure of measures) {
-    container.append(engraveStaffBandMeasure(measure, { ...options, width }).element);
+  const viewport = document.createElement('div');
+  const track = document.createElement('div');
+  const playhead = document.createElement('span');
+  const feedback = document.createElement('p');
+  viewport.className = 'staff-band-viewport';
+  track.className = 'staff-band-track';
+  playhead.className = 'staff-band-playhead';
+  playhead.setAttribute('aria-hidden', 'true');
+  feedback.className = 'staff-band-feedback';
+  feedback.setAttribute('role', 'status');
+  viewport.append(track, playhead);
+  container.replaceChildren(viewport);
+  if (options.audition) container.append(feedback);
+
+  let latest = createStaffBandReader(pattern, options);
+  let revisions = [{ cycle: 0, read: latest }];
+  const measures = new Map<number, ReturnType<typeof engraveStaffBandMeasure>>();
+  const visibility = new IntersectionObserver(entries => {
+    for (const { target, intersectionRatio } of entries) {
+      if (target instanceof HTMLElement) {
+        setOffscreen(target, intersectionRatio < (target instanceof HTMLButtonElement ? 0.5 : 0.001));
+      }
+    }
+  }, { root: viewport, threshold: [0.001, 0.5] });
+  let first = 0;
+  let last = -1;
+  let visibleCount = measureCount;
+  let cellWidth = 0;
+  let openingRatio = 0;
+  let playheadX = 0;
+  let origin = 0;
+  let cycle: number | undefined;
+  let work: number | undefined;
+  let sounding: EngravedNote | undefined;
+
+  function prepareAudition({ element, notes, width, height }: ReturnType<typeof engraveStaffBandMeasure>) {
+    if (!options.audition) return;
+    const art = element.querySelector<HTMLElement>('.staff-band-art')!;
+    for (const { pitch, x, y } of notes) {
+      const name = pitchName(pitch, options.language);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'staff-band-note';
+      button.setAttribute('aria-label', options.labels.audition(name));
+      button.style.left = `${x / width * 100}%`;
+      button.style.top = `${y / height * 100}%`;
+      button.addEventListener('click', () => {
+        feedback.textContent = name;
+        options.audition?.(pitch);
+      });
+      art.append(button);
+    }
   }
+
+  function discard(index: number, measure: ReturnType<typeof engraveStaffBandMeasure>) {
+    visibility.unobserve(measure.element);
+    measure.element.querySelectorAll('button').forEach(button => visibility.unobserve(button));
+    measure.element.remove();
+    measures.delete(index);
+  }
+
+  function showMeasures(from: number, to: number) {
+    for (const [index, measure] of measures) {
+      if (index >= from && index <= to) continue;
+      discard(index, measure);
+    }
+    for (let index = to; index >= from; index--) {
+      if (measures.has(index)) continue;
+      let read = revisions[0].read;
+      for (const revision of revisions) {
+        if (revision.cycle > index) break;
+        read = revision.read;
+      }
+      const measure = engraveStaffBandMeasure(read(index), options);
+      prepareAudition(measure);
+      measures.set(index, measure);
+      setOffscreen(measure.element, true);
+      track.insertBefore(measure.element, measures.get(index + 1)?.element ?? null);
+      visibility.observe(measure.element);
+      measure.element.querySelectorAll('button').forEach(button => {
+        setOffscreen(button, true);
+        visibility.observe(button);
+      });
+    }
+    first = from;
+    last = to;
+  }
+
+  function mark(note?: EngravedNote) {
+    if (sounding === note) return;
+    sounding?.elements.forEach(element => element.removeAttribute('data-sounding'));
+    note?.elements.forEach(element => element.setAttribute('data-sounding', ''));
+    sounding = note;
+  }
+
+  function render() {
+    const index = Math.floor(cycle ?? 0);
+    const measure = measures.get(index);
+    if (!measure) {
+      mark();
+      return;
+    }
+    const onset = (cycle ?? 0) - index;
+    const next = measures.get(index + 1);
+    const nextX = next && measure.width * (1 + next.timing[0].x / next.width);
+    const x = xAt(measure.timing, onset, nextX);
+    origin = (cycle === undefined ? openingRatio : index + x / measure.width) * cellWidth - playheadX;
+    track.style.transform = `translateX(${first * cellWidth - origin}px)`;
+    mark(cycle === undefined ? undefined : measure.notes.find(note => note.onset <= onset && note.end > onset));
+  }
+
+  function resize() {
+    const available = viewport.clientWidth;
+    visibleCount = Math.max(measureCount, Math.min(4, Math.floor(available / 220)));
+    if (cycle === undefined) showMeasures(0, visibleCount - 1);
+    const opening = measures.get(0);
+    if (opening && cycle === undefined) openingRatio = opening.timing[0].x / opening.width;
+    playheadX = available / 4;
+    // Fit the engraved measures to the right of the playhead, starting at the first note or rest.
+    cellWidth = (available - playheadX) / (visibleCount - openingRatio);
+    track.style.setProperty('--staff-band-measure-width', `${cellWidth}px`);
+    render();
+    if (cycle !== undefined) queueWindow(cycle);
+  }
+
+  function maintainWindow() {
+    work = undefined;
+    if (cycle === undefined || !cellWidth) return;
+    const index = Math.floor(cycle);
+    // Keep an extra measure ready for the right edge and interpolation across the barline.
+    // After a clock jump, measures far behind the playhead are already out of view.
+    const from = Math.max(0, index - 1, Math.min(index, Math.floor(origin / cellWidth)));
+    showMeasures(from, index + visibleCount);
+    while (revisions[1]?.cycle <= from) revisions.shift();
+    render();
+  }
+
+  function queueWindow(position: number) {
+    if (!cellWidth || work !== undefined) return;
+    const index = Math.floor(position);
+    if (index + visibleCount !== last || Math.min(index, Math.floor(origin / cellWidth)) > first) {
+      work = window.setTimeout(maintainWindow, 0);
+    }
+  }
+
+  function follow(position?: number) {
+    cycle = position;
+    if (position === undefined) {
+      feedback.textContent = '';
+      if (work !== undefined) window.clearTimeout(work);
+      work = undefined;
+      if (revisions[0].read !== latest) {
+        for (const [index, measure] of measures) discard(index, measure);
+      }
+      revisions = [{ cycle: 0, read: latest }];
+      resize();
+      return;
+    }
+    render();
+    queueWindow(position);
+  }
+
+  follow();
+  const observer = new ResizeObserver(resize);
+  observer.observe(viewport);
+
+  function replacePattern(next: Pattern, fromCycle = 0) {
+    latest = createStaffBandReader(next, options);
+    revisions = [...revisions.filter(revision => revision.cycle < fromCycle), { cycle: fromCycle, read: latest }];
+    for (const [index, measure] of measures) {
+      if (index >= fromCycle) discard(index, measure);
+    }
+    showMeasures(first, last);
+    if (cycle === undefined) resize();
+    else render();
+  }
+
+  function disconnect() {
+    observer.disconnect();
+    visibility.disconnect();
+    if (work !== undefined) window.clearTimeout(work);
+  }
+
+  return { follow, replacePattern, disconnect };
 }
