@@ -540,7 +540,7 @@ a {
 #demo-open-drums,
 #drum-loop button { min-height: 44px; }
 
-#drum-code,
+.drum-frame,
 #tune-code {
   margin: 1rem 0 0.75rem;
   padding: 0.75rem;
@@ -548,6 +548,10 @@ a {
   border-radius: var(--radius-panel);
   background: var(--frame);
   color: var(--linen);
+}
+
+#drum-code,
+#tune-code {
   overflow-wrap: anywhere;
   font-size: 1rem;
   line-height: 1.65;
@@ -559,7 +563,7 @@ a {
 }
 
 #drum-code [data-active] {
-  background: var(--accent);
+  background: var(--teal-fill);
   color: white;
   border-radius: 0.15rem;
 }
@@ -620,21 +624,6 @@ a {
 .drum-line-controls { display: flex; }
 .drum-line-controls button { min-width: 44px; }
 .drum-line-controls button[aria-disabled="true"] { opacity: 0.5; }
-
-.drum-steps {
-  display: grid;
-  grid-template-columns: repeat(16, 1fr);
-  gap: clamp(2px, 1vw, 6px);
-}
-
-.drum-steps span {
-  height: 0.55rem;
-  border-radius: 0.15rem;
-  background: var(--line);
-}
-
-.drum-steps span:nth-child(4n + 1) { background: var(--text-soft); }
-.drum-steps span[data-active] { background: var(--accent); }
 
 .drum-controls { margin: 1rem 0 0.5rem; }
 
