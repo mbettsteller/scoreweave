@@ -36,7 +36,7 @@ The lesson footer opens the [component credits and license index](public/notices
 - The editable stem generator and prepared C4 sample are in [tools/demo-audio](tools/demo-audio/README.md). The prepared sample carries the same CC BY 3.0 attribution as the piano stem.
 - The two signed 16-bit PCM stems were rendered at the listening sketch's original levels, each 189,000 frames at 22,050 Hz. This is exactly 16 beats at 112 BPM. Their sum matches the accompanied sketch to within one quantization step per sample over those four measures.
 - The marimba uses original ScoreWeave synthesis. A wooden mallet strike is modeled with a short attack and four decaying sine modes, tuned for each Melody pitch. The browser renders the notes from `src/instrument-demo-audio.ts` without third-party recordings.
-- The piano keys, marimba bars, and moving mallets are original ScoreWeave illustrations drawn with CSS and HTML. Their editable source is in `src/instrument-demo-illustration.ts` and `src/style.css`.
+- The piano, marimba, and singing Voice Sound are original ScoreWeave illustrations drawn with CSS and HTML. Their editable source is in `src/instrument-demo-illustration.ts` and `src/style.css` and is distributed under ScoreWeave's AGPL-3.0-or-later license.
 
 
 ## Drum Loop samples
