@@ -163,9 +163,12 @@ export function evaluateLearningCode(source: string): LearningResult {
       }
       patterns.push({ ...item, sounds: [...sounds] });
     }
-    const lineAt = (offset: number) => source.slice(0, offset).split('\n').length;
-    const muted = (offset: number) => body.some(node => node.start <= offset && node.end >= offset
-      && node.type === 'LabeledStatement' && (node.label.name.startsWith('_') || node.label.name.endsWith('_')));
+    const statementAt = (offset: number) => body.find(node => node.start <= offset && node.end >= offset);
+    const lineAt = (offset: number) => statementAt(offset)?.loc?.start.line ?? source.slice(0, offset).split('\n').length;
+    const muted = (offset: number) => {
+      const node = statementAt(offset);
+      return node?.type === 'LabeledStatement' && (node.label.name.startsWith('_') || node.label.name.endsWith('_'));
+    };
     const inline = bands.flatMap(band => band.kind === 'inline' && !muted(band.to) ? [{ ...band, line: lineAt(band.to) }] : []);
     return {
       ok: true, patterns, bands: inline,

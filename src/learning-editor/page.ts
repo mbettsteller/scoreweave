@@ -1,3 +1,4 @@
+import { isolateHistory } from '@codemirror/commands';
 import type { Pattern } from '@strudel/core';
 import type { en } from '../locales/en';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
@@ -9,7 +10,10 @@ import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-st
 import { createCodeEditor, type CodeLocations } from './editor';
 import { codeHelp } from './help-card';
 import { createEditorPlayer } from './player';
-import { loadEditorCode, saveEditorCode, startCode } from './progress';
+import { checkMissionPath, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
+import { missionSolution } from './mission-solution';
+import { setupMissionStrip } from './mission-strip';
+import { clearEditorProgress, loadEditorCode, loadMissionProgress, saveEditorCode, saveMissionProgress, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
 import { setupNumberSliders } from './sliders';
 import { editorSoundNames, prepareEditorSounds } from './sounds';
@@ -49,6 +53,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     void previewSuggestion(result);
   });
   let latest: LearningEvaluation | undefined;
+  let evaluated: LearningEvaluation | undefined;
   let visible: LearningEvaluation | undefined;
   let pending: number | undefined;
   let playing = false;
@@ -61,6 +66,61 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     editor?.showPlaying(source, output?.locations);
     if (result && source) forgetOldSources(result);
   });
+
+  let active: Mission | undefined;
+  let progress: MissionProgress = { done: [] };
+  let announced = 0;
+  const opening = evaluateLearningCode(startCode);
+  const openingScore = opening.ok ? missionScore(opening) : undefined;
+  const missionStrip = setupMissionStrip(page, labels.missions, mission => {
+    active = mission;
+    if (pending !== undefined) flushEvaluation();
+    else updateMissions(evaluated);
+  }, skipMission, reset);
+
+  function updateMissions(result?: LearningEvaluation) {
+    if (active && !progress.done.includes(active) && result && openingScore) {
+      const next = checkMissionPath(active, progress, missionScore(result), openingScore);
+      active = next.active;
+      if (next.progress !== progress) {
+        progress = next.progress;
+        saveMissionProgress(progress);
+      }
+    }
+    missionStrip.render(active, progress.done);
+    if (progress.done.length > announced) {
+      announced = progress.done.length;
+      void player.playMissionSuccess().catch(() => { /* The tied knot still gives feedback. */ });
+    }
+  }
+
+  function skipMission() {
+    const mission = active;
+    if (!mission || !editor || !opening.ok || !openingScore) return;
+    flushEvaluation();
+    if (active !== mission) return;
+
+    const result = evaluated ?? opening;
+    const score = missionScore(result);
+    const done = progress.done;
+    const change = evaluated && meetsMission(mission, score, openingScore, progress.hatGoal) ? undefined
+      : missionSolution(mission, editor.view.state.doc, result, score, progress.hatGoal);
+    if (!done.includes(mission)) {
+      progress = { ...progress, done: [...done, mission] };
+      saveMissionProgress(progress);
+    }
+    active = nextMission(progress.done);
+    if (change) {
+      const end = change.from + change.insert.length;
+      editor.view.dispatch({
+        changes: change,
+        selection: { anchor: change.from + Number(change.insert.startsWith('\n')), head: end },
+        annotations: isolateHistory.of('full'),
+        scrollIntoView: true,
+      });
+      flushEvaluation();
+    } else updateMissions(evaluated);
+  }
 
   function placeSymbols() {
     const viewport = window.visualViewport;
@@ -131,6 +191,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     if (!editor) return;
     const evaluation = evaluateLearningCode(source);
     if (!evaluation.ok) {
+      evaluated = undefined;
+      updateMissions();
       showDiagnostics([explainLearningError(evaluation.error, source)]);
       return;
     }
@@ -144,7 +206,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     const locations = editor.captureLocations(result.locations, [...sources, ...drums]);
     sourceRevisions.set(result, locations);
     drumRevisions.set(result, drums);
-    latest = result;
+    latest = evaluated = result;
+    updateMissions(result);
     const cycle = player.replace(result);
     for (const { id, pattern } of sources) widgets.get(id)?.view.replacePattern?.(pattern, cycle);
     if (cycle !== undefined) return;
@@ -191,9 +254,13 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   function open() {
     page.hidden = false;
     document.title = `${labels.heading} · ScoreWeave`;
+    void player.enableMissionFeedback().catch(() => { /* Sound remains optional. */ });
     const source = loadEditorCode();
-    const fallback = evaluateLearningCode(startCode);
-    if (fallback.ok) player.replace(fallback);
+    progress = loadMissionProgress();
+    announced = progress.done.length;
+    active = nextMission(progress.done);
+    missionStrip.render(active, progress.done);
+    if (opening.ok) player.replace(opening);
     undo.disabled = true;
     editor = createCodeEditor(frame, source, labels.source, code => {
       saveEditorCode(code);
@@ -221,7 +288,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     heading.focus();
   }
 
-  returnButton.addEventListener('click', () => {
+  function closeEditor() {
     stop();
     window.clearTimeout(pending);
     pending = undefined;
@@ -233,7 +300,18 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     showSymbols(false);
     showDiagnostics();
     sourceRevisions.clear();
-    latest = visible = undefined;
+    latest = evaluated = visible = undefined;
+  }
+
+  function reset() {
+    closeEditor();
+    clearEditorProgress();
+    open();
+  }
+
+  returnButton.addEventListener('click', () => {
+    flushEvaluation();
+    closeEditor();
     page.hidden = true;
     back();
   });

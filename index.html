@@ -341,6 +341,27 @@
           <button id="learning-editor-play" class="loom-play" type="button"></button>
           <button id="learning-editor-undo" type="button">↶</button>
         </header>
+        <section class="learning-mission-strip" hidden>
+          <div class="learning-mission-knots"></div>
+          <p class="learning-mission-task" role="status"></p>
+          <div class="learning-mission-actions">
+            <button type="button" class="learning-mission-skip"></button>
+            <button type="button" class="learning-mission-playground"></button>
+            <details class="learning-mission-menu">
+              <summary role="button" aria-expanded="false"><span aria-hidden="true">⋯</span></summary>
+              <button type="button" class="learning-mission-reset"></button>
+            </details>
+          </div>
+        </section>
+        <dialog class="learning-mission-confirm" aria-labelledby="learning-mission-confirm-heading" aria-describedby="learning-mission-confirm-detail">
+          <h2 id="learning-mission-confirm-heading"></h2>
+          <p id="learning-mission-confirm-detail"></p>
+          <form method="dialog">
+            <button class="learning-mission-cancel" value="cancel" autofocus></button>
+            <button class="learning-mission-confirm-reset" value="reset"></button>
+          </form>
+        </dialog>
+        <button type="button" class="learning-mission-resume" hidden></button>
         <p id="learning-editor-diagnostic" role="status"></p>
         <div class="learning-editor-frame"></div>
         <div class="learning-editor-symbols" role="toolbar" hidden>

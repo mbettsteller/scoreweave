@@ -19,10 +19,13 @@ export function playedEvents(result: LearningEvaluation): PlayedEvent[] {
     if (!hap.whole || !hap.hasOnset() || typeof hap.value !== 'object' || hap.value === null) return [];
     const value = hap.value as Record<string, unknown>;
     const sound = editorEventSound(value).toLowerCase();
-    if (!canPlayEditorSound(sound) || (typeof value.gain === 'number' && value.gain <= 0)) return [];
+    const audible = [value.gain, value.velocity].every(level => typeof level !== 'number' || (Number.isFinite(level) && level > 0));
+    if (!canPlayEditorSound(sound) || !audible) return [];
     const onset = Number(hap.whole.begin);
     const drum = drumSounds.has(sound);
-    const pitch = drum ? undefined : readPitch(value)?.midi;
+    // A sample index does not set the oscillator pitch, even when the editor
+    // supplies triangle as the default sound.
+    const pitch = !drum && (value.note !== undefined || value.freq !== undefined) ? readPitch(value)?.midi : undefined;
     return [{ line, onset, duration: Number(hap.whole.end) - onset, sound, drum, pitch, value }];
   }).sort((a, b) => a.onset - b.onset));
 }

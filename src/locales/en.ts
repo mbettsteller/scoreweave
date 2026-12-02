@@ -40,6 +40,17 @@ export const en = {
     back: 'Back to Backstage',
   },
   learningEditor: {
+    missions: {
+      options: 'Mission options', reset: 'Start over', cancel: 'Cancel',
+      confirmHeading: 'Start over?', confirmDetail: 'This clears your code and mission progress on this device.',
+      skip: 'Skip',
+      label: 'Missions', playground: 'Playground', continue: 'Continue missions', review: 'Review missions',
+      knot: (number: number, task: string, done: boolean) => `Mission ${number}. ${task}${done ? ' Completed.' : ''}`,
+      tasks: {
+        pitch: 'Change a note of the melody.', sound: 'Give the melody another sound.', drums: 'Add a drum.',
+        hats: 'Make the hi-hats twice as fast.', reverb: 'Give the melody reverb.', bass: 'Get a fitting bass.',
+      },
+    },
     diagnostics: {
       line: (line: number, message: string) => `Line ${line}: ${message}`,
       missingQuote: () => 'A quote is missing around the text.',

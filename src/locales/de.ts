@@ -41,6 +41,17 @@ export const de = {
     back: 'Zurück zu Backstage',
   },
   learningEditor: {
+    missions: {
+      options: 'Missionsoptionen', reset: 'Von vorn', cancel: 'Abbrechen',
+      confirmHeading: 'Von vorn anfangen?', confirmDetail: 'Dein Code und dein Missionsfortschritt werden auf diesem Gerät gelöscht.',
+      skip: 'Überspringen',
+      label: 'Missionen', playground: 'Freies Spiel', continue: 'Missionen fortsetzen', review: 'Missionen ansehen',
+      knot: (number: number, task: string, done: boolean) => `Mission ${number}. ${task}${done ? ' Geschafft.' : ''}`,
+      tasks: {
+        pitch: 'Ändere eine Note der Melodie.', sound: 'Gib der Melodie einen anderen Klang.', drums: 'Füg eine Trommel hinzu.',
+        hats: 'Mach die Hihats doppelt so schnell.', reverb: 'Gib der Melodie Hall.', bass: 'Hol dir einen passenden Bass.',
+      },
+    },
     diagnostics: {
       line: (line: number, message: string) => `Zeile ${line}: ${message}`,
       missingQuote: () => 'Ein Anführungszeichen um den Text fehlt.',

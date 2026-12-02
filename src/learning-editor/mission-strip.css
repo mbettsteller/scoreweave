@@ -1,0 +1,164 @@
+.learning-mission-strip:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: var(--radius-panel);
+  background: var(--plum);
+  color: var(--linen);
+}
+
+.learning-mission-knots {
+  display: flex;
+  justify-self: start;
+  background: linear-gradient(var(--plum-on-ink), var(--plum-on-ink)) center / calc(100% - 44px) 2px no-repeat;
+}
+
+.learning-mission-strip button {
+  color: inherit;
+  min-height: 44px;
+  border-color: var(--plum-on-ink);
+  background: var(--plum);
+}
+
+.learning-mission-knots .learning-mission-knot {
+  position: relative;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  isolation: isolate;
+}
+
+.learning-mission-knot::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 6px;
+  border: 1px solid var(--plum-on-ink);
+  border-radius: 50%;
+  background: var(--plum);
+}
+
+.learning-mission-knot[data-tied]::before {
+  border-color: var(--linen);
+  border-radius: 45% 35%;
+  background: var(--linen);
+  transform: rotate(45deg) scale(0.85);
+  animation: learning-knot-tie var(--motion-enter) var(--motion-ease);
+}
+
+.learning-mission-knot[data-tied] {
+  color: var(--plum);
+}
+
+.learning-mission-knot[aria-current='step']::before {
+  outline: 2px solid var(--saffron);
+  outline-offset: 2px;
+}
+
+@keyframes learning-knot-tie {
+  from { transform: rotate(0) scale(1.15); }
+  to { transform: rotate(45deg) scale(0.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .learning-mission-knot[data-tied]::before {
+    animation: none;
+  }
+}
+
+.learning-mission-task {
+  margin: 0;
+  font-weight: 650;
+}
+
+.learning-mission-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.learning-mission-resume {
+  justify-self: start;
+}
+
+@media (max-width: 940px) {
+  .learning-mission-strip:not([hidden]) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.learning-mission-actions > button,
+.learning-mission-menu summary,
+.learning-mission-menu button,
+.learning-mission-resume,
+.learning-mission-confirm button {
+  min-height: 44px;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid;
+  border-radius: var(--radius-button);
+}
+
+.learning-mission-menu {
+  position: relative;
+}
+
+.learning-mission-menu summary {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  padding: 0;
+  border-color: var(--plum-on-ink);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  list-style: none;
+}
+
+.learning-mission-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.learning-mission-menu button {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline-end: 0;
+  border-color: var(--plum-on-ink);
+  box-shadow: var(--shadow);
+  width: max-content;
+}
+
+.learning-mission-resume,
+.learning-mission-confirm button {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.learning-mission-confirm {
+  width: min(25rem, calc(100% - 3rem));
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  color: var(--text);
+  background: var(--surface);
+}
+
+.learning-mission-confirm::backdrop {
+  background: rgb(12 15 38 / 65%);
+}
+
+.learning-mission-confirm h2 {
+  margin: 0;
+}
+
+.learning-mission-confirm form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

@@ -52,6 +52,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
   let replaceWhilePlaying: ((result: LearningEvaluation, audition?: LearningEvaluation) => number) | undefined;
   let dispose: (() => void) | undefined;
   let stopExample: (() => void) | undefined;
+  let stopFeedback: (() => void) | undefined;
   let music: AudioGroup | undefined;
   let output: GainNode | undefined;
 
@@ -68,6 +69,10 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     output = undefined;
   }
 
+  function releaseIdleOutput() {
+    if (!music && !stopExample && !stopFeedback) releaseOutput();
+  }
+
   function stop() {
     generation++;
     const close = dispose;
@@ -76,6 +81,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     music = undefined;
     stopExample?.();
     stopExample = undefined;
+    stopFeedback?.();
     releaseOutput();
     replaceWhilePlaying = undefined;
     onOutput();
@@ -210,7 +216,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
       if (now >= end) {
         close();
         stopExample = undefined;
-        if (!music) releaseOutput();
+        releaseIdleOutput();
         return;
       }
       const from = Math.max(scheduledThrough, now + renderGuard);
@@ -229,11 +235,43 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     tick();
   }
 
+  async function enableMissionFeedback() {
+    const context = getAudioContext();
+    if (context.state !== 'running') await context.resume();
+  }
+
+  async function playMissionSuccess() {
+    const current = generation;
+    await enableMissionFeedback();
+    if (current !== generation) return;
+    stopFeedback?.();
+    const context = getAudioContext();
+    const tone = context.createOscillator();
+    const envelope = context.createGain();
+    tone.connect(envelope).connect(mix(context));
+    const start = context.currentTime;
+    tone.frequency.setValueAtTime(523.25, start);
+    tone.frequency.setValueAtTime(783.99, start + 0.06);
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(0.09, start + 0.015);
+    envelope.gain.linearRampToValueAtTime(0, start + 0.18);
+    const close = () => {
+      tone.onended = null;
+      tone.disconnect();
+      envelope.disconnect();
+      stopFeedback = undefined;
+      releaseIdleOutput();
+    };
+    tone.onended = stopFeedback = close;
+    tone.start(start);
+    tone.stop(start + 0.18);
+  }
+
   async function previewSuggestion(result: LearningEvaluation, finished: () => void) {
     if (!latest) return;
     if (replaceWhilePlaying) replaceWhilePlaying(latest, result);
     else await play({ result, finished });
   }
 
-  return { play, preview, previewSuggestion, replace, stop };
+  return { play, preview, previewSuggestion, replace, stop, enableMissionFeedback, playMissionSuccess };
 }
