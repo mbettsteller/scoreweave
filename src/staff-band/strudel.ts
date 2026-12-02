@@ -1,11 +1,11 @@
 import {
-  arrange, cat, choose, chooseCycles, every, fast, fastcat, freq, irand, n, note, Pattern, pure,
+  arrange, cat, choose, chooseCycles, every, fast, fastcat, freq, irand, n, note, noteToMidi, Pattern, pure,
   rand, rev, s, seq, sequence, silence, slow, slowcat, sound, stack, timeCat,
 } from '@strudel/core';
 import { h, m, mini, minify } from '@strudel/mini';
 import { getWidgetID, registerWidgetType, transpiler } from '@strudel/transpiler';
 import { parse } from 'acorn';
-import { runLearningExpressions, UnknownLearningFunction } from './learning-expressions';
+import { runLearningExpressions, UnknownLearningFunction, type LiteralControls } from './learning-expressions';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
 type LargeStaffBand = { kind: 'large'; pattern: Pattern };
@@ -101,7 +101,7 @@ export function evaluateStaffBandCode(source: string): { pattern: Pattern; bands
   });
 }
 
-export type LearningLine = { line: number; pattern: Pattern };
+export type LearningLine = { line: number; pattern: Pattern; sounds: string[] };
 export type LearningEvaluation = {
   ok: true;
   patterns: LearningLine[];
@@ -110,7 +110,7 @@ export type LearningEvaluation = {
   locations: [number, number][];
   cps: number;
 };
-export type LearningError = { line?: number; kind: 'syntax' | 'function' | 'pattern'; raw: string; functionName?: string };
+export type LearningError = { line?: number; position?: number; kind: 'syntax' | 'function' | 'pattern'; raw: string; functionName?: string };
 export type LearningResult = LearningEvaluation | { ok: false; error: LearningError };
 
 export function evaluateLearningCode(source: string): LearningResult {
@@ -118,7 +118,8 @@ export function evaluateLearningCode(source: string): LearningResult {
   if (!source.trim()) return { ok: true, patterns: [], bands: [], punchCards: [], locations: [], cps };
   let line: number | undefined;
   let kind: LearningError['kind'] = 'syntax';
-  const labelled = new Map<string | symbol, LearningLine>();
+  const labelled = new Map<string | symbol, Omit<LearningLine, 'sounds'>>();
+  const literalControls = new WeakMap<Pattern, LiteralControls>();
 
   try {
     if (source.length > 32_000) throw new Error('This program is too long to play in the editor.');
@@ -136,21 +137,31 @@ export function evaluateLearningCode(source: string): LearningResult {
       cps = speed;
     }, index => {
       line = body[index]?.loc?.start.line;
-    }), (pattern, label) => {
+    }, literalControls), (pattern, label) => {
       if (line !== undefined) labelled.set(label.includes('$') ? Symbol(label) : label, { line, pattern });
     });
-    const patterns = [...labelled.values()].sort((a, b) => a.line - b.line);
+    const lines = [...labelled.values()].sort((a, b) => a.line - b.line);
     const hasLabels = body.some(node => node.type === 'LabeledStatement');
-    if (!hasLabels && !patterns.length && pattern !== silence && line !== undefined) {
-      patterns.push({ line, pattern });
+    if (!hasLabels && !lines.length && pattern !== silence && line !== undefined) {
+      lines.push({ line, pattern });
     }
-    for (const item of patterns) {
+    const patterns: LearningLine[] = [];
+    for (const item of lines) {
       line = item.line;
+      // Check every literal in finite Mini Notation without querying its full playback period.
+      const literals = literalControls.get(item.pattern);
+      for (const note of literals?.notes ?? []) noteToMidi(note);
+      const sounds = new Set(literals?.sounds);
       for (const event of item.pattern.queryArc(0, 2, { _cps: cps })) {
         if (typeof event.value !== 'object' || event.value === null) {
           throw new Error('Expected a note or sound pattern.');
         }
+        const { note, s, bank } = event.value as Record<string, unknown>;
+        if (typeof note === 'string') noteToMidi(note);
+        if (typeof bank === 'string') sounds.add(`${bank}_${typeof s === 'string' ? s : 'triangle'}`);
+        else if (typeof s === 'string') sounds.add(s);
       }
+      patterns.push({ ...item, sounds: [...sounds] });
     }
     const lineAt = (offset: number) => source.slice(0, offset).split('\n').length;
     const muted = (offset: number) => body.some(node => node.start <= offset && node.end >= offset
@@ -167,8 +178,9 @@ export function evaluateLearningCode(source: string): LearningResult {
       return { ok: false, error: { line, kind: 'function', raw, functionName: error.functionName } };
     }
     if (error instanceof SyntaxError && 'loc' in error) line = (error.loc as { line: number }).line;
+    const position = error instanceof SyntaxError && 'pos' in error ? Number(error.pos) : undefined;
     const miniLine = raw.match(/^\[mini\] parse error at line (\d+)/);
     if (miniLine) line = Number(miniLine[1]);
-    return { ok: false, error: { line, kind, raw } };
+    return { ok: false, error: { line, position, kind, raw } };
   }
 }
