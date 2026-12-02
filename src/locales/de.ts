@@ -60,6 +60,22 @@ export const de = {
     undo: 'Rückgängig',
     symbols: 'Code-Symbole',
     completions: 'Vorschläge',
+    help: {
+      help: 'Hilfe', close: 'Hilfe schließen', tryAlso: 'Probiere auch',
+      note: (name: string) => `Dieser Ton heißt ${name}.`,
+      sounds: {
+        bd: 'Das ist der tiefe Schlag einer Bassdrum.',
+        sd: 'Das ist der scharfe Schlag einer Snaredrum.',
+        hh: 'Das ist das kurze metallische Ticken einer Hi-Hat.',
+        cp: 'Dieser Klang klingt wie Händeklatschen.',
+        marimba: 'Eine Marimba erzeugt einen warmen Ton, wenn man ihre Holzstäbe anschlägt.',
+        piano: 'Ein Klavier erzeugt einen Ton, wenn ein Hammer gegen seine Saiten schlägt.',
+        triangle: 'Eine Dreieckswelle klingt weich und rund.',
+        sine: 'Eine Sinuswelle klingt wie ein reiner Ton ohne Obertöne.',
+        square: 'Eine Rechteckwelle klingt hohl und summend.',
+        sawtooth: 'Eine Sägezahnwelle klingt hell und summend.',
+      },
+    },
     done: 'Fertig',
     pianoRoll: 'Klavierrolle',
     blocks: {

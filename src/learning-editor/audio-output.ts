@@ -1,5 +1,6 @@
 import type { Hap } from '@strudel/core';
 import { getSuperdoughAudioController, webaudioOutput } from '@strudel/webaudio';
+import { editorEventSound } from './sound-names';
 import { createEditorVoiceScope, editorImpulseResponse, editorSoundOutputName } from './sounds';
 
 export const editorOrbitCount = 16;
@@ -34,9 +35,7 @@ export function createEditorAudioGroup(context: AudioContext, output: GainNode, 
   function trigger(hap: Hap, when: number, duration: number, cps: number) {
     if (typeof hap.value !== 'object' || hap.value === null) return;
     const value = hap.value as Record<string, unknown>;
-    const sound = typeof value.s === 'string' ? value.s : 'triangle';
-    const name = typeof value.bank === 'string' ? `${value.bank}_${sound}` : sound;
-    const s = editorSoundOutputName(name);
+    const s = editorSoundOutputName(editorEventSound(value));
     if (!s) return;
     const orbit = route(value.orbit);
     const duckorbit = value.duckorbit === undefined ? undefined : [value.duckorbit].flat().map(route);

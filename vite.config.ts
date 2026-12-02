@@ -1,6 +1,15 @@
-import { readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { defineConfig, type Plugin } from 'vite';
+import { fileURLToPath } from 'node:url';
+import { build, defineConfig, type Plugin } from 'vite';
+
+import type { compileReference as CompileReference } from './tools/learning-editor/compile-reference';
+
+const kabelsalatSideEffects = {
+  test: /\/node_modules\/@kabelsalat\/web\/dist\/index\.mjs$/,
+  sideEffects: false,
+  external: false,
+};
 
 function namedWebAudioImports(): Plugin {
   const webAudioEntry = /\/node_modules\/@strudel\/webaudio\/dist\/index\.mjs$/;
@@ -43,16 +52,46 @@ function releaseJavaScriptInventory(): Plugin {
   };
 }
 
+function learningEditorReference(): Plugin {
+  const moduleId = 'virtual:learning-editor-reference';
+  const resolvedId = '\0' + moduleId;
+  const source = fileURLToPath(new URL('./tools/learning-editor/strudel-reference.json', import.meta.url));
+  const compiler = fileURLToPath(new URL('./tools/learning-editor/compile-reference.ts', import.meta.url));
+  return {
+    name: 'learning-editor-reference',
+    resolveId(id) { return id === moduleId ? resolvedId : undefined; },
+    async load(id) {
+      if (id !== resolvedId) return;
+      this.addWatchFile(source);
+      this.addWatchFile(compiler);
+      // Bundle the same Strudel interpreter as the browser. The Node package entry for
+      // Kabelsalat is CommonJS, so the probe also uses the browser's ESM resolution.
+      const result = await build({
+        configFile: false, publicDir: false, logLevel: 'silent',
+        build: {
+          write: false,
+          lib: { entry: compiler, formats: ['es'] },
+          rolldownOptions: { treeshake: { moduleSideEffects: [kabelsalatSideEffects] } },
+        },
+      });
+      const output = Array.isArray(result) && result.length === 1 ? result[0] : result;
+      if (!('output' in output)) this.error('The reference compiler must produce one ESM bundle.');
+      const chunk = output.output.find(entry => entry.type === 'chunk');
+      if (!chunk) this.error('The reference compiler bundle is missing.');
+      const url = `data:text/javascript;base64,${Buffer.from(chunk.code).toString('base64')}`;
+      const { compileReference } = await import(url) as { compileReference: typeof CompileReference };
+      const reference = compileReference(JSON.parse(await readFile(source, 'utf8')));
+      return `export const reference = ${JSON.stringify(reference)};`;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [namedWebAudioImports(), releaseJavaScriptInventory()],
+  plugins: [namedWebAudioImports(), releaseJavaScriptInventory(), learningEditorReference()],
   build: {
     rolldownOptions: {
       treeshake: {
-        moduleSideEffects: [{
-          test: /\/node_modules\/@kabelsalat\/web\/dist\/index\.mjs$/,
-          sideEffects: false,
-          external: false,
-        }],
+        moduleSideEffects: [kabelsalatSideEffects],
       },
     },
   },

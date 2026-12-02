@@ -16,6 +16,10 @@ ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The lockfile records 
 
 The lockfile also includes the optional [Kabelsalat runtime](https://github.com/felixroos/kabelsalat) for the Strudel REPL. The production build excludes this runtime and its bundled audio components.
 
+## Learning Editor reference
+
+The Learning Editor adapts descriptions and code examples from the Strudel contributors under AGPL-3.0-or-later. The [pinned Strudel source](https://codeberg.org/uzu/strudel/src/commit/a261d47b4e5502fc5c80b14025992b736b26cd5d) contains the original comments and license. ScoreWeave normalizes the generated documentation, selects functions available in the editor and supplies offline examples where needed. See [reference regeneration](tools/learning-editor/README.md).
+
 ## Generated browser helper
 
 Vite 8.4.0 uses Rolldown 1.3.4 to emit the modulepreload polyfill, which adapts Guy Bedford's es-module-shims. The [distributed MIT notices](public/notices/modulepreload-polyfill.txt) preserve the original credits. [Pinned polyfill source and attribution](https://github.com/rolldown/rolldown/tree/7b6091df36258c6c908243ec15549872275e4413/crates/rolldown_plugin_vite_module_preload_polyfill)
