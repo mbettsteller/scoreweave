@@ -21,13 +21,13 @@ Vite 8.4.0 uses Rolldown 1.3.4 to emit the modulepreload polyfill, which adapts 
 ## Assets used in the lesson
 
 - The `vexflow/bravura` entry embeds Bravura for music glyphs and Academico regular and bold for text. Both are under SIL Open Font License 1.1. Their copyright and license texts are shipped by VexFlow in `licenses/Bravura.txt` and `licenses/Academico.txt`. The treble clef and notehead are Bravura glyphs. [VexFlow font packages](https://github.com/vexflow/vexflow-fonts)
-- The piano key is drawn with CSS. Interface text uses system fonts. The Backstage wordmark and headings use Barlow Condensed Black by Jeremy Tribby, distributed as WOFF2 under the [SIL Open Font License 1.1](public/notices/Barlow-Condensed.txt).
-- The Backstage microphone artwork was generated for ScoreWeave with Visual (asset `ddad8fe3bd93e85ffd229c5e020d04ac`). ScoreWeave converted the approved artwork to monochrome WebP.
+- ScoreWeave draws the piano keys and Loom ornaments with CSS and HTML.
+- Bricolage Grotesque, Figtree and JetBrains Mono use SIL Open Font License 1.1. The WOFF2 assets are Latin and Latin Extended subsets of the Google Fonts distributions. The upstream copyright and license statements designate no reserved font names in these distributions. [Bricolage Grotesque source](https://github.com/google/fonts/tree/main/ofl/bricolagegrotesque) · [Bricolage Grotesque OFL](public/notices/BricolageGrotesque.txt) · [Figtree source](https://github.com/google/fonts/tree/main/ofl/figtree) · [Figtree OFL](public/notices/Figtree.txt) · [JetBrains Mono source](https://github.com/google/fonts/tree/main/ofl/jetbrainsmono) · [JetBrains Mono OFL](public/notices/JetBrainsMono.txt)
 - The pitch and rhythm lessons use Alexander Holm’s *Salamander Grand Piano V3* velocity-8 recordings (C4, D♯4, F♯4, A4 and C5) under CC BY 3.0. ScoreWeave converted the recordings to 22,050 Hz mono, cropped them to 0.9 seconds with a 120 ms fade, and padded them to one second. Strudel transposes the closest recording for each written pitch. The C4 asset is shared with the instrument demo's stem generator. [Pinned recordings](https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38/piano) · [Upstream attribution](https://github.com/felixroos/dough-samples/tree/9eacfc86ec4393e68a463ff52b01c19cfaa77f38) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
 
 ## Static distribution
 
-The lesson footer opens the [component credits and license index](public/notices/index.html). Vite copies this directory into every static build. It includes the SuperDough processor adaptations and reverb generator header, the VexFlow author list and both font licenses with their reserved names. Review the index and accompanying license snapshots when updating the lockfile.
+The lesson footer opens the [component credits and license index](public/notices/index.html). Vite copies this directory into every static build. It includes the SuperDough processor adaptations and reverb generator header, the VexFlow author list and the distributed font licenses, including the reserved names for Bravura and Academico. Review the index and accompanying license snapshots when updating the lockfile.
 
 ## Instrument demo audio and illustrations
 

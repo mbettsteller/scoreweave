@@ -36,7 +36,7 @@ test('moves only the chosen quarter note up and down the staff in silence', asyn
     await second.press('Enter');
     await expect(first).toHaveAttribute('aria-pressed', 'false');
     await expect(second).toHaveAttribute('aria-pressed', 'true');
-    await expect(second).toHaveCSS('border-top-color', 'rgb(23, 90, 70)');
+    await expect(second).toHaveCSS('border-top-color', 'rgb(10, 103, 100)');
     await expect(down).toBeDisabled();
 
     for (const pitch of ['D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5']) {

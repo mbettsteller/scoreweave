@@ -83,3 +83,22 @@ test('the playtest page and robots.txt ask crawlers to stay away', async ({ page
   await expect(robots).toBeOK();
   expect((await robots.text()).trim().split(/\r?\n/)).toEqual(['User-agent: *', 'Disallow: /']);
 });
+
+test('the credits link serves the Loom font licenses', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Licenses and credits' }).click();
+  await expect(page.getByRole('heading', { name: 'Licenses and credits' })).toBeVisible();
+
+  for (const font of ['Bricolage Grotesque', 'Figtree', 'JetBrains Mono']) {
+    const link = page.getByRole('link', { name: font + ' OFL 1.1' });
+    await expect(link).toBeVisible();
+    const relative = await link.getAttribute('href');
+    expect(relative).toBeTruthy();
+    const license = await request.get(new URL(relative!, page.url()).href);
+    await expect(license).toBeOK();
+    expect(await license.text()).toContain('SIL OPEN FONT LICENSE');
+  }
+
+  await expect(page.getByRole('link', { name: /barlow/i })).toHaveCount(0);
+  await expect(page.getByText('Backstage microphone artwork', { exact: false })).toHaveCount(0);
+});
