@@ -242,6 +242,7 @@ a {
   margin: 0.75rem 0;
 }
 
+#demo-heading { width: fit-content; }
 #instrument-demo:not(.backstage-activity) h1 { font-size: clamp(1.75rem, 6vw, 3rem); }
 
 @media (min-width: 76rem) {
@@ -308,17 +309,6 @@ a {
   border-radius: 0.4rem;
 }
 
-.demo-instruments label:not([hidden], .loom-choice) {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: 0.25rem;
-  padding-right: 0.5rem;
-  cursor: pointer;
-}
-
-.demo-instruments input { accent-color: var(--accent); }
-
 .demo-voice-controls {
   display: inline-flex;
   flex-wrap: wrap;
@@ -328,11 +318,6 @@ a {
 
 .demo-voice-controls button { min-height: 44px; }
 #demo-voice-privacy { margin: 0 0 0.35rem; }
-
-#demo-voice[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--selected);
-}
 
 #demo-voice-keeper button {
   min-height: 44px;
@@ -344,11 +329,6 @@ a {
   min-width: 44px;
   padding: 0.2rem;
   font-size: 1.5rem;
-}
-
-#demo-voice-kept button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--selected);
 }
 
 #demo-voice-kept:not([hidden]) { margin-bottom: 0.35rem; }
@@ -376,34 +356,56 @@ a {
   margin-bottom: 0.55rem;
 }
 
-.demo-voice-art {
+#demo-instrument-art { margin-block-end: 0.9rem; }
+
+.demo-instrument-patch {
+  --seam: var(--teal-on-ink);
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  width: min(100%, 15rem);
-  height: 5.5rem;
-  border-radius: 0.4rem;
+  width: min(100%, 26rem);
+  padding: clamp(0.65rem, 2vw, 1rem);
+  border: 2px solid var(--frame-border);
+  border-radius: var(--radius-panel);
+  background-color: var(--frame);
+  box-shadow: var(--shadow);
 }
 
-.demo-voice-art[hidden] { display: none; }
+.demo-instrument-patch::before {
+  position: absolute;
+  inset: 4px;
+  border: 1px dashed var(--seam);
+  border-radius: calc(var(--radius-panel) - 5px);
+  opacity: 0.65;
+  pointer-events: none;
+  content: '';
+}
+
+.demo-instrument-patch[hidden] { display: none; }
 
 .demo-singing-art {
+  --seam: var(--lapis-on-ink);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-  row-gap: 0.6rem;
-  width: min(100%, 19rem);
+  gap: 0.75rem;
+  container-type: inline-size;
 }
-
-.demo-singing-art[hidden] { display: none; }
 
 .demo-singing-face {
   position: relative;
-  width: 4rem;
+  width: 4.5rem;
   aspect-ratio: 1;
-  border: 2px solid #704228;
+  border: 2px solid var(--lapis-on-ink);
   border-radius: 50%;
-  background: radial-gradient(circle at 34% 39%, #52301f 0 2.5px, transparent 3px),
-    radial-gradient(circle at 66% 39%, #52301f 0 2.5px, transparent 3px), #ffcb86;
+  background: radial-gradient(circle at 34% 39%, var(--ink) 0 3px, transparent 3.5px),
+    radial-gradient(circle at 66% 39%, var(--ink) 0 3px, transparent 3.5px), var(--lapis-on-ink);
+}
+
+.demo-singing-face::before {
+  position: absolute;
+  inset: 3px;
+  border: 1px dashed var(--lapis);
+  border-radius: inherit;
+  content: '';
 }
 
 .demo-singing-mouth {
@@ -413,8 +415,8 @@ a {
   width: 1.15rem;
   height: 0.24rem;
   transform: translate(-50%, -50%);
-  border-radius: 45%;
-  background: #52301f;
+  border-radius: var(--radius-pill);
+  background: var(--ink);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -424,19 +426,32 @@ a {
 .demo-singing-keys {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.2rem;
+  gap: 0.25rem;
   width: 100%;
+}
+
+@container (max-width: 18rem) {
+  .demo-singing-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .demo-singing-keys button {
   min-height: 3rem;
   padding: 0.2rem;
-  font-weight: 650;
+  border-color: var(--lapis-on-ink);
+  background-color: var(--surface);
+  color: var(--text);
 }
 
 .demo-singing-keys button[data-struck] {
-  border-color: var(--accent);
-  background: var(--selected);
+  border-color: var(--ink);
+  background-color: var(--saffron);
+  color: var(--ink);
+}
+
+.demo-instrument-keys {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .demo-voice-key {
@@ -445,81 +460,95 @@ a {
 }
 
 .demo-piano-art {
-  padding: 0.5rem 0.45rem 0.45rem;
-  background: #272d2c;
+  padding-block-start: 1.4rem;
+}
+
+.demo-piano-art .demo-instrument-keys {
+  height: 5.5rem;
+  gap: 2px;
 }
 
 .demo-piano-art .demo-voice-key {
-  border: 1px solid #272d2c;
-  border-bottom: 0.2rem solid #aeb7af;
-  border-radius: 0 0 0.25rem 0.25rem;
-  background: #fcfbf5;
+  border-bottom: 4px solid var(--code-punctuation);
+  border-radius: 0.125rem 0.125rem 0.5rem 0.5rem;
+  background: var(--cloth);
 }
 
-.demo-piano-art .demo-voice-key[data-struck] {
-  background: #a2dcc6;
-  transform: translateY(0.16rem);
+.demo-instrument-keys .demo-voice-key[data-struck] {
+  border-color: var(--magenta);
+  background-color: var(--saffron);
 }
 
-.demo-piano-art .demo-voice-key:is(:nth-child(1), :nth-child(2), :nth-child(4), :nth-child(5))::after {
+.demo-black-key {
   position: absolute;
-  z-index: 1;
   top: 0;
-  right: -27%;
-  width: 52%;
-  height: 58%;
-  border-radius: 0 0 0.22rem 0.22rem;
-  background: linear-gradient(#181c1b, #303936);
-  box-shadow: 0 3px 0 #161c19;
-  content: '';
+  width: 9%;
+  height: 56%;
+  border: 2px solid var(--ink);
+  border-bottom-width: 4px;
+  border-radius: 0 0 0.35rem 0.35rem;
+  background: var(--navy-line);
+  transform: translateX(-50%);
 }
 
-.demo-marimba-art {
+.demo-marimba-art .demo-instrument-keys {
   align-items: center;
-  column-gap: 3%;
-  padding: 0.5rem 0.45rem 0;
-  background: linear-gradient(transparent 43%, #40342d 43% 53%, transparent 53% 78%, #40342d 78% 88%, transparent 88%);
+  height: 6.25rem;
+  padding-block-start: 0.9rem;
+  background:
+    linear-gradient(var(--navy-line), var(--navy-line)) center 43% / 100% 0.5rem no-repeat,
+    linear-gradient(var(--navy-line), var(--navy-line)) center 73% / 100% 0.5rem no-repeat;
 }
 
 .demo-marimba-art .demo-voice-key {
-  --bar-height: 3.75rem;
+  --bar-height: 5rem;
   height: var(--bar-height);
-  border-radius: 0.25rem;
-  border-bottom: 0.2rem solid #572c19;
-  background: radial-gradient(circle at 50% 15%, #482312 0 1.5px, transparent 2px),
-    radial-gradient(circle at 50% 85%, #482312 0 1.5px, transparent 2px),
-    linear-gradient(90deg, #925031, #bd7546 30%, #a9623a 55%, #814324);
+  margin-inline: clamp(0.15rem, 0.65vw, 0.35rem);
+  border: 2px solid var(--teal-fill);
+  border-bottom-width: 5px;
+  border-radius: 0.45rem;
+  background: radial-gradient(circle at 50% 15%, var(--ink) 0 2px, transparent 2.5px),
+    radial-gradient(circle at 50% 85%, var(--ink) 0 2px, transparent 2.5px), var(--teal-on-ink);
 }
 
-.demo-marimba-art .demo-voice-key:nth-child(2) { --bar-height: 3.55rem; }
-.demo-marimba-art .demo-voice-key:nth-child(3) { --bar-height: 3.35rem; }
-.demo-marimba-art .demo-voice-key:nth-child(4) { --bar-height: 3.15rem; }
-.demo-marimba-art .demo-voice-key:nth-child(5) { --bar-height: 2.95rem; }
-.demo-marimba-art .demo-voice-key:nth-child(6) { --bar-height: 2.75rem; }
-.demo-marimba-art .demo-voice-key[data-struck] {
-  outline: 2px solid var(--accent);
-  filter: brightness(1.28);
+.demo-marimba-art .demo-voice-key::before {
+  position: absolute;
+  inset: 30% 0;
+  width: 0;
+  margin-inline: auto;
+  border-inline-start: 1px dashed var(--ink);
+  content: '';
 }
+
+.demo-marimba-art .demo-voice-key:nth-child(2) { --bar-height: 4.75rem; }
+.demo-marimba-art .demo-voice-key:nth-child(3) { --bar-height: 4.5rem; }
+.demo-marimba-art .demo-voice-key:nth-child(4) { --bar-height: 4.25rem; }
+.demo-marimba-art .demo-voice-key:nth-child(5) { --bar-height: 4rem; }
+.demo-marimba-art .demo-voice-key:nth-child(6) { --bar-height: 3.75rem; }
 
 .demo-mallet {
   position: absolute;
   top: 0;
-  width: 0.22rem;
-  height: 2.45rem;
-  border-radius: 0.12rem;
-  background: #704f3a;
+  width: 0.95rem;
+  height: 2.9rem;
   pointer-events: none;
 }
 
 .demo-mallet::before {
   position: absolute;
-  top: 0;
-  left: 50%;
-  width: 0.82rem;
-  height: 0.76rem;
-  transform: translate(-50%, -25%);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 35% 30%, #779e8a, #284838 75%);
+  inset: 0.4rem 0.35rem 0;
+  border-radius: var(--radius-pill);
+  background: var(--linen);
+  content: '';
+}
+
+.demo-mallet::after {
+  position: absolute;
+  inset: 0 0 auto;
+  aspect-ratio: 1;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-pill);
+  background: var(--plum-on-ink);
   content: '';
 }
 
