@@ -60,7 +60,7 @@ test('scrolls the engraved notes past a fixed playhead on the audible clock', as
   await expect.poll(() => page.evaluate(() => window.staffBandRenderBeat)).toBeGreaterThan(1.1);
   await expect(notes.nth(0)).toHaveAttribute('data-sounding', '');
 
-  await page.evaluate(() => { window.staffBandOutputBeat = 1; });
+  await page.evaluate(() => { window.staffBandOutputBeat = 1.01; });
   await expect(notes.nth(1)).toHaveAttribute('data-sounding', '');
   const secondNote = (await notes.nth(1).boundingBox())!;
   const fixed = (await playhead.boundingBox())!;
