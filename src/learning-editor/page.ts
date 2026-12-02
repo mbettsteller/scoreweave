@@ -1,8 +1,11 @@
+import type { Pattern } from '@strudel/core';
 import type { en } from '../locales/en';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
 import { codeAutocomplete } from './autocomplete';
+import { setupBlocks } from './blocks';
 import { explainLearningError, explainSoundWarnings, type EditorDiagnostic } from './diagnostics';
+import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-strip';
 import { createCodeEditor, type CodeLocations } from './editor';
 import { createEditorPlayer } from './player';
 import { loadEditorCode, saveEditorCode, startCode } from './progress';
@@ -30,10 +33,16 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   returnButton.textContent = copy.backstage.back;
   symbols.setAttribute('aria-label', labels.symbols);
 
-  type InlineView = ReturnType<typeof drawPunchCard> & { disconnect?: () => void };
-  const widgets = new Map<string, { element: HTMLElement; view: InlineView }>();
+  type InlineView = {
+    follow: (cycle?: number) => void;
+    replacePattern?: (pattern: Pattern, cycle?: number) => void;
+    disconnect?: () => void;
+  };
+  const widgets = new Map<string, { element: HTMLElement; view: InlineView; drum?: DrumStripSource }>();
+  const drumRevisions = new WeakMap<LearningEvaluation, DrumStripSource[]>();
   const sourceRevisions = new Map<LearningEvaluation, CodeLocations>();
   let editor: ReturnType<typeof createCodeEditor> | undefined;
+  const blocks = setupBlocks(page, frame, labels.blocks, () => editor?.view);
   let latest: LearningEvaluation | undefined;
   let visible: LearningEvaluation | undefined;
   let pending: number | undefined;
@@ -115,11 +124,13 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       ? { ...evaluation, patterns: evaluation.patterns.filter(({ line }) => !warnings.has(line)) }
       : evaluation;
     const sources = [...result.bands, ...result.punchCards];
-    const locations = editor.captureLocations(result.locations, sources);
+    const drums = drumStripSources(editor.view.state.doc, result);
+    const locations = editor.captureLocations(result.locations, [...sources, ...drums]);
     sourceRevisions.set(result, locations);
+    drumRevisions.set(result, drums);
     latest = result;
     const cycle = player.replace(result);
-    for (const { id, pattern } of sources) widgets.get(id)?.view.replacePattern(pattern, cycle);
+    for (const { id, pattern } of sources) widgets.get(id)?.view.replacePattern?.(pattern, cycle);
     if (cycle !== undefined) return;
     applyWidgets(result, locations);
     forgetOldSources(result);
@@ -128,21 +139,26 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   function applyWidgets(result: LearningEvaluation, locations: CodeLocations) {
     if (!editor) return;
     visible = result;
-    const sources = [...result.bands, ...result.punchCards].sort((a, b) => a.to - b.to);
+    const drums = drumRevisions.get(result) ?? [];
+    const sources = [...result.bands, ...result.punchCards, ...drums].sort((a, b) => a.to - b.to);
     const cardIds = new Set(result.punchCards.map(card => card.id));
     for (const [id, widget] of widgets) {
       if (sources.some(source => source.id === id)) continue;
       widget.view.disconnect?.();
       widgets.delete(id);
     }
-    editor.showBands(sources.map(({ id, to, pattern }) => {
+    editor.showBands(sources.map(source => {
+      const { id, to, pattern } = source;
+      const drum = 'weavable' in source ? source : undefined;
       let widget = widgets.get(id);
-      if (!widget) {
+      if (!widget || widget.drum !== drum) {
         const element = document.createElement('div');
-        const view = cardIds.has(id) ? drawPunchCard(element, pattern, labels.pianoRoll) : drawStaffBand(element, pattern, {
-          measureCount: 1, language, labels: copy.staffBand, respectReducedMotion: true,
-        });
-        widget = { element, view };
+        const view = drum
+          ? drawDrumStrip(element, drum, result.cps, labels.blocks.drumPattern(drum.line))
+          : cardIds.has(id) ? drawPunchCard(element, pattern, labels.pianoRoll) : drawStaffBand(element, pattern, {
+            measureCount: 1, language, labels: copy.staffBand, respectReducedMotion: true,
+          });
+        widget = { element, view, drum };
         widgets.set(id, widget);
       }
       return { to: locations.get(id)?.end ?? to, element: widget.element };
@@ -163,7 +179,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
         pending = undefined;
         evaluate(code);
       }, 280);
-    }, showSymbols, available => { undo.disabled = !available; }, codeAutocomplete({
+    }, showSymbols, available => { undo.disabled = !available; }, [codeAutocomplete({
       language,
       label: labels.completions,
       play: copy.instrumentDemo.play,
@@ -172,7 +188,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
           if (editor) status.textContent = copy.instrumentDemo.audioError;
         });
       },
-    }));
+    }), blocks.extensions]);
+    blocks.attach(editor.view);
     evaluate(source);
     status.textContent = '';
     const openedEditor = editor;
@@ -191,6 +208,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     pending = undefined;
     widgets.forEach(widget => widget.view.disconnect?.());
     widgets.clear();
+    blocks.close();
     editor?.view.destroy();
     editor = undefined;
     showSymbols(false);
