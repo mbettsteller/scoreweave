@@ -50,3 +50,15 @@ _Avoid_: song, composition, piece
 **Staff Band**:
 A band of engraved notation that shows what a pattern plays, drawn when the pattern's code asks for it, like a piano roll. Events it cannot write as notes are marked, never silently changed.
 _Avoid_: score pane, notation pane
+
+**Suggestion**:
+A ready-made change to the learner's code that they can hear before taking it. Taking it adds or changes real Strudel code that the learner can read and undo.
+_Avoid_: hint, AI, autocomplete
+
+**Mission**:
+A short task in the editor that introduces one Strudel function and checks itself by what the pattern plays. Missions form a path and lock nothing.
+_Avoid_: Exercise (that is a practice lesson), level, lesson
+
+**Playground**:
+The editor without a Mission, with everything available and starting from the learner's current code. German UI: "Freies Spiel".
+_Avoid_: sandbox, free mode (whether it is also "free entry" is decided in [free entry](.scratch/strudel-learning/issues/11-free-entry.md))

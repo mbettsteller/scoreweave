@@ -4,14 +4,18 @@ import {
 } from '@strudel/core';
 import { h, m, mini, minify } from '@strudel/mini';
 import { getWidgetID, registerWidgetType, transpiler } from '@strudel/transpiler';
+import { parse } from 'acorn';
+import { runLearningExpressions, UnknownLearningFunction } from './learning-expressions';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
 type LargeStaffBand = { kind: 'large'; pattern: Pattern };
 export type StaffBandSource = InlineStaffBand | LargeStaffBand;
 
 let collectBand: ((pattern: Pattern, id?: string) => void) | undefined;
+let collectPunchCard: ((pattern: Pattern, id: string) => void) | undefined;
 
 registerWidgetType('_staff');
+registerWidgetType('_pianoroll');
 
 Pattern.prototype.staff = function () {
   collectBand?.(this);
@@ -32,17 +36,22 @@ const scope = {
 const scopeNames = Object.keys(scope);
 const scopeValues = Object.values(scope);
 
-// Evaluate the app-generated code being shown to the learner. Strudel code is JavaScript.
-export function evaluateStaffBandCode(source: string): { pattern: Pattern; bands: StaffBandSource[] } {
-  const { output, widgets } = transpiler(source);
+function collectStaffBands(
+  { output, widgets }: ReturnType<typeof transpiler>,
+  run: (output: string) => unknown,
+  collectLine: (pattern: Pattern, label: string) => void = () => {},
+) {
   const widgetPositions = new Map(widgets
-    .filter(widget => widget.type === '_staff')
+    .filter(widget => widget.type === '_staff' || widget.type === '_pianoroll')
     .map(widget => [getWidgetID(widget), widget.to]));
   const inline = new Map<string, InlineStaffBand>();
+  const punchCards = new Map<string, InlineStaffBand>();
   const large: LargeStaffBand[] = [];
   const labelled = new Map<string | symbol, Pattern>();
   const previousCollector = collectBand;
+  const previousPunchCollector = collectPunchCard;
   const previousLabel = Pattern.prototype.p;
+  const previousPianoRoll = Pattern.prototype._pianoroll;
 
   collectBand = (pattern, id) => {
     if (id === undefined) {
@@ -52,22 +61,114 @@ export function evaluateStaffBandCode(source: string): { pattern: Pattern; bands
       if (to !== undefined) inline.set(id, { kind: 'inline', id, to, pattern });
     }
   };
+  collectPunchCard = (pattern, id) => {
+    const to = widgetPositions.get(id);
+    if (to !== undefined) punchCards.set(id, { kind: 'inline', id, to, pattern });
+  };
+  Pattern.prototype._pianoroll = function (id) {
+    const line = this.tag(id);
+    collectPunchCard?.(line, id);
+    return line;
+  };
   // The transpiler lowers labels to .p() calls. Collect them locally without starting a REPL.
   Pattern.prototype.p = function (label) {
     if (label.startsWith('_') || label.endsWith('_')) return silence;
     labelled.set(label.includes('$') ? Symbol(label) : label, this);
+    collectLine(this, label);
     return this;
   };
 
   try {
-    const run = Function(...scopeNames, `"use strict";\n{\n${output}\n}`);
-    const value: unknown = run(...scopeValues);
+    const value = run(output);
     const pattern = labelled.size ? stack(...labelled.values()) : value instanceof Pattern ? value : silence;
     const inlineInSourceOrder = [...inline.values()].sort((first, second) => first.to - second.to);
-    return { pattern, bands: [...inlineInSourceOrder, ...large] };
+    return { pattern, bands: [...inlineInSourceOrder, ...large], punchCards: [...punchCards.values()] };
   } finally {
     collectBand = previousCollector;
+    collectPunchCard = previousPunchCollector;
+    if (previousPianoRoll) Pattern.prototype._pianoroll = previousPianoRoll;
+    else delete Pattern.prototype._pianoroll;
     if (previousLabel) Pattern.prototype.p = previousLabel;
     else delete Pattern.prototype.p;
+  }
+}
+
+// The Tune supplies app-generated code with constrained tokens.
+export function evaluateStaffBandCode(source: string): { pattern: Pattern; bands: StaffBandSource[] } {
+  return collectStaffBands(transpiler(source), output => {
+    const run = Function(...scopeNames, `"use strict";\n{\n${output}\n}`);
+    return run(...scopeValues) as unknown;
+  });
+}
+
+export type LearningLine = { line: number; pattern: Pattern };
+export type LearningEvaluation = {
+  ok: true;
+  patterns: LearningLine[];
+  bands: (InlineStaffBand & { line: number })[];
+  punchCards: (InlineStaffBand & { line: number })[];
+  locations: [number, number][];
+  cps: number;
+};
+export type LearningError = { line?: number; kind: 'syntax' | 'function' | 'pattern'; raw: string; functionName?: string };
+export type LearningResult = LearningEvaluation | { ok: false; error: LearningError };
+
+export function evaluateLearningCode(source: string): LearningResult {
+  let cps = 112 / 4 / 60;
+  if (!source.trim()) return { ok: true, patterns: [], bands: [], punchCards: [], locations: [], cps };
+  let line: number | undefined;
+  let kind: LearningError['kind'] = 'syntax';
+  const labelled = new Map<string | symbol, LearningLine>();
+
+  try {
+    if (source.length > 32_000) throw new Error('This program is too long to play in the editor.');
+    const { body } = parse(source, { ecmaVersion: 2022, locations: true });
+    if (!body.length) return { ok: true, patterns: [], bands: [], punchCards: [], locations: [], cps };
+    const last = body.at(-1);
+    const program = transpiler(last?.type === 'VariableDeclaration' || last?.type === 'EmptyStatement'
+      ? `${source}\nsilence` : source, { addReturn: false });
+    kind = 'pattern';
+    const { bands, pattern, punchCards } = collectStaffBands(program, output => runLearningExpressions(output, value => {
+      const speed = typeof value === 'number' ? value / 60 : NaN;
+      if (!Number.isFinite(speed) || speed < 1 / 60 || speed > 2) {
+        throw new Error('Tempo must be between 1 and 120 cycles per minute.');
+      }
+      cps = speed;
+    }, index => {
+      line = body[index]?.loc?.start.line;
+    }), (pattern, label) => {
+      if (line !== undefined) labelled.set(label.includes('$') ? Symbol(label) : label, { line, pattern });
+    });
+    const patterns = [...labelled.values()].sort((a, b) => a.line - b.line);
+    const hasLabels = body.some(node => node.type === 'LabeledStatement');
+    if (!hasLabels && !patterns.length && pattern !== silence && line !== undefined) {
+      patterns.push({ line, pattern });
+    }
+    for (const item of patterns) {
+      line = item.line;
+      for (const event of item.pattern.queryArc(0, 2, { _cps: cps })) {
+        if (typeof event.value !== 'object' || event.value === null) {
+          throw new Error('Expected a note or sound pattern.');
+        }
+      }
+    }
+    const lineAt = (offset: number) => source.slice(0, offset).split('\n').length;
+    const muted = (offset: number) => body.some(node => node.start <= offset && node.end >= offset
+      && node.type === 'LabeledStatement' && (node.label.name.startsWith('_') || node.label.name.endsWith('_')));
+    const inline = bands.flatMap(band => band.kind === 'inline' && !muted(band.to) ? [{ ...band, line: lineAt(band.to) }] : []);
+    return {
+      ok: true, patterns, bands: inline,
+      punchCards: punchCards.filter(card => !muted(card.to)).map(card => ({ ...card, line: lineAt(card.to) })),
+      locations: program.miniLocations, cps,
+    };
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : String(error);
+    if (error instanceof UnknownLearningFunction) {
+      return { ok: false, error: { line, kind: 'function', raw, functionName: error.functionName } };
+    }
+    if (error instanceof SyntaxError && 'loc' in error) line = (error.loc as { line: number }).line;
+    const miniLine = raw.match(/^\[mini\] parse error at line (\d+)/);
+    if (miniLine) line = Number(miniLine[1]);
+    return { ok: false, error: { line, kind, raw } };
   }
 }

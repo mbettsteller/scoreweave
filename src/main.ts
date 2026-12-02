@@ -8,6 +8,7 @@ import { setupInstrumentDemo } from './instrument-demo';
 import { setupDrumLoopView } from './drum-loop-view';
 import { setupTuneView } from './tune-view';
 import { setupBackstage } from './backstage';
+import { setupLearningEditor } from './learning-editor/page';
 import { de } from './locales/de';
 import { en } from './locales/en';
 import './style.css';
@@ -176,6 +177,7 @@ returnFromRhythm.addEventListener('click', () => {
 });
 
 const backstage = setupBackstage(copy, language);
+const learningEditor = setupLearningEditor(copy, language, backstage.open);
 document.querySelector('#backstage-activities')!.setAttribute('aria-label', copy.backstage.activities);
 
 let sharedVoice: ReturnType<typeof backstage.voiceSound>;
@@ -193,6 +195,7 @@ const activities = [
   ['#backstage-open-drums', copy.drumLoop.open, drumLoop.open],
   ['#backstage-open-tune', copy.tune.heading, tune.open],
   ['#backstage-open-exercises', copy.backstage.exercises, () => showPitch(pitchHeading)],
+  ['#backstage-open-code', copy.learningEditor.heading, learningEditor.open],
 ] as const;
 for (const [selector, label, open] of activities) {
   const control = document.querySelector<HTMLButtonElement>(selector)!;

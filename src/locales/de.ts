@@ -40,6 +40,14 @@ export const de = {
     exercises: 'Übungen',
     back: 'Zurück zu Backstage',
   },
+  learningEditor: {
+    heading: 'Code',
+    source: 'Strudel-Code',
+    undo: 'Rückgängig',
+    symbols: 'Code-Symbole',
+    done: 'Fertig',
+    pianoRoll: 'Klavierrolle',
+  },
   instrumentDemo: {
     openPitch: "Tonhöhenlektion öffnen",
     heading: "Instrumenten-Demo",

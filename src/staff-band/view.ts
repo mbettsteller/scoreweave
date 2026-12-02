@@ -27,6 +27,7 @@ interface EngraveOptions {
 
 interface StaffBandOptions extends EngraveOptions {
   measureCount: number;
+  respectReducedMotion?: boolean;
   audition?: (pitch: WrittenPitch) => void;
 }
 
@@ -225,6 +226,7 @@ function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOpti
 
 export function drawStaffBand(container: HTMLElement, pattern: Pattern, options: StaffBandOptions) {
   const { measureCount } = options;
+  const reducedMotion = options.respectReducedMotion && matchMedia('(prefers-reduced-motion: reduce)');
   container.classList.add('staff-band');
   container.setAttribute('role', 'group');
   container.setAttribute('aria-label', options.labels.name);
@@ -360,7 +362,7 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
     const onset = (cycle ?? 0) - index;
     const next = measures.get(index + 1);
     const nextX = next && measure.width * (1 + next.timing[0].x / next.width);
-    const x = xAt(measure.timing, onset, nextX);
+    const x = reducedMotion && reducedMotion.matches ? measure.timing[0].x : xAt(measure.timing, onset, nextX);
     origin = (cycle === undefined ? openingRatio : index + x / measure.width) * cellWidth - playheadX;
     track.style.transform = `translateX(${first * cellWidth - origin}px)`;
     mark(cycle === undefined ? undefined : measure.notes.find(note => note.onset <= onset && note.end > onset));

@@ -39,6 +39,14 @@ export const en = {
     exercises: 'Exercises',
     back: 'Back to Backstage',
   },
+  learningEditor: {
+    heading: 'Code',
+    source: 'Strudel code',
+    undo: 'Undo',
+    symbols: 'Code symbols',
+    done: 'Done',
+    pianoRoll: 'Piano roll',
+  },
   instrumentDemo: {
     openPitch: "Open pitch lesson",
     heading: "Instrument demo",

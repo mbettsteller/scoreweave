@@ -41,6 +41,7 @@
           <button id="backstage-open-drums" type="button"></button>
           <button id="backstage-open-tune" type="button"></button>
           <button id="backstage-open-exercises" type="button"></button>
+          <button id="backstage-open-code" type="button"></button>
         </nav>
       </section>
 
@@ -333,6 +334,17 @@
           <p id="tune-keep-status" role="status"></p>
         </div>
         <button id="tune-back" type="button"></button>
+      </section>
+      <section id="learning-editor" hidden aria-labelledby="learning-editor-heading">
+        <header class="learning-editor-header">
+          <h1 id="learning-editor-heading" tabindex="-1"></h1>
+          <button id="learning-editor-play" class="loom-play" type="button"></button>
+          <button id="learning-editor-undo" type="button">↶</button>
+        </header>
+        <div class="learning-editor-frame"></div>
+        <div class="learning-editor-symbols" role="toolbar" hidden></div>
+        <p id="learning-editor-status" role="status"></p>
+        <div><button id="learning-editor-back" type="button"></button></div>
       </section>
       <footer>Sound powered by <a href="https://strudel.cc/">Strudel</a> · <a href="./notices/index.html">Licenses and credits</a></footer>
     </main>

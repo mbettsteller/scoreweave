@@ -20,7 +20,7 @@ const namedAccidentals = new Map<string, WrittenPitch['accidental']>([
   ['', undefined], ['#', 'sharp'], ['b', 'flat'], ['##', 'double-sharp'], ['bb', 'double-flat'],
 ]);
 
-function readPitch(value: unknown): { midi: number; written?: WrittenPitch } | undefined {
+export function readPitch(value: unknown): { midi: number; written?: WrittenPitch } | undefined {
   if (typeof value !== 'object' || value === null) return;
   const { freq, note, n, s } = value as Record<string, unknown>;
   const pitch = note ?? (s === undefined ? n : undefined);

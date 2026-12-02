@@ -1,0 +1,134 @@
+import { defaultKeymap, history, historyKeymap, undo, undoDepth } from '@codemirror/commands';
+import { javascript } from '@codemirror/lang-javascript';
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { EditorState, MapMode, StateEffect, StateField, type Range } from '@codemirror/state';
+import { Decoration, EditorView, WidgetType, drawSelection, keymap, type DecorationSet } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+import { portableStrudelCode } from '../staff-band/portable-code';
+
+type Location = { start: number; end: number };
+export type CodeLocations = Map<string, Location>;
+const locationKey = (start: number, end: number) => `${start}:${end}`;
+
+const toneStyle = HighlightStyle.define([
+  { tag: [tags.string, tags.number], color: 'var(--saffron-on-ink)' },
+  { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: 'var(--teal-on-ink)' },
+  { tag: [tags.labelName, tags.special(tags.variableName)], color: 'var(--magenta-on-ink)' },
+  { tag: [tags.punctuation, tags.operator], color: 'var(--code-punctuation)' },
+  { tag: tags.comment, color: 'var(--code-punctuation)', fontStyle: 'italic' },
+]);
+
+const setInlineBands = StateEffect.define<DecorationSet>();
+const setPlaying = StateEffect.define<DecorationSet>();
+
+function decorations(effect: typeof setPlaying) {
+  return StateField.define<DecorationSet>({
+    create: () => Decoration.none,
+    update(value, transaction) {
+      for (const change of transaction.effects) if (change.is(effect)) return change.value;
+      if (!transaction.docChanged) return value;
+      if (effect === setPlaying) return value.map(transaction.changes);
+      const widgets: Range<Decoration>[] = [];
+      const oldDoc = transaction.startState.doc;
+      const next = transaction.newDoc;
+      value.between(0, oldDoc.length, (from, _to, mark) => {
+        const mapped = transaction.changes.mapPos(from, -1, MapMode.TrackBefore);
+        const previousLine = oldDoc.lineAt(from).number;
+        const line = mapped === null ? next.line(Math.min(previousLine, next.lines)) : next.lineAt(mapped);
+        widgets.push(mark.range(line.to));
+      });
+      return Decoration.set(widgets, true);
+    },
+    provide: field => EditorView.decorations.from(field),
+  });
+}
+
+class StaffWidget extends WidgetType {
+  constructor(readonly element: HTMLElement) { super(); }
+  eq(other: StaffWidget) { return this.element === other.element; }
+  toDOM() { return this.element; }
+  get estimatedHeight() { return 124; }
+}
+
+const sounding = Decoration.mark({ class: 'learning-code-sounding' });
+
+export function createCodeEditor(
+  parent: HTMLElement,
+  doc: string,
+  label: string,
+  onChange: (source: string) => void,
+  onFocus: (focused: boolean) => void,
+  onUndoChanged: (available: boolean) => void,
+) {
+  const sources = new Set<CodeLocations>();
+  let highlighted: string | undefined;
+  const view = new EditorView({
+    parent,
+    state: EditorState.create({
+      doc,
+      extensions: [
+        history(),
+        drawSelection(),
+        keymap.of([...defaultKeymap, ...historyKeymap]),
+        javascript(),
+        syntaxHighlighting(toneStyle),
+        EditorView.lineWrapping,
+        decorations(setInlineBands),
+        decorations(setPlaying),
+        EditorView.contentAttributes.of({ 'aria-label': label }),
+        EditorView.clipboardOutputFilter.of(portableStrudelCode),
+        EditorView.updateListener.of(update => {
+          if (update.docChanged) {
+            highlighted = undefined;
+            for (const locations of sources) {
+              for (const [id, { start, end }] of locations) {
+                locations.set(id, { start: update.changes.mapPos(start, 1), end: update.changes.mapPos(end, -1) });
+              }
+            }
+            onChange(update.state.doc.toString());
+            onUndoChanged(undoDepth(update.state) > 0);
+          }
+          if (update.focusChanged) onFocus(update.view.hasFocus);
+        }),
+      ],
+    }),
+  });
+
+  function captureLocations(ranges: readonly [number, number][], widgets: readonly { id: string; to: number }[]): CodeLocations {
+    const locations = new Map(ranges.map(([start, end]) => [locationKey(start, end), { start, end }]));
+    for (const { id, to } of widgets) locations.set(id, { start: to, end: to });
+    sources.add(locations);
+    return locations;
+  }
+
+  function discardLocations(locations: CodeLocations) {
+    sources.delete(locations);
+  }
+
+  function showPlaying(source?: CodeLocations, locations: readonly Location[] = []) {
+    const marks: Range<Decoration>[] = [];
+    for (const { start, end } of locations) {
+      const match = source?.get(locationKey(start, end));
+      if (match && match.start < match.end) marks.push(sounding.range(match.start, match.end));
+    }
+    const key = marks.map(({ from, to }) => locationKey(from, to)).join(' ');
+    if (key === highlighted) return;
+    highlighted = key;
+    view.dispatch({ effects: setPlaying.of(Decoration.set(marks, true)) });
+  }
+
+  function showBands(bands: readonly { to: number; element: HTMLElement }[]) {
+    const widgets = bands.map(({ to, element }) => {
+      const lineEnd = view.state.doc.lineAt(to).to;
+      return Decoration.widget({ widget: new StaffWidget(element), block: true, side: 1 }).range(lineEnd);
+    });
+    view.dispatch({ effects: setInlineBands.of(Decoration.set(widgets, true)) });
+  }
+
+  function insert(text: string) {
+    view.dispatch(view.state.replaceSelection(text), { userEvent: 'input.type', scrollIntoView: true });
+    view.focus();
+  }
+
+  return { view, captureLocations, discardLocations, showPlaying, showBands, insert, undo: () => undo(view) };
+}

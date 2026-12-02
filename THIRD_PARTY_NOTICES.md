@@ -4,7 +4,9 @@ ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The lockfile records 
 
 | Runtime dependency | License and upstream notices |
 | --- | --- |
-| `@strudel/core` 1.2.6, `@strudel/mini` 1.2.6, `@strudel/draw` 1.2.6, `@strudel/transpiler` 1.2.6, `@strudel/webaudio` 1.3.0, `superdough` 1.3.0, `supradough` 1.2.4 | AGPL-3.0-or-later, © Strudel contributors. Each published package includes `LICENSE` and copyright notices in its source. [Strudel source](https://codeberg.org/uzu/strudel) |
+| `@strudel/core` 1.2.6, `@strudel/mini` 1.2.6, `@strudel/draw` 1.2.6, `@strudel/transpiler` 1.2.6, `@strudel/tonal` 1.2.6, `@strudel/webaudio` 1.3.0, `superdough` 1.3.0, `supradough` 1.2.4 | AGPL-3.0-or-later, © Strudel contributors. Each published package includes `LICENSE` and copyright notices in its source. [Strudel source](https://codeberg.org/uzu/strudel) |
+| `@codemirror/*`, `@lezer/*`, `crelt`, `style-mod`, `w3c-keyname`, `@tonaljs/*` | MIT. Exact versions are in the lockfile. [Distributed learning editor dependency notices](public/notices/learning-editor-dependencies.txt) |
+| `chord-voicings` 0.0.1, `webmidi` | ISC and Apache-2.0 respectively. [Distributed learning editor dependency notices](public/notices/learning-editor-dependencies.txt) |
 | `vexflow` 5.11.0 | MIT, © 2023–2026 VexFlow contributors and © 2010–2022 Mohit Muthanna Cheppudira. See `LICENSE` and `AUTHORS.md`. [VexFlow source](https://github.com/vexflow/vexflow) |
 | `fraction.js` 5.3.4, `nanostores` 0.11.4 | MIT. See each package's `LICENSE`. |
 | `structured-clone-es` 1.0.0 | ISC. See `LICENSE.md` and VexFlow's `licenses/structured-clone-es.md`. |

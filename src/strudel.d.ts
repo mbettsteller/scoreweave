@@ -8,6 +8,7 @@ declare module '@strudel/core' {
 
   export interface Hap {
     readonly value: unknown;
+    readonly context: { locations?: readonly { start: number; end: number }[] };
     withValue(transform: (value: Record<string, unknown>) => Record<string, unknown>): Hap;
     hasOnset(): this is Hap & { readonly whole: TimeSpan };
     hasTag(tag: string): boolean | undefined;
@@ -15,18 +16,37 @@ declare module '@strudel/core' {
   }
 
   export class Pattern {
+    fmap(transform: (value: unknown) => unknown): Pattern;
     note(): Pattern;
     s(sound: string): Pattern;
     gain(level: number): Pattern;
-    queryArc(begin: number, end: number): Hap[];
+    queryArc(begin: number, end: number, state?: { _cps: number }): Hap[];
     tag(id: string): Pattern;
     staff(): Pattern;
     _staff(id: string): Pattern;
+    _pianoroll?: (id: string) => Pattern;
     p?: (label: string) => Pattern;
   }
 
   export const rand: Pattern;
   export const silence: Pattern;
+  export const sine: Pattern, saw: Pattern, square: Pattern, tri: Pattern, perlin: Pattern;
+  export const controls: Record<string, unknown>;
+  type PatternFunction = (...args: unknown[]) => Pattern;
+  export const add: PatternFunction, arp: PatternFunction, chord: PatternFunction, chunk: PatternFunction,
+    compress: PatternFunction, degrade: PatternFunction, degradeBy: PatternFunction, div: PatternFunction,
+    early: PatternFunction, echo: PatternFunction, euclid: PatternFunction, euclidRot: PatternFunction,
+    fit: PatternFunction, hurry: PatternFunction, inside: PatternFunction, iter: PatternFunction,
+    iterBack: PatternFunction, jux: PatternFunction, juxBy: PatternFunction, late: PatternFunction,
+    mask: PatternFunction, mod: PatternFunction, mul: PatternFunction, never: PatternFunction,
+    off: PatternFunction, often: PatternFunction, outside: PatternFunction, pace: PatternFunction,
+    palindrome: PatternFunction, pick: PatternFunction, ply: PatternFunction, pow: PatternFunction,
+    range: PatternFunction, range2: PatternFunction, rarely: PatternFunction, repeatCycles: PatternFunction,
+    scramble: PatternFunction, seed: PatternFunction, segment: PatternFunction, shuffle: PatternFunction,
+    sometimes: PatternFunction, sometimesBy: PatternFunction, struct: PatternFunction, sub: PatternFunction,
+    superimpose: PatternFunction, swing: PatternFunction, undegrade: PatternFunction, undegradeBy: PatternFunction,
+    when: PatternFunction, within: PatternFunction, zoom: PatternFunction, always: PatternFunction;
+  export function isControlName(name: string): boolean;
   export function tokenizeNote(note: string): [] | [step: string, accidental: string, octave: number | undefined];
   export function noteToMidi(note: string): number;
   export function freqToMidi(frequency: number): number;
@@ -56,7 +76,8 @@ declare module '@strudel/core' {
 declare module '@strudel/mini' {
   import type { Pattern } from '@strudel/core';
   export function h(source: string): Pattern;
-  export function mini(source: string): Pattern;
+  export function mini(...sources: string[]): Pattern;
+  export function mini2ast(source: string): unknown;
   export function minify(value: unknown): Pattern;
   export function m(source: string, offset: number): Pattern;
 }
@@ -71,15 +92,27 @@ declare module '@strudel/transpiler' {
 
   export function getWidgetID(widget: Widget): string;
   export function registerWidgetType(type: string): void;
-  export function transpiler(source: string, options?: { id?: string; emitMiniLocations?: boolean }): {
+  export function transpiler(source: string, options?: { id?: string; emitMiniLocations?: boolean; addReturn?: boolean }): {
     output: string;
     widgets: Widget[];
+    miniLocations: [number, number][];
   };
 }
 
 declare module '@strudel/webaudio' {
   import type { Hap } from '@strudel/core';
   export function getAudioContext(): AudioContext;
+  export function loadWorklets(): Promise<void>;
+  export function registerSynthSounds(): void;
+  export function getSound(name: string): unknown;
+  export function registerSound(
+    name: string,
+    trigger: (time: number, value: Record<string, unknown>, ended: () => void) => {
+      node: AudioNode;
+      nodes: Record<string, AudioNode[]>;
+      stop: (time: number) => void;
+    },
+  ): void;
   export function getSuperdoughAudioController(): {
     getOrbit(index: number, channels: number[]): { output: GainNode };
   };
@@ -94,4 +127,17 @@ declare module '@strudel/webaudio' {
     cyclesPerSecond: number,
     audioTime: number,
   ): Promise<unknown>;
+}
+
+declare module '@strudel/tonal' {
+  import type { Pattern } from '@strudel/core';
+  export function scale(name: unknown, pattern: unknown): Pattern;
+  export function transpose(interval: unknown, pattern: unknown): Pattern;
+  export const trans: typeof transpose;
+  export const scaleTranspose: typeof transpose;
+  export const scaleTrans: typeof transpose;
+  export const strans: typeof transpose;
+  export function rootNotes(octave: unknown, pattern: unknown): Pattern;
+  export function voicing(pattern: unknown): Pattern;
+  export function voicings(dictionary: unknown, pattern: unknown): Pattern;
 }

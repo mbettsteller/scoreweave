@@ -1,0 +1,186 @@
+import type { en } from '../locales/en';
+import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
+import { drawStaffBand } from '../staff-band/view';
+import { createCodeEditor, type CodeLocations } from './editor';
+import { createEditorPlayer } from './player';
+import { loadEditorCode, saveEditorCode, startCode } from './progress';
+import { drawPunchCard } from './punch-card';
+import './style.css';
+
+export function setupLearningEditor(copy: typeof en, language: string, back: () => void) {
+  const page = document.querySelector<HTMLElement>('#learning-editor')!;
+  const heading = page.querySelector<HTMLElement>('#learning-editor-heading')!;
+  const play = page.querySelector<HTMLButtonElement>('#learning-editor-play')!;
+  const undo = page.querySelector<HTMLButtonElement>('#learning-editor-undo')!;
+  const status = page.querySelector<HTMLElement>('#learning-editor-status')!;
+  const returnButton = page.querySelector<HTMLButtonElement>('#learning-editor-back')!;
+  const frame = page.querySelector<HTMLElement>('.learning-editor-frame')!;
+  const symbols = page.querySelector<HTMLElement>('.learning-editor-symbols')!;
+  const labels = copy.learningEditor;
+
+  page.lang = language;
+  heading.textContent = labels.heading;
+  play.textContent = copy.instrumentDemo.play;
+  undo.setAttribute('aria-label', labels.undo);
+  returnButton.textContent = copy.backstage.back;
+  symbols.setAttribute('aria-label', labels.symbols);
+
+  type InlineView = ReturnType<typeof drawPunchCard> & { disconnect?: () => void };
+  const widgets = new Map<string, { element: HTMLElement; view: InlineView }>();
+  const sourceRevisions = new Map<LearningEvaluation, CodeLocations>();
+  let editor: ReturnType<typeof createCodeEditor> | undefined;
+  let latest: LearningEvaluation | undefined;
+  let visible: LearningEvaluation | undefined;
+  let pending: number | undefined;
+  let playing = false;
+  let transportRequest = 0;
+  const player = createEditorPlayer(output => {
+    const result = output?.result ?? latest;
+    const source = result && sourceRevisions.get(result);
+    if (result && source && result !== visible) applyWidgets(result, source);
+    widgets.forEach(widget => widget.view.follow(output?.cycle));
+    editor?.showPlaying(source, output?.locations);
+    if (result && source) forgetOldSources(result);
+  });
+
+  function placeSymbols() {
+    const viewport = window.visualViewport;
+    const covered = viewport ? document.documentElement.clientHeight - viewport.height - viewport.offsetTop : 0;
+    symbols.style.bottom = `${Math.max(0, covered)}px`;
+  }
+
+  function showSymbols(focused: boolean) {
+    symbols.hidden = !focused;
+    page.classList.toggle('learning-editor-typing', focused);
+    if (focused) placeSymbols();
+  }
+
+  function addSymbol(label: string, action: () => void, done = false) {
+    const key = document.createElement('button');
+    key.type = 'button';
+    key.textContent = label;
+    if (done) key.classList.add('learning-editor-done');
+    key.addEventListener('pointerdown', event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      action();
+    });
+    key.addEventListener('click', event => {
+      if (event.detail === 0) action();
+    });
+    symbols.append(key);
+  }
+
+  for (const symbol of ['"', '(', ')', '.', '<', '>', '~', '*', '[', ']', ',', '$:']) {
+    addSymbol(symbol, () => editor?.insert(symbol));
+  }
+  addSymbol(`${labels.done} ⌄`, () => editor?.view.contentDOM.blur(), true);
+  window.visualViewport?.addEventListener('resize', placeSymbols);
+  window.visualViewport?.addEventListener('scroll', placeSymbols);
+
+  function forgetOldSources(retain: LearningEvaluation) {
+    for (const [result, locations] of sourceRevisions) {
+      if (result === retain) break;
+      editor?.discardLocations(locations);
+      sourceRevisions.delete(result);
+    }
+  }
+
+  function evaluate(source: string) {
+    const result = evaluateLearningCode(source);
+    if (!result.ok || !editor) return;
+    const sources = [...result.bands, ...result.punchCards];
+    const locations = editor.captureLocations(result.locations, sources);
+    sourceRevisions.set(result, locations);
+    latest = result;
+    const cycle = player.replace(result);
+    for (const { id, pattern } of sources) widgets.get(id)?.view.replacePattern(pattern, cycle);
+    if (cycle !== undefined) return;
+    applyWidgets(result, locations);
+    forgetOldSources(result);
+  }
+
+  function applyWidgets(result: LearningEvaluation, locations: CodeLocations) {
+    if (!editor) return;
+    visible = result;
+    const sources = [...result.bands, ...result.punchCards].sort((a, b) => a.to - b.to);
+    const cardIds = new Set(result.punchCards.map(card => card.id));
+    for (const [id, widget] of widgets) {
+      if (sources.some(source => source.id === id)) continue;
+      widget.view.disconnect?.();
+      widgets.delete(id);
+    }
+    editor.showBands(sources.map(({ id, to, pattern }) => {
+      let widget = widgets.get(id);
+      if (!widget) {
+        const element = document.createElement('div');
+        const view = cardIds.has(id) ? drawPunchCard(element, pattern, labels.pianoRoll) : drawStaffBand(element, pattern, {
+          measureCount: 1, language, labels: copy.staffBand, respectReducedMotion: true,
+        });
+        widget = { element, view };
+        widgets.set(id, widget);
+      }
+      return { to: locations.get(id)?.end ?? to, element: widget.element };
+    }));
+  }
+
+  function open() {
+    page.hidden = false;
+    document.title = `${labels.heading} · ScoreWeave`;
+    const source = loadEditorCode();
+    const fallback = evaluateLearningCode(startCode);
+    if (fallback.ok) player.replace(fallback);
+    undo.disabled = true;
+    editor = createCodeEditor(frame, source, labels.source, code => {
+      saveEditorCode(code);
+      window.clearTimeout(pending);
+      pending = window.setTimeout(evaluate, 280, code);
+    }, showSymbols, available => { undo.disabled = !available; });
+    evaluate(source);
+    heading.focus();
+  }
+
+  returnButton.addEventListener('click', () => {
+    stop();
+    window.clearTimeout(pending);
+    widgets.forEach(widget => widget.view.disconnect?.());
+    widgets.clear();
+    editor?.view.destroy();
+    editor = undefined;
+    showSymbols(false);
+    sourceRevisions.clear();
+    latest = visible = undefined;
+    page.hidden = true;
+    back();
+  });
+
+  undo.addEventListener('click', () => editor?.undo());
+
+  function stop() {
+    transportRequest++;
+    playing = false;
+    play.textContent = copy.instrumentDemo.play;
+    player.stop();
+  }
+
+  play.addEventListener('click', async () => {
+    if (playing) {
+      stop();
+      return;
+    }
+    const request = ++transportRequest;
+    status.textContent = '';
+    playing = true;
+    play.textContent = copy.instrumentDemo.stop;
+    try {
+      await player.play();
+    } catch (error) {
+      if (request !== transportRequest) return;
+      stop();
+      status.textContent = copy.instrumentDemo.audioError;
+      console.error('Editor playback failed', error);
+    }
+  });
+
+  return { open };
+}

@@ -1,0 +1,211 @@
+import { expect, test, type Page } from '@playwright/test';
+import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
+
+const startMelody = '$: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba")._staff()';
+
+async function openCode(page: Page) {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: /activities|aktivitäten/i }).getByRole('button', { name: 'Code', exact: true }).click();
+  return page.getByRole('region', { name: 'Code', exact: true });
+}
+
+test('opens the Code tile beside Exercises with the Backstage melody and its inline Staff Band', async ({ page }) => {
+  const editor = await openCode(page);
+  await expect(editor.getByRole('textbox', { name: /strudel[ -]code/i })).toContainText('setcpm(112/4)');
+  await expect(editor.getByRole('textbox')).toContainText(startMelody);
+  const band = editor.getByRole('group', { name: /^(Staff Band|Notenband)$/ });
+  await expect(band.getByRole('group', { name: /^(Measure|Takt) 1: C4 / })).toBeVisible();
+  await expect(editor.getByRole('button', { name: /^(Play|Abspielen)$/ })).toBeVisible();
+  await editor.getByRole('button', { name: /back to backstage|zurück.*backstage/i }).click();
+  await expect(page.getByRole('navigation').getByRole('button', { name: /^(Exercises|Übungen)$/ })).toBeVisible();
+});
+
+declare global {
+  interface Window {
+    learningOnsets: number[];
+    learningOutputBeat: number;
+    learningRenderBeat: number;
+  }
+}
+
+async function controlOutputClock(page: Page) {
+  await page.addInitScript(() => {
+    window.learningOnsets = [];
+    window.learningOutputBeat = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0, duration?: number) {
+      if (this.buffer && when > 0) window.learningOnsets.push(when);
+      if (duration === undefined) start.call(this, when, offset);
+      else start.call(this, when, offset, duration);
+    };
+    AudioContext.prototype.getOutputTimestamp = function () {
+      const start = window.learningOnsets[0];
+      const beat = 60 / 112;
+      window.learningRenderBeat = start === undefined ? 0 : (this.currentTime - start) / beat;
+      const limit = start === undefined ? 0 : start + window.learningOutputBeat * beat;
+      return { contextTime: Math.max(0, Math.min(this.currentTime - 0.1, limit)), performanceTime: performance.now() };
+    };
+  });
+}
+
+test('plays at 112 BPM, follows the audible beat in code and notation, and stops', async ({ page }) => {
+  await observeOutput(page);
+  await controlOutputClock(page);
+  const editor = await openCode(page);
+  const staff = editor.getByRole('group', { name: /^(Staff Band|Notenband)$/ });
+  const noteheads = staff.getByRole('group', { name: /^(Measure|Takt) 1:/ }).locator('.staff-band-notehead');
+  const sounding = editor.locator('.learning-code-sounding').filter({ hasText: /^[ce]4$/ });
+  await expectSilentOutput(page, 100);
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expect.poll(() => page.evaluate(() => window.learningOnsets.length)).toBeGreaterThan(1);
+  const [first, second] = await page.evaluate(() => window.learningOnsets);
+  expect(second - first).toBeCloseTo(60 / 112, 3);
+  await expect.poll(() => page.evaluate(() => window.learningRenderBeat)).toBeGreaterThan(1.05);
+  await expect(sounding).toHaveText('c4');
+  await expect(sounding).toHaveCSS('outline-color', 'rgb(244, 196, 48)');
+  await expect(noteheads.nth(0)).toHaveAttribute('data-sounding', '');
+  await page.evaluate(() => { window.learningOutputBeat = 1.05; });
+  await expect(sounding).toHaveText('e4');
+  await expect(noteheads.nth(1)).toHaveAttribute('data-sounding', '');
+  await expect.poll(() => outputPitch(page)).toBeGreaterThan(0);
+
+  await editor.getByRole('button', { name: /^(Stop|Stopp)$/ }).click();
+  await expect(editor.locator('.learning-code-sounding')).toHaveCount(0);
+  await expect(noteheads.nth(1)).not.toHaveAttribute('data-sounding');
+  await expectSilentOutput(page, 150);
+});
+
+test('types every phone symbol without blurring and undoes the last edit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const editor = await openCode(page);
+  const source = editor.getByRole('textbox');
+  await source.focus();
+  await source.press('Control+End');
+  await source.press('Enter');
+  const symbols = editor.getByRole('toolbar', { name: /symbols|symbole/i });
+  for (const symbol of ['"', '(', ')', '.', '<', '>', '~', '*', '[', ']', ',', '$:']) {
+    const key = symbols.getByRole('button', { name: symbol, exact: true });
+    await expect(key).toBeVisible({ timeout: 1000 });
+    const bounds = (await key.boundingBox())!;
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    await key.click();
+    await expect(source).toBeFocused();
+  }
+  await expect(source).toContainText('"().<>~*[],$:');
+  await editor.getByRole('button', { name: /^(Undo|Rückgängig)$/ }).click();
+  await expect(source).not.toContainText('"().<>~*[],$:');
+});
+
+test('keeps edited code on this device and copies the portable version', async ({ page }) => {
+  const editor = await openCode(page);
+  const source = editor.getByRole('textbox');
+  const requests: string[] = [];
+  page.on('request', request => requests.push(request.method()));
+  const code = `setcpm(112/4)\n\n${startMelody.replace('c4 e4', 'd4 e4')}`;
+  await source.press('Control+a');
+  await page.keyboard.insertText(code);
+  await expect(editor.getByRole('group', { name: /^(Measure|Takt) 1: D4 / })).toBeVisible();
+  expect(requests).toEqual([]);
+  await page.reload();
+  await page.getByRole('button', { name: 'Code', exact: true }).click();
+  await expect(source).toContainText(code.split('\n').at(-1)!);
+
+  await page.evaluate(() => {
+    const clipboard = document.createElement('textarea');
+    clipboard.setAttribute('aria-label', 'Paste copied code');
+    document.body.append(clipboard);
+  });
+  await source.press('Control+a');
+  await source.press('Control+c');
+  const clipboard = page.getByRole('textbox', { name: 'Paste copied code' });
+  await clipboard.press('Control+v');
+  expect((await clipboard.inputValue()).trimEnd()).toBe(code.replace('._staff(', '._pianoroll('));
+});
+
+test('switches to an edited note at the next measure and keeps it playing through an invalid edit', async ({ page }) => {
+  await observeOutput(page);
+  await controlOutputClock(page);
+  const editor = await openCode(page);
+  const staff = editor.getByRole('group', { name: /^(Staff Band|Notenband)$/ });
+  const source = editor.getByRole('textbox');
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  const first = staff.getByRole('group', { name: /^(Measure|Takt) 1:/ });
+  await expect(first.locator('[data-sounding]')).toHaveCount(1);
+  const changed = startMelody.replace('[g4 f4', '[a4 f4');
+  await source.press('Control+a');
+  await page.keyboard.insertText(`setcpm(112/4)\n\n${changed}`);
+
+  await expect.poll(() => page.evaluate(() => window.learningOnsets.length)).toBeGreaterThan(2);
+  await expect(first.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '');
+  await source.press('Control+a');
+  await page.keyboard.insertText(`setcpm(112/4)\n\n${changed.replace('"marimba"', '"marimba')}`);
+  await expect.poll(() => outputPitch(page, -48), { intervals: [25], timeout: 3500 }).toBeCloseTo(440, -1);
+  await page.evaluate(() => { window.learningOutputBeat = 4.05; });
+  const next = staff.getByRole('group', { name: /^(Measure|Takt) 2: A4 / });
+  await expect(next.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '');
+  await expect(editor.getByRole('button', { name: /^(Stop|Stopp)$/ })).toBeVisible();
+});
+
+test('places a Loom punch card inline when the code asks for a piano roll', async ({ page }) => {
+  const editor = await openCode(page);
+  const source = editor.getByRole('textbox');
+  await source.press('Control+a');
+  await page.keyboard.insertText(`setcpm(112/4)\n\n${startMelody}._pianoroll()`);
+  await expect(editor.getByRole('group', { name: /^(Staff Band|Notenband)$/ })).toBeVisible();
+  const card = editor.getByRole('img', { name: /^(Piano roll|Klavierrolle)$/ });
+  await expect(card).toBeVisible();
+  await expect(card.locator('.learning-punch-hole')).toHaveCount(8);
+});
+
+test('wraps whole tokens on the phone and uses the active Loom scheme', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const editor = await openCode(page);
+  const source = editor.getByRole('textbox');
+  const frame = editor.locator('.learning-editor-frame');
+  const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
+  await expect(frame).toHaveCSS('background-color', dark ? 'rgb(12, 15, 38)' : 'rgb(27, 33, 82)');
+  await expect(source).toHaveCSS('font-size', '16px');
+  await source.press('Control+a');
+  const notes = 'c4 d4 e4 f4 g4 a4 b4 c5 '.repeat(5).trim();
+  await page.keyboard.insertText(`$: note("${notes}").s("marimba")`);
+  await expect(source).toContainText(notes);
+  const layout = await source.evaluate(element => {
+    const text = [...element.querySelectorAll('span')].find(span => span.textContent?.startsWith('"c4'))?.firstChild;
+    if (!(text instanceof Text)) throw new Error('Mini Notation string missing');
+    const rows = new Set<number>();
+    let split = 0;
+    for (const match of text.data.matchAll(/[a-g][45]/g)) {
+      const range = document.createRange();
+      range.setStart(text, match.index);
+      range.setEnd(text, match.index + 2);
+      const rects = range.getClientRects();
+      if (rects.length !== 1) split++;
+      for (const rect of rects) rows.add(rect.top);
+    }
+    return { rows: rows.size, split, pageWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth };
+  });
+  expect(layout.rows).toBeGreaterThan(1);
+  expect(layout.split).toBe(0);
+  expect(layout.pageWidth).toBe(layout.viewportWidth);
+  expect(await frame.evaluate(element => element.scrollWidth)).toBe(await frame.evaluate(element => element.clientWidth));
+  for (const name of [/^(Play|Abspielen)$/, /^(Undo|Rückgängig)$/]) {
+    const bounds = (await editor.getByRole('button', { name }).boundingBox())!;
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test('keeps the Staff Band still in reduced motion while the sounding knot changes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await controlOutputClock(page);
+  const editor = await openCode(page);
+  const measure = editor.getByRole('group', { name: /^(Measure|Takt) 1:/ });
+  const notes = measure.locator('.staff-band-notehead');
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expect(notes.nth(0)).toHaveAttribute('data-sounding', '');
+  const firstPosition = (await measure.boundingBox())!.x;
+  await page.evaluate(() => { window.learningOutputBeat = 1.05; });
+  await expect(notes.nth(1)).toHaveAttribute('data-sounding', '');
+  expect((await measure.boundingBox())!.x).toBeCloseTo(firstPosition, 2);
+});
