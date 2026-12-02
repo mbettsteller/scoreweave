@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { gotoPitchLesson } from './navigation';
+import { gotoInstrumentDemo, gotoPitchLesson } from './navigation';
 
 test.use({ hasTouch: true });
 
@@ -39,6 +39,28 @@ test('fits the pitch and rhythm note targets on a 390px phone', async ({ page })
   await expect(beats).toHaveCount(4);
   await expectNoteTargetsFit(rhythmStaff, beats);
 });
+
+for (const { name, open, art, phoneClefs } of [
+  { name: 'pitch staff', open: gotoPitchLesson, art: '#staff-art', phoneClefs: 2 },
+  { name: 'demo staff', open: gotoInstrumentDemo, art: '#demo-staff-art', phoneClefs: 4 },
+]) {
+  test(`reflows the ${name} when the viewport changes without a browser error`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+
+    const clefs = page.locator(art).locator('.vf-clef');
+    await expect(clefs).toHaveCount(phoneClefs);
+    await page.setViewportSize({ width: 1024, height: 844 });
+    await expect(clefs).toHaveCount(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(clefs).toHaveCount(phoneClefs);
+    // Allow the browser to report any resize errors from the final reflow.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    expect(errors).toEqual([]);
+  });
+}
 
 for (const scheme of ['light', 'dark'] as const) {
   test(`paints the ${scheme} notation and clears its playback knot on Stop`, async ({ page }) => {
