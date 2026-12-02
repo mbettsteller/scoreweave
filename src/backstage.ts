@@ -180,7 +180,6 @@ export function setupBackstage(locale: typeof en, language: string) {
   function open(focus = true) {
     if (selection) void drums.open();
     render(selection ? 'stopped' : 'idle');
-    document.body.dataset.view = 'backstage';
     view.hidden = false;
     document.title = `ScoreWeave · ${copy.heading}`;
     if (focus) heading.focus();
@@ -189,7 +188,6 @@ export function setupBackstage(locale: typeof en, language: string) {
   function close() {
     stop();
     view.hidden = true;
-    delete document.body.dataset.view;
   }
 
   return { open, close, voiceSound: () => lastVoice };

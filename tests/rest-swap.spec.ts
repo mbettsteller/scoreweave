@@ -12,7 +12,7 @@ test('exchanging beats two and three moves the quarter note on the staff', async
   await lesson.getByRole('button', { name: 'Beat 2, quarter rest' }).click();
   const selected = lesson.getByRole('button', { name: 'Beat 2, quarter rest, selected' });
   await expect(selected).toHaveAttribute('aria-pressed', 'true');
-  await expect(selected).toHaveCSS('border-top-color', 'rgb(23, 90, 70)');
+  await expect(selected).toHaveCSS('border-top-color', 'rgb(10, 103, 100)');
   await lesson.getByRole('button', { name: 'Beat 3, quarter note' }).press('Enter');
 
   await expect(score).toHaveAccessibleName('4/4 measure: quarter note, quarter note, quarter rest, quarter rest.');

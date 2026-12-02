@@ -1,0 +1,194 @@
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('./assets/BricolageGrotesque.woff2') format('woff2');
+  font-weight: 750 800;
+  font-stretch: 88% 92%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Figtree;
+  src: url('./assets/Figtree.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('./assets/JetBrainsMono.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+
+  --linen: #f5efe1;
+  --linen-deep: #ede4cf;
+  --cloth: #fbf7ec;
+  --ink: #1b2152;
+  --ink-soft: #4a527f;
+  --teal: #0e8a86;
+  --teal-text: #0a6764;
+  --teal-fill: #0b7a77;
+  --teal-on-ink: #3fd0c3;
+  --magenta: #c8236e;
+  --magenta-on-ink: #f47ab0;
+  --saffron: #f4c430;
+  --saffron-on-ink: #ffd95a;
+  --plum: #6b3fa0;
+  --plum-on-ink: #b79af0;
+  --lapis: #2e5bba;
+  --lapis-on-ink: #8fb0f5;
+  --code-punctuation: #b9bee6;
+  --night: #121634;
+  --night-frame: #0c0f26;
+  --navy-line: #3a4385;
+
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-ui: Figtree, system-ui, sans-serif;
+  --font-code: 'JetBrains Mono', ui-monospace, monospace;
+  --radius-panel: 16px;
+  --radius-button: 14px;
+  --radius-pill: 999px;
+  --shadow: 0 4px 10px -4px rgb(27 33 82 / 45%);
+  --motion-press: 120ms;
+  --motion-enter: 360ms;
+  --motion-ease: ease-out;
+
+  --ground: var(--linen);
+  --surface: var(--cloth);
+  --recessed: var(--linen-deep);
+  --text: var(--ink);
+  --text-soft: var(--ink-soft);
+  --frame: var(--ink);
+  --frame-border: var(--ink);
+  --line: var(--ink-soft);
+  --accent: var(--teal-text);
+  --selected: var(--saffron);
+
+  --thread-melody: var(--teal);
+  --thread-drums: var(--magenta);
+  --thread-bass: var(--plum);
+  --thread-voice: var(--lapis);
+
+  font-family: var(--font-ui);
+  color: var(--text);
+  background: var(--ground);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ground: var(--night);
+    --surface: var(--ink);
+    --recessed: var(--night);
+    --text: var(--linen);
+    --text-soft: var(--code-punctuation);
+    --frame: var(--night-frame);
+    --frame-border: var(--navy-line);
+    --line: var(--code-punctuation);
+    --accent: var(--teal-on-ink);
+    --thread-melody: var(--teal-on-ink);
+    --thread-drums: var(--magenta-on-ink);
+    --thread-bass: var(--plum-on-ink);
+    --thread-voice: var(--lapis-on-ink);
+  }
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  line-height: 1.4;
+  accent-color: var(--accent);
+  background: var(--ground);
+}
+
+.loom-header {
+  padding: 1rem 0 0;
+  margin-bottom: clamp(1rem, 3vw, 2rem);
+}
+
+.loom-header::after {
+  content: '';
+  display: block;
+  height: 10px;
+  margin-top: 0.75rem;
+  background:
+    repeating-conic-gradient(var(--frame) 0% 25%, transparent 0% 50%) 0 0 / 8px 4px,
+    repeating-linear-gradient(90deg, var(--thread-melody) 0 8px, var(--thread-drums) 8px 16px,
+      var(--thread-bass) 16px 24px, var(--thread-voice) 24px 32px);
+}
+
+.brand,
+:is(h1, h2, h3),
+.loom-primary {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-stretch: 90%;
+}
+
+.brand {
+  margin: 0;
+  font-size: clamp(1.625rem, 3vw, 1.875rem);
+  line-height: 1;
+}
+
+:is(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+pre,
+code,
+.drum-pending {
+  font-family: var(--font-code);
+}
+
+/* Engraving, piano keys and inline code controls supply their own shapes. */
+:where(button:not(.staff-note, .staff-band-note, .staff-band-mark, .backstage-beat, .piano-key, .drum-slot button)) {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
+  border: 2px solid currentColor;
+  border-radius: var(--radius-button);
+  background: transparent;
+  color: inherit;
+  box-shadow: var(--shadow);
+  font-weight: 650;
+
+  &::after {
+    position: absolute;
+    inset: 4px;
+    border: 1px dashed color-mix(in srgb, currentColor 50%, transparent);
+    border-radius: calc(var(--radius-button) - 5px);
+    content: '';
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transition: translate var(--motion-press) var(--motion-ease);
+
+    &:active:not(:disabled, [aria-disabled='true']) {
+      translate: 0 2px;
+    }
+  }
+}
+
+.loom-primary {
+  border-color: var(--magenta);
+  background: var(--magenta);
+  color: white;
+}
+
+.loom-play {
+  border-color: var(--teal-fill);
+  background: var(--teal-fill);
+  color: white;
+}
+
+:focus-visible {
+  outline: 3px solid var(--saffron);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--ink);
+}

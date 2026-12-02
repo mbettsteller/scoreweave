@@ -28,16 +28,21 @@ async function expectKeyboardFocus(control: Locator) {
   await expect(control).toBeFocused();
   await expect(control).toHaveCSS('outline-style', 'solid');
   await expect(control).toHaveCSS('outline-width', '3px');
-  await expect(control).toHaveCSS('outline-color', 'rgb(188, 230, 255)');
+  await expect(control).toHaveCSS('outline-color', 'rgb(244, 196, 48)');
+  await expect(control).toHaveCSS('outline-offset', '2px');
+  await expect(control).toHaveCSS('box-shadow', 'rgb(27, 33, 82) 0px 0px 0px 6px');
 }
 
-test('shows an ice-blue keyboard focus outline on the Backstage footer', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Record my voice' })).toBeVisible();
-  const credits = page.getByRole('link', { name: 'Licenses and credits' });
-  await page.keyboard.press('Shift+Tab');
-  await expectKeyboardFocus(credits);
-});
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`shows saffron keyboard focus on the footer in the ${colorScheme} scheme`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: 'Record my voice' })).toBeVisible();
+    const credits = page.getByRole('link', { name: 'Licenses and credits' });
+    await page.keyboard.press('Shift+Tab');
+    await expectKeyboardFocus(credits);
+  });
+}
 
 for (const screen of screens) {
   test.describe(`Backstage activity controls on ${screen.name}`, () => {
@@ -64,7 +69,7 @@ for (const screen of screens) {
         return container.scrollWidth - container.clientWidth;
       })).toBe(0);
       const stem = staff.locator('.vf-stem path').first();
-      await expect(stem).toHaveCSS('stroke', 'rgb(242, 245, 248)');
+      await expect(stem).toHaveCSS('stroke', 'rgb(27, 33, 82)');
 
       if (screen.hasTouch) {
         await note.tap();
@@ -88,13 +93,12 @@ for (const screen of screens) {
       expect(editedD).toBeGreaterThan(editedC * 1.2);
     });
 
-    test('shows the selected voice effect in ice blue and plays its echo', async ({ page }) => {
+    test('shows the selected voice effect in saffron and plays its echo', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await installVoiceMicrophone(page);
       await observeOutput(page);
       await observeVoiceOutput(page);
       await page.goto('/');
-      const iceBlue = await page.locator('#backstage-primary').evaluate(button => getComputedStyle(button).backgroundColor);
       await activate(page.getByRole('button', { name: screen.demo }));
       const demo = page.getByRole('region', { name: screen.demo });
       if (!screen.hasTouch) {
@@ -118,21 +122,20 @@ for (const screen of screens) {
       });
       expect(heard).toBeGreaterThan(1200);
       await expect(echo).toHaveAttribute('aria-pressed', 'true');
-      await expect(echo).toHaveCSS('background-color', iceBlue);
+      await expect(echo).toHaveCSS('background-color', 'rgb(244, 196, 48)');
     });
 
     test('shows a muted Drum Loop Line separately from the playhead and drops its sound', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await observeOutput(page, true);
       await page.goto('/');
-      const iceBlue = await page.locator('#backstage-primary').evaluate(button => getComputedStyle(button).backgroundColor);
       await activate(page.getByRole('button', { name: screen.drums }));
       const beat = page.getByRole('region', { name: screen.drums });
       const [openingKick] = await drumOutputSteps(page, 0, 1);
       expect(openingKick.rms).toBeGreaterThan(0.04);
       await activate(beat.getByRole('button', { name: screen.skip }));
       const kick = beat.getByRole('button', { name: screen.lineEnabled(1) });
-      await expect(kick).toHaveCSS('background-color', iceBlue);
+      await expect(kick).toHaveCSS('background-color', 'rgb(244, 196, 48)');
       for (const line of [2, 3, 4]) {
         await activate(beat.getByRole('button', { name: screen.lineEnabled(line) }));
       }
@@ -145,10 +148,10 @@ for (const screen of screens) {
         await page.keyboard.press('Enter');
       }
       await expect(kick).toHaveAttribute('aria-pressed', 'false');
-      await expect(kick).not.toHaveCSS('background-color', iceBlue);
+      await expect(kick).not.toHaveCSS('background-color', 'rgb(244, 196, 48)');
       const grid = beat.getByRole('img', { name: screen.steps });
       const playhead = grid.locator('[data-active]');
-      await expect(playhead).toHaveCSS('background-color', iceBlue);
+      await expect(playhead).toHaveCSS('background-color', 'rgb(244, 196, 48)');
       await expect(playhead).toHaveCSS('animation-name', 'none');
 
       const [muted] = await drumOutputSteps(page, 32, 1);

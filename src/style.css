@@ -1,36 +1,17 @@
-:root {
-  font-family: system-ui, sans-serif;
-  color: #192925;
-  background: #f4f7f2;
-  --ink: #192925;
-  --line: #d6dfd6;
-  --accent: #175a46;
-  --selected: #d3eee1;
-  --paper: #fff;
-}
+@import './loom.css';
 
 * {
   box-sizing: border-box;
 }
 
 main {
-  max-width: 48rem;
+  max-width: 90rem;
   margin: 0 auto;
-  padding: clamp(1rem, 6vw, 4rem) 1rem 2rem;
-}
-
-header {
-  margin-bottom: 2rem;
-}
-
-.brand {
-  color: var(--accent);
-  font-weight: 750;
+  padding: 0 clamp(0.75rem, 3vw, 2rem) 2rem;
 }
 
 h1 {
   margin: 0;
-  font-family: Georgia, serif;
   font-size: clamp(2.5rem, 8vw, 4.25rem);
   line-height: 1;
 }
@@ -49,8 +30,8 @@ h2 {
 section {
   padding: 1rem;
   border: 1px solid var(--line);
-  border-radius: 0.8rem;
-  background: var(--paper);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
 }
 
 .staff {
@@ -66,17 +47,9 @@ section {
 }
 
 button {
-  font: inherit;
-  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
   cursor: pointer;
-}
-
-select:focus-visible,
-button:focus-visible,
-.voice-trim-handle:focus-visible,
-a:focus-visible {
-  outline: 3px solid #184fae;
-  outline-offset: 4px;
 }
 
 .staff-note {
@@ -96,14 +69,14 @@ a:focus-visible {
 .staff-note[aria-pressed="true"],
 .staff-note[data-active] {
   border-color: var(--accent);
-  background: rgb(23 90 70 / 12%);
+  background: color-mix(in srgb, var(--saffron) 18%, transparent);
 }
 
 .rhythm-beat {
   width: 34px;
 }
 
-.staff-note[data-active] {
+.staff-note[data-active]:not(:focus-visible) {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
@@ -113,7 +86,7 @@ a:focus-visible {
   height: 34px;
   border: 2px solid var(--accent);
   border-radius: 50%;
-  background: rgb(23 90 70 / 12%);
+  background: color-mix(in srgb, var(--saffron) 18%, transparent);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -129,22 +102,17 @@ a:focus-visible {
   width: 100%;
   height: 100px;
   padding-top: 50px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--text);
   border-bottom-width: 5px;
   border-radius: 2px 2px 8px 8px;
-  background: var(--paper);
+  background: var(--surface);
+  color: var(--text);
   font-weight: 650;
 }
 
 .piano-key[aria-pressed="true"] {
-  outline: 2px solid var(--accent);
-  outline-offset: -6px;
   background: var(--selected);
-}
-
-.piano-key:focus-visible {
-  outline: 3px solid #184fae;
-  outline-offset: 4px;
+  color: var(--ink);
 }
 
 .pattern-view {
@@ -154,20 +122,23 @@ a:focus-visible {
 pre {
   margin: 0.75rem 0 0;
   padding: 0.5rem;
-  border-radius: 0.3rem;
-  background: #eff4ee;
+  border: 1px solid var(--frame-border);
+  border-radius: var(--radius-panel);
+  background: var(--frame);
+  color: var(--linen);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 mark {
-  color: inherit;
+  color: var(--ink);
   background: var(--selected);
   outline: 1px solid var(--accent);
   border-radius: 2px;
 }
 
 footer {
+  margin-block-start: 1.25rem;
   font-size: 0.875rem;
 }
 
@@ -253,12 +224,6 @@ a {
   width: fit-content;
   max-width: 100%;
   margin: 0.75rem 0;
-}
-
-#question-staff:focus-visible,
-#rhythm-question-staff:focus-visible {
-  outline: 3px solid #184fae;
-  outline-offset: 4px;
 }
 
 #instrument-demo:not(.backstage-activity) h1 { font-size: clamp(1.75rem, 6vw, 3rem); }
@@ -554,7 +519,7 @@ a {
 .voice-trim-selection {
   position: absolute;
   inset: 0 calc(100% - var(--trim-end)) 0 var(--trim-start);
-  box-shadow: 0 0 0 100vmax rgb(244 247 242 / 72%);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ground) 72%, transparent);
 }
 
 .voice-trim-handle {
@@ -587,8 +552,8 @@ a {
   border: 1px solid var(--accent);
   border-radius: 0.4rem;
   background:
-    linear-gradient(var(--paper), var(--paper)) calc(50% - 2px) center / 1px 12px no-repeat,
-    linear-gradient(var(--paper), var(--paper)) calc(50% + 2px) center / 1px 12px no-repeat,
+    linear-gradient(var(--surface), var(--surface)) calc(50% - 2px) center / 1px 12px no-repeat,
+    linear-gradient(var(--surface), var(--surface)) calc(50% + 2px) center / 1px 12px no-repeat,
     var(--accent);
 }
 
@@ -605,9 +570,11 @@ a {
 #tune-code {
   margin: 1rem 0 0.75rem;
   padding: 0.75rem;
-  border-radius: 0.5rem;
-  background: #eef3ef;
-  overflow: auto;
+  border: 1px solid var(--frame-border);
+  border-radius: var(--radius-panel);
+  background: var(--frame);
+  color: var(--linen);
+  overflow-wrap: anywhere;
   font-size: 1rem;
   line-height: 1.65;
 }
@@ -630,7 +597,7 @@ a {
   column-gap: 0.5rem;
 }
 
-.drum-line.is-muted code { color: #52665c; }
+.drum-line.is-muted code { color: var(--code-punctuation); }
 
 .drum-line:has(.drum-line-controls) + .drum-line {
   border-top: 1px solid var(--line);
@@ -670,8 +637,8 @@ a {
 }
 
 .drum-pending {
-  font: 0.875rem ui-monospace, monospace;
-  color: #52665c;
+  font-size: 0.875rem;
+  color: var(--code-punctuation);
 }
 
 .drum-pending .drum-slot { margin-inline-start: 0.35rem; }
@@ -692,7 +659,7 @@ a {
   background: var(--line);
 }
 
-.drum-steps span:nth-child(4n + 1) { background: #92aa9d; }
+.drum-steps span:nth-child(4n + 1) { background: var(--text-soft); }
 .drum-steps span[data-active] { background: var(--accent); }
 
 .drum-controls { margin: 1rem 0 0.5rem; }
@@ -751,7 +718,7 @@ a {
   transform: translate(-50%, -50%);
   border: 2px solid var(--accent);
   border-radius: 50%;
-  box-shadow: 0 0 0 3px rgb(23 90 70 / 26%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--saffron) 26%, transparent);
   pointer-events: none;
 }
 
@@ -760,7 +727,7 @@ a {
   width: 52px;
   height: 52px;
   transform: translate(-50%, -50%);
-  border: 2px dashed #184fae;
+  border: 2px dashed var(--saffron);
   border-radius: 50%;
   pointer-events: none;
 }
@@ -799,5 +766,5 @@ a {
   width: 180px;
   max-width: 100%;
   height: auto;
-  color: var(--ink);
+  color: inherit;
 }

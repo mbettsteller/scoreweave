@@ -1,59 +1,22 @@
-body:has(.backstage-activity:not([hidden])) main {
-  max-width: 64rem;
-}
-
 .backstage-activity {
-  --ink: var(--backstage-ink);
-  --line: var(--backstage-line);
-  --accent: var(--backstage-action);
-  --selected: var(--backstage-action);
-  --paper: var(--backstage-paper);
-  --activity-panel: #202b36;
   padding: clamp(0.75rem, 3vw, 2rem) 0 0;
   border: 0;
   background: transparent;
-  color-scheme: dark;
-}
-
-.backstage-activity:not([hidden]) ~ footer {
-  margin-top: 1.25rem;
 }
 
 .backstage-activity h1 {
-  font: 900 clamp(2.75rem, 7vw, 5rem)/0.95 'Barlow Condensed', sans-serif;
-  letter-spacing: -0.025em;
-  text-transform: uppercase;
-  text-wrap: balance;
+  font-size: clamp(2.25rem, 7vw, 4.25rem);
 }
 
-.backstage-activity button:where(:not(.staff-note, .drum-slot button)) {
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.85rem;
-  border: 1px solid var(--backstage-line);
-  background: transparent;
-}
-
-.backstage-activity button:where([aria-pressed='true'], [aria-checked='true']),
-.backstage-activity button:where(#tune-play, #demo-play, #demo-voice-use, #drum-play, #drum-next) {
-  border-color: var(--backstage-action);
-  color: var(--backstage-action-ink);
-  background: var(--backstage-action);
-}
-
-.backstage-activity button:where(#tune-play, #demo-play, #demo-voice-use, #drum-play, #drum-next) {
-  box-shadow: 4px 4px 0 var(--backstage-shadow);
-  font-weight: 750;
+.backstage-activity button:where([aria-pressed='true'], [aria-checked='true']) {
+  border-color: var(--ink);
+  color: var(--ink);
+  background: var(--saffron);
 }
 
 .backstage-activity button:disabled {
   opacity: 0.55;
   cursor: default;
-}
-
-.backstage-activity :is(button, input, .voice-trim-handle):focus-visible {
-  outline: 3px solid var(--backstage-focus);
-  outline-offset: 3px;
 }
 
 #tune-staff {
@@ -67,8 +30,8 @@ body:has(.backstage-activity:not([hidden])) main {
   position: relative;
   min-width: 0;
   padding-bottom: 3.25rem;
-  border-block: 1px solid var(--backstage-line);
-  background: var(--activity-panel);
+  border-block: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .tune-measure-art svg {
@@ -76,9 +39,9 @@ body:has(.backstage-activity:not([hidden])) main {
 }
 
 #tune .staff-note[aria-pressed='true'] {
-  border-color: var(--backstage-ink);
+  border-color: var(--text);
   color: inherit;
-  background: rgb(242 245 248 / 12%);
+  background: color-mix(in srgb, var(--saffron) 18%, transparent);
 }
 
 #tune .staff-note:focus-visible {
@@ -88,12 +51,12 @@ body:has(.backstage-activity:not([hidden])) main {
 #tune .tune-sounding[data-active] {
   width: 36px;
   height: 36px;
-  border: 4px double var(--backstage-action);
+  border: 4px double var(--saffron);
   box-shadow: none;
 }
 
 #tune .tune-changed {
-  border-color: var(--backstage-line);
+  border-color: var(--line);
 }
 
 #tune .demo-instruments {
@@ -105,13 +68,9 @@ body:has(.backstage-activity:not([hidden])) main {
   margin-block: 1rem 0.5rem;
   padding: 0.75rem 0 0;
   border: 0;
-  border-top: 1px solid var(--backstage-line);
+  border-top: 1px solid var(--line);
   border-radius: 0;
   background: transparent;
-}
-
-#tune-code {
-  background: var(--activity-panel);
 }
 
 #tune-audio-status:empty {
@@ -123,13 +82,13 @@ body:has(.backstage-activity:not([hidden])) main {
 }
 
 #tune-kept button[aria-pressed='true'] svg {
-  color: var(--backstage-action-ink);
+  color: var(--ink);
 }
 
 #instrument-demo.backstage-activity .demo-score-scroll {
   margin-top: 1.25rem;
-  border-block: 1px solid var(--backstage-line);
-  background: var(--activity-panel);
+  border-block: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .backstage-activity :is(#demo-staff-art, #tune-kept) svg {
@@ -148,15 +107,15 @@ body:has(.backstage-activity:not([hidden])) main {
 }
 
 #instrument-demo.backstage-activity .demo-note[data-active] {
-  border-color: var(--backstage-action);
-  background: rgb(142 212 255 / 18%);
+  border-color: var(--saffron);
+  background: color-mix(in srgb, var(--saffron) 18%, transparent);
 }
 
 #instrument-demo.backstage-activity #demo-voice-recording {
   max-width: 34rem;
   padding: 0.75rem;
-  border-block: 1px solid var(--backstage-line);
-  background: var(--activity-panel);
+  border-block: 1px solid var(--line);
+  background: var(--surface);
 }
 
 #instrument-demo.backstage-activity #demo-voice-effects {
@@ -164,11 +123,11 @@ body:has(.backstage-activity:not([hidden])) main {
 }
 
 #instrument-demo.backstage-activity .voice-trim-waveform {
-  background: var(--backstage-paper);
+  background: var(--ground);
 }
 
 #instrument-demo.backstage-activity .voice-trim-selection {
-  box-shadow: 0 0 0 100vmax rgb(20 26 34 / 72%);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ground) 72%, transparent);
 }
 
 #instrument-demo.backstage-activity .demo-singing-keys button {
@@ -176,18 +135,16 @@ body:has(.backstage-activity:not([hidden])) main {
 }
 
 #instrument-demo.backstage-activity .demo-singing-keys button[data-struck] {
-  color: var(--backstage-action-ink);
+  color: var(--ink);
 }
 
 #drum-code {
   overflow: visible;
-  border-radius: 0;
-  border-block: 1px solid var(--backstage-line);
-  background: var(--activity-panel);
 }
 
 #drum-code [data-active] {
-  color: var(--backstage-action-ink);
+  color: var(--ink);
+  background: var(--saffron);
 }
 
 #drum-loop .drum-line {
@@ -200,7 +157,7 @@ body:has(.backstage-activity:not([hidden])) main {
 
 #drum-loop .drum-line.is-muted code,
 #drum-loop .drum-pending {
-  color: var(--backstage-line);
+  color: var(--code-punctuation);
 }
 
 #drum-loop .drum-slot {
@@ -211,17 +168,12 @@ body:has(.backstage-activity:not([hidden])) main {
 #drum-loop .drum-slot button {
   min-width: 2.75rem;
   padding: 0.2rem;
-  border: 1px solid var(--backstage-line);
+  border: 1px solid var(--code-punctuation);
   text-decoration: none;
 }
 
 #drum-loop .drum-slot[data-active] button {
-  border-color: var(--backstage-shadow);
-}
-
-#drum-loop .drum-slot[data-active] button:focus-visible {
-  outline-color: var(--backstage-action-ink);
-  outline-offset: -3px;
+  border-color: var(--navy-line);
 }
 
 #drum-loop .drum-line-controls,
@@ -233,19 +185,19 @@ body:has(.backstage-activity:not([hidden])) main {
 
 #drum-loop .drum-steps span {
   border-radius: 0;
-  background: var(--backstage-shadow);
+  background: var(--navy-line);
 }
 
 #drum-loop .drum-steps span:nth-child(4n + 1) {
-  background: var(--backstage-line);
+  background: var(--line);
 }
 
 #drum-loop .drum-steps span[data-active] {
-  background: var(--backstage-action);
+  background: var(--saffron);
 }
 
 #drum-loop .drum-melody-controls input {
-  accent-color: var(--backstage-action);
+  accent-color: var(--saffron);
 }
 
 #drum-loop :is(.drum-export, #drum-back) {

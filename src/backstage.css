@@ -1,70 +1,3 @@
-@font-face {
-  font-family: 'Barlow Condensed';
-  src: url('./assets/barlow-condensed-black.woff2') format('woff2');
-  font-weight: 900;
-  font-display: swap;
-}
-
-:root {
-  --backstage-paper: #141a22;
-  --backstage-ink: #f2f5f8;
-  --backstage-action: #8ed4ff;
-  --backstage-line: #8899aa;
-  --backstage-action-ink: #102333;
-  --backstage-shadow: #395975;
-  --backstage-focus: #bce6ff;
-}
-
-body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
-  margin: 0;
-  color: var(--backstage-ink);
-  background: var(--backstage-paper);
-  min-height: 100vh;
-
-  & main {
-    max-width: 90.625rem;
-    padding: 0 clamp(1.125rem, 4vw, 4.375rem) 1.75rem;
-  }
-
-  & header {
-    margin: 0;
-    min-height: 3.5rem;
-    display: flex;
-    align-items: center;
-  }
-
-  & .brand {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    margin: 0;
-    color: inherit;
-    font: 900 1.875rem/1 'Barlow Condensed', sans-serif;
-    letter-spacing: -0.035em;
-  }
-
-  & .brand::before {
-    content: '';
-    width: 26px;
-    height: 24px;
-    background: currentColor;
-    clip-path: polygon(0 42%, 12% 42%, 12% 19%, 27% 19%, 27% 50%, 41% 50%, 41% 0, 55% 0, 55% 66%, 72% 66%, 72% 25%, 86% 25%, 86% 48%, 100% 48%, 100% 64%, 89% 64%, 89% 87%, 70% 87%, 70% 78%, 52% 78%, 52% 100%, 38% 100%, 38% 62%, 25% 62%, 25% 43%, 17% 43%, 17% 60%, 0 60%);
-  }
-
-  & footer a {
-    color: inherit;
-  }
-
-  & footer a:focus-visible {
-    outline-color: var(--backstage-focus);
-  }
-
-  @media (max-width: 680px) {
-    & header { min-height: 43px; }
-    & .brand { font-size: 1.625rem; }
-  }
-}
-
 #backstage {
   padding: 0;
   border: 0;
@@ -72,28 +5,11 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   line-height: 1.4;
 }
 
-.backstage-desk {
-  display: grid;
-  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(1.25rem, 4vw, 4.6875rem);
-}
-
-.backstage-art {
-  width: 100%;
-  aspect-ratio: 1.8;
-  max-height: 405px;
-  background: url('./assets/backstage-microphone.webp') center / cover;
-  border-bottom: 5px solid #a7b3bd;
-}
-
 #backstage-heading {
-  max-width: 9ch;
+  max-width: 16ch;
   margin: 0 0 1rem;
-  font: 900 clamp(3.4375rem, 6.6vw, 6.375rem)/0.92 'Barlow Condensed', sans-serif;
-  letter-spacing: -0.028em;
-  text-transform: uppercase;
-  text-wrap: balance;
+  font-size: clamp(2.5rem, 6.6vw, 5rem);
+  line-height: 1;
 }
 
 #backstage-invitation {
@@ -111,11 +27,6 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
 .backstage-primary {
   min-height: 3.125rem;
   padding: 0.625rem 1.5rem;
-  border: 0;
-  color: var(--backstage-action-ink);
-  background: var(--backstage-action);
-  box-shadow: 4px 4px 0 var(--backstage-shadow);
-  font-weight: 750;
 }
 
 #backstage:is([data-phase='idle'], [data-phase='recording']) .backstage-primary::before {
@@ -139,31 +50,15 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   gap: 0.5rem;
 }
 
-.backstage-secondary,
-#backstage-effects button {
-  min-height: 3.125rem;
-  padding: 0.625rem 1rem;
-  border: 1px solid var(--backstage-line);
-  color: inherit;
-  background: transparent;
-}
-
 #backstage-effects button[aria-pressed='true'] {
-  border-color: var(--backstage-action);
-  color: var(--backstage-action-ink);
-  background: var(--backstage-action);
+  border-color: var(--saffron);
+  color: var(--ink);
+  background: var(--saffron);
 }
 
 #backstage-marimba {
   min-height: 2.75rem;
   margin-top: 0.25rem;
-  padding: 0;
-  border: 0;
-  color: inherit;
-  background: transparent;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
 }
 
 #backstage-marimba[aria-disabled='true'] {
@@ -174,16 +69,11 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   min-width: 0;
   max-width: 100%;
   margin: 0.5rem 0 0;
-  border-color: var(--backstage-line);
+  border-color: var(--line);
 }
 
 #backstage-drums input {
-  accent-color: var(--backstage-action);
-}
-
-#backstage-drums input:focus-visible {
-  outline: 2px solid var(--backstage-focus);
-  outline-offset: 2px;
+  accent-color: var(--saffron);
 }
 
 #backstage-status {
@@ -194,20 +84,15 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   margin: 0;
 }
 
-#backstage button:focus-visible {
-  outline-color: var(--backstage-focus);
-}
-
 .backstage-sheet {
   margin-top: 1.5rem;
   padding-top: 0.75rem;
-  border-top: 1px solid var(--backstage-line);
+  border-top: 1px solid var(--line);
 }
 
 #backstage-score-heading {
-  font: 900 clamp(1.375rem, 3vw, 2.125rem)/1.1 'Barlow Condensed', sans-serif;
-  letter-spacing: 0.025em;
-  text-transform: uppercase;
+  font-size: clamp(1.375rem, 3vw, 2.125rem);
+  line-height: 1.1;
 }
 
 #backstage-score {
@@ -235,7 +120,7 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
 }
 
 .backstage-note[data-active], .backstage-pitch[data-active] {
-  color: var(--backstage-action);
+  color: var(--saffron);
 }
 
 .backstage-note > path, .backstage-note .vf-stem {
@@ -252,12 +137,12 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
 
 .backstage-beats i {
   height: 6px;
-  background: var(--backstage-line);
+  background: var(--line);
   opacity: 0.5;
 }
 
 .backstage-beats i[data-active] {
-  background: var(--backstage-action);
+  background: var(--saffron);
   opacity: 1;
 }
 
@@ -267,24 +152,14 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   gap: 0.5rem;
   margin: 1.5rem 0;
   padding-top: 0.8rem;
-  border-top: 1px solid var(--backstage-line);
+  border-top: 1px solid var(--line);
 }
 
 #backstage-activities button {
   padding: 0.625rem 0.75rem;
-  border: 1px solid var(--backstage-line);
-  background: transparent;
 }
 
 @media (max-width: 680px) {
-  .backstage-desk { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .backstage-art {
-    width: calc(100% + 2.25rem);
-    height: clamp(155px, 49vw, 245px);
-    margin-inline: -1.125rem;
-    border-bottom-width: 4px;
-  }
-  .backstage-panel { padding-top: 1.0625rem; }
   #backstage-heading {
     max-width: 13ch;
     margin-bottom: 0.625rem;
@@ -313,8 +188,8 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
 }
 
 .backstage-beat[aria-pressed='true'] {
-  border-color: var(--backstage-line);
-  background: rgb(142 212 255 / 10%);
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--saffron) 18%, transparent);
 }
 
 .backstage-score-controls:not([hidden]) {
@@ -335,9 +210,6 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
   min-width: 44px;
   min-height: 44px;
   padding: 0.375rem 0.75rem;
-  border: 1px solid var(--backstage-line);
-  color: inherit;
-  background: transparent;
   font-weight: 650;
 }
 
@@ -346,7 +218,7 @@ body:is([data-view='backstage'], :has(.backstage-activity:not([hidden]))) {
 }
 
 @media (hover: hover) {
-  .backstage-beat:hover { border-color: var(--backstage-line); }
+  .backstage-beat:hover { border-color: var(--line); }
 }
 
 @media (max-width: 680px) {

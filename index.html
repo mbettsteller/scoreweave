@@ -9,19 +9,18 @@
   </head>
   <body>
     <main>
-      <header>
+      <header class="loom-header">
         <p class="brand">ScoreWeave</p>
-        <h1 id="pitch-heading" tabindex="-1" hidden>C-major phrase</h1>
       </header>
+      <h1 id="pitch-heading" tabindex="-1" hidden>C-major phrase</h1>
 
       <section id="backstage" aria-labelledby="backstage-heading" hidden>
         <div class="backstage-desk">
-          <div class="backstage-art" aria-hidden="true"></div>
           <div class="backstage-panel">
             <h1 id="backstage-heading" tabindex="-1"></h1>
             <p id="backstage-invitation"></p>
             <div class="backstage-transport">
-              <button id="backstage-primary" class="backstage-primary" type="button"></button>
+              <button id="backstage-primary" class="backstage-primary loom-primary" type="button"></button>
               <div id="backstage-effects" role="group" hidden></div>
               <button id="backstage-retake" class="backstage-secondary" type="button" hidden></button>
             </div>
@@ -65,7 +64,7 @@
             <pre><code id="pattern"></code></pre>
           </section>
         </div>
-        <p><button type="button" id="play">Play phrase</button> <button type="button" id="stop">Stop</button>
+        <p><button type="button" id="play" class="loom-play">Play phrase</button> <button type="button" id="stop">Stop</button>
           <label>Tempo <select id="tempo">
             <option value="60">60 BPM</option>
             <option value="90">90 BPM</option>
@@ -82,7 +81,7 @@
         <div id="question-staff" role="img" tabindex="0"></div>
         <form id="answer-form">
           <label><span id="answer-label"></span> <select id="answer" required></select></label>
-          <button id="submit-answer"></button>
+          <button id="submit-answer" class="loom-primary"></button>
         </form>
         <p>
           <span id="practice-score"></span>
@@ -95,7 +94,7 @@
         <h1 id="rhythm-heading" tabindex="-1"></h1>
         <div id="rhythm-demonstration">
           <p id="rhythm-instruction"></p>
-          <p id="rhythm-preview"><button id="play-measure" type="button"></button> <button id="stop-measure" type="button"></button></p>
+          <p id="rhythm-preview"><button id="play-measure" class="loom-play" type="button"></button> <button id="stop-measure" type="button"></button></p>
           <div class="rhythm-score-scroll">
             <div id="rhythm-staff" class="staff">
               <div id="rhythm-staff-art" role="img"></div>
@@ -107,7 +106,7 @@
               <div id="rhythm-prediction-choices"></div>
             </fieldset>
             <p id="rhythm-swap-actions">
-              <button id="listen-to-swap" type="submit"></button>
+              <button id="listen-to-swap" class="loom-primary" type="submit"></button>
               <button id="reset-rhythm-attempt" type="button"></button>
             </p>
           </form>
@@ -166,7 +165,7 @@
           </div>
         </div>
         <div id="demo-playback-controls">
-          <p><button id="demo-play" type="button"></button> <button id="demo-stop" type="button"></button></p>
+          <p><button id="demo-play" class="loom-play" type="button"></button> <button id="demo-stop" type="button"></button></p>
           <fieldset class="demo-instruments">
             <legend id="demo-instrument-label"></legend>
             <label><input id="demo-piano" type="radio" name="demo-instrument" checked> <span></span></label>
@@ -206,7 +205,7 @@
               </div>
               <div id="demo-voice-effects" role="group"></div>
               <button id="demo-voice-again" type="button"></button>
-              <button id="demo-voice-use" type="button"></button>
+              <button id="demo-voice-use" class="loom-primary" type="button"></button>
             </div>
           </div>
           <p id="demo-microphone-status" role="status"></p>
@@ -235,11 +234,11 @@
         <div class="drum-steps" role="img"></div>
         <div id="drum-guide">
           <p id="drum-explanation" role="status"></p>
-          <button id="drum-next" type="button"></button>
+          <button id="drum-next" class="loom-primary" type="button"></button>
           <button id="drum-skip" type="button"></button>
         </div>
         <div class="drum-controls">
-          <button id="drum-play" type="button"></button>
+          <button id="drum-play" class="loom-play" type="button"></button>
           <button id="drum-stop" type="button"></button>
         </div>
         <div class="drum-melody-controls">
@@ -284,7 +283,7 @@
           <p id="tune-note-status" class="visually-hidden" role="status"></p>
         </div>
         <div class="tune-actions">
-          <button id="tune-play" type="button"></button>
+          <button id="tune-play" class="loom-play" type="button"></button>
           <button id="tune-stop" type="button"></button>
           <button id="tune-before" type="button" aria-pressed="false" hidden></button>
           <button id="tune-after" type="button" aria-pressed="false" hidden></button>
