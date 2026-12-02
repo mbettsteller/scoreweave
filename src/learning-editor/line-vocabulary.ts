@@ -1,3 +1,4 @@
+import type { Text } from '@codemirror/state';
 import { mini2ast } from '@strudel/mini';
 import { parse, tokenizer, type Expression, type Token } from 'acorn';
 import { readPitch } from '../staff-band/reading';
@@ -195,4 +196,9 @@ export function roomChange(block: LineBlock): TextChange | undefined {
   if (block.numbers.some(number => number.role === 'room')) return;
   const at = block.staff?.from ?? block.end;
   return { from: at, to: at, insert: '.room(0.5)' };
+}
+
+export function appendLineChange(doc: Text, newLine: string): TextChange {
+  const insert = `${doc.line(doc.lines).length ? '\n' : ''}${newLine}`;
+  return { from: doc.length, to: doc.length, insert };
 }

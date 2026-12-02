@@ -64,6 +64,14 @@ export const de = {
       staffOff: 'Notenband ausschalten',
       addEffect: 'Effekt hinzufügen',
       line: (kind: string, number: number) => `${kind}, Zeile ${number}`,
+      suggestions: {
+        preview: (name: string) => `${name} abspielen`,
+        take: 'Übernehmen',
+        bass: { name: 'Bass', explanation: 'Eine neue Basszeile folgt den Tönen der Melodie Takt für Takt.' },
+        hiHats: { name: 'Hi-Hats', explanation: 'Eine neue Hi-Hat-Zeile gibt dem Schlagzeug einen gleichmäßigen Puls.' },
+        ducking: { name: 'Absenken', explanation: 'Die Melodie wird bei jedem Schlag der Bassdrum kurz leiser.' },
+        transposition: { name: 'Transponieren', explanation: 'Die Melodie rückt einen Halbton nach oben.' },
+      },
       drumPattern: (number: number) => `Trommelmuster, Zeile ${number}`,
       numbers: {
         mult: 'Wiederholung',

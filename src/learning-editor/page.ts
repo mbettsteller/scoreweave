@@ -39,7 +39,9 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const drumRevisions = new WeakMap<LearningEvaluation, DrumStripSource[]>();
   const sourceRevisions = new Map<LearningEvaluation, CodeLocations>();
   let editor: ReturnType<typeof createCodeEditor> | undefined;
-  const blocks = setupBlocks(page, frame, labels.blocks, () => editor?.view);
+  const blocks = setupBlocks(page, frame, labels.blocks, () => editor?.view, result => {
+    void previewSuggestion(result);
+  });
   let latest: LearningEvaluation | undefined;
   let visible: LearningEvaluation | undefined;
   let pending: number | undefined;
@@ -204,16 +206,38 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     player.stop();
   }
 
+  function flushEvaluation() {
+    if (pending === undefined || !editor) return;
+    window.clearTimeout(pending);
+    pending = undefined;
+    evaluate(editor.view.state.doc.toString());
+  }
+
+  async function previewSuggestion(result: LearningEvaluation) {
+    flushEvaluation();
+    const request = playing ? transportRequest : ++transportRequest;
+    playing = true;
+    play.textContent = copy.instrumentDemo.stop;
+    try {
+      await player.previewSuggestion(result, () => {
+        if (request !== transportRequest) return;
+        playing = false;
+        play.textContent = copy.instrumentDemo.play;
+      });
+    } catch (error) {
+      if (request !== transportRequest) return;
+      stop();
+      status.textContent = copy.instrumentDemo.audioError;
+      console.error('Suggestion playback failed', error);
+    }
+  }
+
   play.addEventListener('click', async () => {
     if (playing) {
       stop();
       return;
     }
-    if (pending !== undefined && editor) {
-      window.clearTimeout(pending);
-      pending = undefined;
-      evaluate(editor.view.state.doc.toString());
-    }
+    flushEvaluation();
     const request = ++transportRequest;
     status.textContent = '';
     playing = true;

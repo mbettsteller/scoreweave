@@ -63,6 +63,14 @@ export const en = {
       staffOff: 'Turn Staff Band off',
       addEffect: 'Add effect',
       line: (kind: string, number: number) => `${kind}, line ${number}`,
+      suggestions: {
+        preview: (name: string) => `Play ${name}`,
+        take: 'Take it',
+        bass: { name: 'Bass', explanation: 'A new bass line follows the melody’s notes one measure at a time.' },
+        hiHats: { name: 'Hi-Hats', explanation: 'A new hi-hat line gives the drums a steady pulse.' },
+        ducking: { name: 'Ducking', explanation: 'The melody gets quieter each time the kick plays.' },
+        transposition: { name: 'Transposition', explanation: 'The melody moves up one semitone.' },
+      },
       drumPattern: (number: number) => `Drum pattern, line ${number}`,
       numbers: {
         mult: 'Repeat',

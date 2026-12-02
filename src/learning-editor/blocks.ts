@@ -1,8 +1,10 @@
 import { isolateHistory } from '@codemirror/commands';
-import { MapMode, RangeSet, StateEffect, StateField, type Line, type Text } from '@codemirror/state';
+import { MapMode, RangeSet, StateEffect, StateField, type ChangeSet, type Line, type Text } from '@codemirror/state';
 import { Decoration, EditorView, GutterMarker, gutter } from '@codemirror/view';
 import type { en } from '../locales/en';
-import { blockTemplates, parseLine, roomChange, type LineKind, type NumberField, type TextChange, type TextField } from './line-vocabulary';
+import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
+import { appendLineChange, blockTemplates, parseLine, roomChange, type LineBlock, type LineKind, type NumberField, type TextChange, type TextField } from './line-vocabulary';
+import { bassSuggestion, suggestionsForLine, type SuggestionKind } from './suggestions';
 import './blocks.css';
 
 type Labels = typeof en.learningEditor.blocks;
@@ -26,10 +28,19 @@ function applyChange(view: EditorView, change: TextChange, line?: Line) {
   });
 }
 
-export function setupBlocks(page: HTMLElement, frame: HTMLElement, labels: Labels, getView: () => EditorView | undefined) {
+export function setupBlocks(
+  page: HTMLElement,
+  frame: HTMLElement,
+  labels: Labels,
+  getView: () => EditorView | undefined,
+  preview: (result: LearningEvaluation) => void,
+) {
   const layout = document.createElement('div');
   layout.className = 'learning-block-layout';
-  frame.before(layout);
+  const explanation = document.createElement('p');
+  explanation.className = 'learning-suggestion-explanation';
+  explanation.setAttribute('role', 'status');
+  frame.before(explanation, layout);
   const panel = document.createElement('aside');
   panel.className = 'learning-block-panel';
   panel.id = 'learning-block-panel';
@@ -55,6 +66,18 @@ export function setupBlocks(page: HTMLElement, frame: HTMLElement, labels: Label
       return position === undefined ? undefined : transaction.changes.mapPos(position, 1, MapMode.TrackDel) ?? undefined;
     },
   });
+
+  type Feedback = { kind: SuggestionKind; marks: RangeSet<Decoration> };
+  const showSuggestion = StateEffect.define<Feedback>();
+  const suggestionFeedback = StateField.define<Feedback | undefined>({
+    create: () => undefined,
+    update(feedback, transaction) {
+      for (const effect of transaction.effects) if (effect.is(showSuggestion)) return effect.value;
+      return transaction.docChanged ? undefined : feedback;
+    },
+    provide: field => EditorView.decorations.from(field, feedback => feedback?.marks ?? Decoration.none),
+  });
+  const changedSpot = Decoration.mark({ class: 'learning-suggestion-change' });
 
   class BlockChip extends GutterMarker {
     constructor(readonly line: number, readonly kind: LineKind, readonly color: string, readonly expanded: boolean) { super(); }
@@ -117,19 +140,21 @@ export function setupBlocks(page: HTMLElement, frame: HTMLElement, labels: Label
     return patch;
   }
 
+  function appendLine(view: EditorView, newLine: string) {
+    const change = appendLineChange(view.state.doc, newLine);
+    view.dispatch({
+      changes: change,
+      selection: { anchor: change.from + change.insert.length },
+      effects: selectBlock.of(undefined),
+      annotations: isolateHistory.of('full'),
+      scrollIntoView: true,
+    });
+  }
+
   for (const kind of ['melody', 'drum'] as const) {
     addPatch(labels[kind], kind, () => {
       const view = getView();
-      if (!view) return;
-      const { doc } = view.state;
-      const insert = `${doc.line(doc.lines).length ? '\n' : ''}${blockTemplates[kind]}`;
-      view.dispatch({
-        changes: { from: doc.length, insert },
-        selection: { anchor: doc.length + insert.length },
-        effects: selectBlock.of(undefined),
-        annotations: isolateHistory.of('full'),
-        scrollIntoView: true,
-      });
+      if (view) appendLine(view, blockTemplates[kind]);
     });
   }
 
@@ -141,6 +166,13 @@ export function setupBlocks(page: HTMLElement, frame: HTMLElement, labels: Label
     const view = getView();
     if (!view) return;
     addRoom(view, currentLine(view));
+  });
+
+  addPatch(labels.bass, 'bass', () => {
+    const view = getView();
+    if (!view) return;
+    const result = evaluateLearningCode(view.state.doc.toString());
+    if (result.ok) appendLine(view, bassSuggestion(result, currentLine(view).number));
   });
 
   function updateEffect(view: EditorView) {
@@ -218,8 +250,52 @@ export function setupBlocks(page: HTMLElement, frame: HTMLElement, labels: Label
     });
   }
 
+  function takeSuggestion(view: EditorView, kind: SuggestionKind, changes: ChangeSet, line: Line) {
+    const marks: ReturnType<typeof changedSpot.range>[] = [];
+    let last = 0;
+    changes.iterChanges((_from, _to, from, to, inserted) => {
+      last = to;
+      const start = from + (inserted.toString().startsWith('\n') ? 1 : 0);
+      if (start < to) marks.push(changedSpot.range(start, to));
+    });
+    const anchor = kind === 'bass' || kind === 'hiHats' ? last : changes.mapPos(line.from);
+    view.dispatch({
+      changes,
+      selection: { anchor },
+      effects: [selectBlock.of(undefined), showSuggestion.of({ kind, marks: Decoration.set(marks) })],
+      annotations: isolateHistory.of('full'),
+      scrollIntoView: true,
+    });
+    const changedLine = view.state.doc.lineAt(anchor).number;
+    frame.querySelector<HTMLButtonElement>(`.learning-block-chip[data-line="${changedLine}"]`)?.focus({ preventScroll: true });
+  }
+
+  function renderSuggestions(view: EditorView, line: Line, block: LineBlock) {
+    const doc = view.state.doc;
+    const result = evaluateLearningCode(doc.toString());
+    if (!result.ok) return;
+    const suggestions = suggestionsForLine(doc, result, line, block);
+    if (!suggestions.length) return;
+    const options = document.createElement('div');
+    options.className = 'learning-suggestions';
+    for (const suggestion of suggestions) {
+      const copy = labels.suggestions[suggestion.kind];
+      const option = document.createElement('article');
+      option.setAttribute('aria-label', copy.name);
+      const name = document.createElement('span');
+      name.textContent = copy.name;
+      const hear = button('▶', () => preview(suggestion.audition));
+      hear.setAttribute('aria-label', labels.suggestions.preview(copy.name));
+      option.append(name, hear, button(labels.suggestions.take, () => takeSuggestion(view, suggestion.kind, suggestion.changes, line)));
+      options.append(option);
+    }
+    panel.append(options);
+  }
+
   function render(view: EditorView) {
     updateEffect(view);
+    const feedback = view.state.field(suggestionFeedback);
+    explanation.textContent = feedback ? labels.suggestions[feedback.kind].explanation : '';
     const selection = view.state.field(selectedLine);
     const line = selection === undefined ? undefined : view.state.doc.lineAt(selection);
     const block = line && parseLine(line.text);
@@ -256,6 +332,7 @@ export function setupBlocks(page: HTMLElement, frame: HTMLElement, labels: Label
         }));
       }
       panel.append(fields);
+      if (block.kind === 'melody' || block.kind === 'drum') renderSuggestions(view, line, block);
       footer.prepend(button(labels.addEffect, () => addRoom(view, line)));
     }
     panel.append(footer);
@@ -274,6 +351,7 @@ export function setupBlocks(page: HTMLElement, frame: HTMLElement, labels: Label
 
   const extensions = [
     selectedLine,
+    suggestionFeedback,
     chips,
     gutter({ class: 'learning-block-gutter', markers: view => view.state.field(chips) }),
     EditorView.decorations.compute([chips], state => {
@@ -312,5 +390,5 @@ export function setupBlocks(page: HTMLElement, frame: HTMLElement, labels: Label
     render(view);
   }
 
-  return { extensions, attach, close: () => { panel.hidden = true; panel.replaceChildren(); } };
+  return { extensions, attach, close: () => { panel.hidden = true; panel.replaceChildren(); explanation.textContent = ''; } };
 }

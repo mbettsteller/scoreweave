@@ -163,3 +163,32 @@
     border-end-end-radius: 0;
   }
 }
+
+.learning-suggestion-explanation {
+  margin: 0 0 0.6rem;
+}
+
+.learning-suggestion-explanation:empty {
+  margin: 0;
+}
+
+.learning-suggestions {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.learning-suggestions article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.learning-suggestions article > span {
+  overflow-wrap: anywhere;
+}
+
+.learning-suggestion-change {
+  text-decoration: underline 2px var(--teal-on-ink);
+  text-underline-offset: 0.2em;
+}

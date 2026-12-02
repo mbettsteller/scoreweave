@@ -14,7 +14,8 @@ const exampleFade = 0.04;
 const duckLevel = 0.25;
 
 type AudioGroup = ReturnType<typeof createEditorAudioGroup>;
-type Revision = { time: number; cycle: number; result: LearningEvaluation };
+type Revision = { time: number; cycle: number; result: LearningEvaluation; audition?: LearningEvaluation };
+type SuggestionPreview = { result: LearningEvaluation; finished: () => void };
 export type EditorOutput = { cycle: number; result: LearningEvaluation; locations: NonNullable<Hap['context']['locations']> };
 
 function cycleAt(revision: Revision, time: number) {
@@ -26,7 +27,7 @@ function timeAt(revision: Revision, cycle: number) {
 }
 
 function scheduleEvents(group: AudioGroup, revision: Revision, from: number, to: number) {
-  const { result } = revision;
+  const result = revision.audition ?? revision.result;
   try {
     const onsets = result.patterns.flatMap(({ pattern }) => pattern
       .queryArc(cycleAt(revision, from), cycleAt(revision, to), { _cps: result.cps })
@@ -48,7 +49,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
   let generation = 0;
   let previewRequest = 0;
   let latest: LearningEvaluation | undefined;
-  let replaceWhilePlaying: ((result: LearningEvaluation) => number) | undefined;
+  let replaceWhilePlaying: ((result: LearningEvaluation, audition?: LearningEvaluation) => number) | undefined;
   let dispose: (() => void) | undefined;
   let stopExample: (() => void) | undefined;
   let music: AudioGroup | undefined;
@@ -85,7 +86,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     return replaceWhilePlaying?.(result);
   }
 
-  async function play() {
+  async function play(initial?: SuggestionPreview) {
     stop();
     const current = generation;
     const context = getAudioContext();
@@ -97,20 +98,26 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     }
     if (current !== generation || !latest) return;
     const start = context.currentTime + attackLead;
-    const revisions: Revision[] = [{ time: start, cycle: 0, result: latest }];
+    const revisions: Revision[] = [{ time: start, cycle: 0, result: latest, audition: initial?.result }];
+    let end = initial ? start + 2 / latest.cps : Infinity;
     let scheduledThrough = start;
     let frame = 0;
     const group = createEditorAudioGroup(context, mix(context), 'music');
     music = group;
 
+    function revisionIndexAt(time: number) {
+      const next = revisions.findIndex(revision => revision.time > time);
+      return next === -1 ? revisions.length - 1 : Math.max(0, next - 1);
+    }
+
     function schedule() {
       const now = context.currentTime;
-      const horizon = now + lookAhead;
+      const horizon = Math.min(now + lookAhead, end);
       if (scheduledThrough < now + renderGuard) scheduledThrough = now + renderGuard;
       while (scheduledThrough < horizon) {
-        const next = revisions.findIndex(revision => revision.time > scheduledThrough);
-        const revision = revisions[next < 0 ? revisions.length - 1 : next - 1];
-        const until = Math.min(horizon, revisions[next]?.time ?? Infinity);
+        const index = revisionIndexAt(scheduledThrough);
+        const revision = revisions[index];
+        const until = Math.min(horizon, revisions[index + 1]?.time ?? Infinity);
         scheduleEvents(group, revision, scheduledThrough, until);
         scheduledThrough = until;
       }
@@ -119,6 +126,11 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     const readOutputTime = createOutputClock(context);
     function followOutput() {
       const now = readOutputTime();
+      if (initial && now !== undefined && now >= end) {
+        stop();
+        initial.finished();
+        return;
+      }
       if (now !== undefined && now >= start - cycleTolerance) {
         while (revisions[1]?.time <= now) revisions.shift();
         const revision = revisions[0];
@@ -137,15 +149,19 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
       frame = requestAnimationFrame(followOutput);
     }
 
-    replaceWhilePlaying = result => {
-      const last = revisions.at(-1)!;
-      if (scheduledThrough <= last.time) {
-        last.result = result;
-        return last.cycle;
-      }
+    replaceWhilePlaying = (result, audition) => {
       const boundary = Math.max(scheduledThrough, context.currentTime + renderGuard);
-      const cycle = Math.ceil(cycleAt(last, boundary) - cycleTolerance);
-      revisions.push({ cycle, time: timeAt(last, cycle), result });
+      const anchor = revisions[revisionIndexAt(boundary)];
+      const cycle = Math.ceil(cycleAt(anchor, boundary) - cycleTolerance);
+      const time = timeAt(anchor, cycle);
+      const pending = revisions.findIndex(revision => revision.time >= time);
+      if (pending !== -1) revisions.length = pending;
+      revisions.push({ cycle, time, result, audition });
+      if (audition) {
+        const resume = time + 2 / result.cps;
+        revisions.push({ cycle: cycle + 2, time: resume, result });
+        if (initial) end = resume;
+      }
       return cycle;
     };
 
@@ -213,5 +229,11 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     tick();
   }
 
-  return { play, preview, replace, stop };
+  async function previewSuggestion(result: LearningEvaluation, finished: () => void) {
+    if (!latest) return;
+    if (replaceWhilePlaying) replaceWhilePlaying(latest, result);
+    else await play({ result, finished });
+  }
+
+  return { play, preview, previewSuggestion, replace, stop };
 }

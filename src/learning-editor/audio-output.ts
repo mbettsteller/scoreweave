@@ -2,11 +2,12 @@ import type { Hap } from '@strudel/core';
 import { getSuperdoughAudioController, webaudioOutput } from '@strudel/webaudio';
 import { createEditorVoiceScope, editorImpulseResponse, editorSoundOutputName } from './sounds';
 
-const orbitCount = 16;
+export const editorOrbitCount = 16;
+export const defaultEditorOrbit = 1;
 let nextOrbit = 64;
 
-function logicalOrbit(value: unknown) {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < orbitCount ? value : 1;
+export function editorLogicalOrbit(value: unknown) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < editorOrbitCount ? value : defaultEditorOrbit;
 }
 
 // Each group owns its voices and dry/wet orbits. This lets it close
@@ -19,7 +20,7 @@ export function createEditorAudioGroup(context: AudioContext, output: GainNode, 
   const voices = createEditorVoiceScope(context);
 
   function route(logical: unknown) {
-    const id = logicalOrbit(logical);
+    const id = editorLogicalOrbit(logical);
     const existing = orbits.get(id);
     if (existing !== undefined) return existing;
     const physical = nextOrbit++;
