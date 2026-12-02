@@ -289,7 +289,7 @@ label.loom-choice input {
   left: 50%;
   border: 2px dashed var(--saffron);
   border-radius: 50%;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent);
+  box-shadow: 0 0 0 1px var(--thread-drums);
   transform: translate(-50%, -50%);
   pointer-events: none;
   content: '';
@@ -322,6 +322,14 @@ label.loom-choice input {
   transform: translate(-50%, -50%);
   pointer-events: none;
   content: '';
+}
+
+.staff-note[data-active][data-rest]::after {
+  top: calc(50% + 20px);
+  width: 20px;
+  height: 3px;
+  border: 0;
+  border-radius: 2px;
 }
 
 .loom-staff-knot {

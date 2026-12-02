@@ -57,6 +57,7 @@ export function setupPitchChange(
       const rest = document.createElement('span');
       rest.className = 'staff-note rhythm-beat';
       rest.dataset.beat = String(beat + 1);
+      rest.setAttribute('data-rest', '');
       staff.append(rest);
       return rest;
     }

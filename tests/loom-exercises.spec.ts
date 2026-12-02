@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { expectReadableText } from './loom-assertions';
+import { expectReadableText, expectTouchTargets } from './loom-assertions';
 import { gotoInstrumentDemo, gotoPitchLesson } from './navigation';
 
 const screens = [
@@ -17,15 +17,6 @@ async function expectSwatch(choice: Locator) {
   expect(await choice.evaluate(element => getComputedStyle(element, '::before').backgroundImage))
     .toContain('repeating-conic-gradient');
   await expectReadableText(choice);
-}
-
-async function expectTargetSizes(controls: Locator) {
-  for (const control of await controls.all()) {
-    const box = (await control.boundingBox())!;
-    const name = await control.evaluate(element => element.getAttribute('aria-label') || element.textContent?.trim());
-    expect(box.width, name).toBeGreaterThanOrEqual(43.99);
-    expect(box.height, name).toBeGreaterThanOrEqual(43.99);
-  }
 }
 
 async function expectPanelFit(view: Locator) {
@@ -102,8 +93,8 @@ for (const screen of screens) {
         const staff = tune.getByRole('group', { name: /^(Two measures in 4\/4|Zwei Takte im Viervierteltakt)$/ });
         await expectLayout(staff, tune.getByRole('group', { name: 'Instrument', exact: true }), screen.hasTouch);
         // Staff Band audition targets follow its separate engraving geometry.
-        await expectTargetSizes(tune.locator('button:visible:not(.staff-band button)'));
-        await expectTargetSizes(tune.getByRole('radio').locator('..'));
+        await expectTouchTargets(tune.locator('button:visible:not(.staff-band-note)'));
+        await expectTouchTargets(tune.getByRole('radio').locator('..'));
         await expectReadableText(tune.getByRole('heading', { level: 1 }));
         await expectReadableText(tune.getByRole('button', { name: /^(Copy code|Code kopieren)$/ }));
         await expectPanelFit(tune);
@@ -118,7 +109,7 @@ for (const screen of screens) {
         const keys = piano.getByRole('button');
         await expect(keys).toHaveCount(8);
         await expect(staff.getByRole('button')).toHaveCount(8);
-        await expectTargetSizes(lesson.getByRole('button').or(lesson.getByRole('combobox')));
+        await expectTouchTargets(lesson.getByRole('button').or(lesson.getByRole('combobox')));
         await expectLayout(staff, piano, screen.hasTouch);
 
         const key = keys.first();
@@ -141,7 +132,7 @@ for (const screen of screens) {
         const practice = page.getByRole('region', { name: /^(Name this note|Wie heißt diese Note\?)$/ });
         const answer = practice.getByRole('combobox');
         await expect(answer).toBeVisible();
-        await expectTargetSizes(practice.getByRole('button').or(answer));
+        await expectTouchTargets(practice.getByRole('button').or(answer));
         await expectReadableText(answer);
         await expectPanelFit(practice);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(screen.viewport.width);
@@ -162,8 +153,8 @@ for (const screen of screens) {
         await expectReadableText(rhythm.getByRole('heading', { level: 1 }));
         await expectReadableText(rhythm.locator('#rhythm-instruction'));
         await expectReadableText(rhythm.getByRole('button', { name: /^(Listen and compare|Anhören und vergleichen)$/ }));
-        await expectTargetSizes(rhythm.getByRole('button').and(rhythm.locator(':visible')));
-        await expectTargetSizes(rhythm.getByRole('checkbox').locator('..'));
+        await expectTouchTargets(rhythm.getByRole('button').and(rhythm.locator(':visible')));
+        await expectTouchTargets(rhythm.getByRole('checkbox').locator('..'));
         const pitchChange = rhythm.getByRole('region', { name: /^(Pitch change|Tonhöhe ändern)$/ });
         await expectLayout(pattern, pitchChange, screen.hasTouch);
         await expectPanelFit(rhythm);
@@ -171,7 +162,7 @@ for (const screen of screens) {
         const practice = rhythm.getByRole('region', { name: /^(Identify the symbol|Bestimme das Zeichen)$/ });
         const answer = practice.getByRole('button', { name: /^(Quarter note|Viertelnote)$/ });
         await expect(answer).toBeVisible();
-        await expectTargetSizes(practice.getByRole('button'));
+        await expectTouchTargets(practice.getByRole('button'));
         await expectReadableText(answer);
         await expectPanelFit(practice);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(screen.viewport.width);
@@ -185,7 +176,7 @@ for (const screen of screens) {
         const answers = detour.getByRole('group', { name: /^(Your answer|Deine Antwort)$/ });
         const notes = answers.getByRole('button');
         await expect(notes).toHaveCount(7);
-        await expectTargetSizes(detour.getByRole('button'));
+        await expectTouchTargets(detour.getByRole('button'));
         await expectLayout(detour.locator('.demo-score-scroll'), answers, screen.hasTouch);
         await expectReadableText(detour.getByRole('heading'));
         await expectReadableText(notes.first());

@@ -61,8 +61,17 @@ function drawMeasures(
   });
 }
 
-export function observeStaffViewport(viewport: HTMLElement, layout: () => void) {
+export function observeStaffWidth(viewport: HTMLElement, draw: (width: number) => void) {
+  let previousWidth = 0;
   let pending = false;
+
+  function layout() {
+    const width = Math.floor(viewport.getBoundingClientRect().width);
+    if (width <= 2 * systemMargin || width === previousWidth) return;
+    previousWidth = width;
+    draw(width);
+  }
+
   new ResizeObserver(() => {
     if (pending) return;
     pending = true;
@@ -72,15 +81,12 @@ export function observeStaffViewport(viewport: HTMLElement, layout: () => void) 
       layout();
     });
   }).observe(viewport);
+  return layout;
 }
 
 export async function drawStaff(container: HTMLDivElement, controls: HTMLButtonElement[], viewport: HTMLElement) {
   await document.fonts.ready;
-  let previousWidth = 0;
-  observeStaffViewport(viewport, () => {
-    const available = Math.floor(viewport.getBoundingClientRect().width);
-    if (available <= 2 * systemMargin || available === previousWidth) return;
-    previousWidth = available;
+  observeStaffWidth(viewport, available => {
     const positions = drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), 290, available);
     positions.forEach(({ x, y }, index) => {
       const control = controls[index];

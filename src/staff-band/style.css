@@ -72,8 +72,8 @@
   position: relative;
   left: clamp(0px, calc(var(--mark-x) - 5rem), max(0px, calc(100% - 10rem)));
   width: min(100%, 10rem);
-  min-width: 0;
-  min-height: 0;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0.25rem 0.4rem;
   border: 0;
   border-radius: 0.375rem;

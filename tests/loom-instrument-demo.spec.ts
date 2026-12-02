@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
-import { expectReadableText } from './loom-assertions';
+import { expectReadableText, expectTouchTargets } from './loom-assertions';
 import { gotoInstrumentDemo } from './navigation';
 import { installVoiceMicrophone } from './voice-microphone';
 
@@ -14,13 +14,8 @@ const demoName = /^(Instrument demo|Instrumenten-Demo)$/;
 const pianoName = /^(Piano|Klavier)$/;
 
 async function expectReadableTargets(controls: Locator) {
-  for (const control of await controls.all()) {
-    const { width, height } = (await control.boundingBox())!;
-    const label = await control.evaluate(element => element.getAttribute('aria-label') || element.textContent?.trim());
-    expect(width, label).toBeGreaterThanOrEqual(44);
-    expect(height, label).toBeGreaterThanOrEqual(44);
-    await expectReadableText(control);
-  }
+  await expectTouchTargets(controls);
+  for (const control of await controls.all()) await expectReadableText(control);
 }
 
 async function expectDemoFit(demo: Locator, width: number) {
