@@ -171,9 +171,10 @@
     touch-action: manipulation;
   }
 
-  .learning-editor-symbols .learning-editor-done {
+  .learning-editor-symbols .learning-editor-symbol-action {
     grid-column: span 2;
     font-family: var(--font-ui);
+    font-size: 0.875rem;
   }
 }
 
