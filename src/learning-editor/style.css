@@ -21,11 +21,15 @@
   font-size: clamp(2rem, 6vw, 3rem);
 }
 
-#learning-editor-status {
+#learning-editor-status,
+#learning-editor-diagnostic {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
-#learning-editor-status:empty {
+#learning-editor-status:empty,
+#learning-editor-diagnostic:empty,
+.learning-editor-symbol-diagnostic:empty {
   display: none;
 }
 
@@ -80,6 +84,18 @@
   font: 1rem/1.4 var(--font-ui);
 }
 
+.learning-editor-frame .cm-content :is(.learning-code-error, .learning-code-warning) {
+  border-inline-start: 2px solid var(--plum-on-ink);
+  padding-inline-start: 0.35rem;
+  background: color-mix(in srgb, var(--plum-on-ink) 15%, transparent);
+}
+
+.learning-editor-frame .cm-content .learning-code-warning {
+  border-inline-start-style: dashed;
+  border-inline-start-color: var(--saffron-on-ink);
+  background: color-mix(in srgb, var(--saffron-on-ink) 12%, transparent);
+}
+
 .learning-code-sounding {
   outline: 2px solid var(--saffron);
   outline-offset: 1px;
@@ -122,6 +138,10 @@
     margin-bottom: 7rem;
   }
 
+  .learning-editor-typing:has(.learning-editor-symbol-diagnostic:not(:empty)) {
+    margin-bottom: 10rem;
+  }
+
   .learning-editor-symbols:not([hidden]) {
     position: fixed;
     z-index: 3;
@@ -134,6 +154,13 @@
     padding: 4px max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
     border-top: 1px solid var(--frame-border);
     background: var(--ground);
+  }
+
+  .learning-editor-symbol-diagnostic {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    overflow-wrap: anywhere;
   }
 
   .learning-editor-symbols button {

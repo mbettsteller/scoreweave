@@ -5,6 +5,8 @@ import { writeMarimbaNote } from '../marimba';
 let ready: Promise<void> | undefined;
 const playable = new Set(['marimba', 'piano', 'bd', 'sd', 'hh', 'cp', 'sine', 'triangle', 'square', 'sawtooth', 'saw']);
 
+export const editorSoundNames: readonly string[] = [...playable];
+
 export function prepareEditorSounds(context: AudioContext) {
   return ready ??= initialize(context).catch(error => {
     ready = undefined;

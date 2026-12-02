@@ -1,10 +1,12 @@
 import type { en } from '../locales/en';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
+import { explainLearningError, explainSoundWarnings, type EditorDiagnostic } from './diagnostics';
 import { createCodeEditor, type CodeLocations } from './editor';
 import { createEditorPlayer } from './player';
 import { loadEditorCode, saveEditorCode, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
+import { editorSoundNames } from './sounds';
 import './style.css';
 
 export function setupLearningEditor(copy: typeof en, language: string, back: () => void) {
@@ -16,6 +18,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const returnButton = page.querySelector<HTMLButtonElement>('#learning-editor-back')!;
   const frame = page.querySelector<HTMLElement>('.learning-editor-frame')!;
   const symbols = page.querySelector<HTMLElement>('.learning-editor-symbols')!;
+  const diagnostic = page.querySelector<HTMLElement>('#learning-editor-diagnostic')!;
+  const symbolDiagnostic = symbols.querySelector<HTMLElement>('.learning-editor-symbol-diagnostic')!;
   const labels = copy.learningEditor;
 
   page.lang = language;
@@ -86,9 +90,29 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     }
   }
 
+  function showDiagnostics(issues: readonly EditorDiagnostic[] = []) {
+    const [issue] = issues;
+    const messages = labels.diagnostics;
+    const message = issue ? messages[issue.key](issue.detail ?? '') : '';
+    const sentence = issue?.suggestion ? `${message} ${messages.suggestion(issue.suggestion)}` : message;
+    const text = issue?.line ? messages.line(issue.line, sentence) : sentence;
+    diagnostic.textContent = issue?.raw ? `${text} ${issue.raw}` : text;
+    symbolDiagnostic.textContent = text;
+    editor?.showDiagnostics(issues);
+  }
+
   function evaluate(source: string) {
-    const result = evaluateLearningCode(source);
-    if (!result.ok || !editor) return;
+    if (!editor) return;
+    const evaluation = evaluateLearningCode(source);
+    if (!evaluation.ok) {
+      showDiagnostics([explainLearningError(evaluation.error, source)]);
+      return;
+    }
+    const warnings = explainSoundWarnings(evaluation.patterns, editorSoundNames);
+    showDiagnostics([...warnings.values()]);
+    const result = warnings.size
+      ? { ...evaluation, patterns: evaluation.patterns.filter(({ line }) => !warnings.has(line)) }
+      : evaluation;
     const sources = [...result.bands, ...result.punchCards];
     const locations = editor.captureLocations(result.locations, sources);
     sourceRevisions.set(result, locations);
@@ -148,6 +172,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     editor?.view.destroy();
     editor = undefined;
     showSymbols(false);
+    showDiagnostics();
     sourceRevisions.clear();
     latest = visible = undefined;
     page.hidden = true;

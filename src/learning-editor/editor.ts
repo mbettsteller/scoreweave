@@ -5,6 +5,7 @@ import { EditorState, MapMode, StateEffect, StateField, type Range } from '@code
 import { Decoration, EditorView, WidgetType, drawSelection, keymap, type DecorationSet } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { portableStrudelCode } from '../staff-band/portable-code';
+import type { EditorDiagnostic } from './diagnostics';
 
 type Location = { start: number; end: number };
 export type CodeLocations = Map<string, Location>;
@@ -20,6 +21,7 @@ const toneStyle = HighlightStyle.define([
 
 const setInlineBands = StateEffect.define<DecorationSet>();
 const setPlaying = StateEffect.define<DecorationSet>();
+const setDiagnostic = StateEffect.define<DecorationSet>();
 
 function decorations(effect: typeof setPlaying) {
   return StateField.define<DecorationSet>({
@@ -27,7 +29,7 @@ function decorations(effect: typeof setPlaying) {
     update(value, transaction) {
       for (const change of transaction.effects) if (change.is(effect)) return change.value;
       if (!transaction.docChanged) return value;
-      if (effect === setPlaying) return value.map(transaction.changes);
+      if (effect !== setInlineBands) return value.map(transaction.changes);
       const widgets: Range<Decoration>[] = [];
       const oldDoc = transaction.startState.doc;
       const next = transaction.newDoc;
@@ -75,7 +77,11 @@ export function createCodeEditor(
         EditorView.lineWrapping,
         decorations(setInlineBands),
         decorations(setPlaying),
-        EditorView.contentAttributes.of({ 'aria-label': label }),
+        decorations(setDiagnostic),
+        EditorView.contentAttributes.of({
+          'aria-label': label,
+          'aria-describedby': 'learning-editor-diagnostic',
+        }),
         EditorView.clipboardOutputFilter.of(portableStrudelCode),
         EditorView.updateListener.of(update => {
           if (update.docChanged) {
@@ -125,10 +131,17 @@ export function createCodeEditor(
     view.dispatch({ effects: setInlineBands.of(Decoration.set(widgets, true)) });
   }
 
+  function showDiagnostics(issues: readonly EditorDiagnostic[]) {
+    const marks = issues.flatMap(({ line, severity }) => line && line <= view.state.doc.lines
+      ? [Decoration.line({ class: `learning-code-${severity}` }).range(view.state.doc.line(line).from)]
+      : []);
+    view.dispatch({ effects: setDiagnostic.of(Decoration.set(marks, true)) });
+  }
+
   function insert(text: string) {
     view.dispatch(view.state.replaceSelection(text), { userEvent: 'input.type', scrollIntoView: true });
     view.focus();
   }
 
-  return { view, captureLocations, discardLocations, showPlaying, showBands, insert, undo: () => undo(view) };
+  return { view, captureLocations, discardLocations, showPlaying, showBands, showDiagnostics, insert, undo: () => undo(view) };
 }
