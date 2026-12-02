@@ -23,6 +23,7 @@ export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => 
   const code = document.querySelector<HTMLElement>('#drum-code')!;
   const explanation = document.querySelector<HTMLElement>('#drum-explanation')!;
   const stepRow = document.querySelector<HTMLElement>('.drum-steps')!;
+  const weave = document.querySelector<HTMLElement>('.drum-weave')!;
   const guide = document.querySelector<HTMLElement>('#drum-guide')!;
   const next = document.querySelector<HTMLButtonElement>('#drum-next')!;
   const skip = document.querySelector<HTMLButtonElement>('#drum-skip')!;
@@ -74,17 +75,25 @@ export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => 
     return step;
   });
 
-  let highlightedStep: HTMLSpanElement | undefined;
+  const shuttle = document.createElement('span');
+  shuttle.className = 'drum-shuttle';
+  shuttle.setAttribute('aria-hidden', 'true');
+  stepRow.append(shuttle);
+
+  let highlightedStep: number | undefined;
   let highlightedTokens: HTMLSpanElement[] = [];
   const audio = createDrumLoopAudio(output => {
     if (audibleLoop !== output?.loop) {
       audibleLoop = output?.loop;
       renderCode();
     }
-    const step = output?.step === undefined ? undefined : steps[output.step];
+    const step = output?.step;
     if (step !== highlightedStep) {
-      highlightedStep?.removeAttribute('data-active');
-      step?.setAttribute('data-active', '');
+      if (highlightedStep !== undefined) steps[highlightedStep].removeAttribute('data-active');
+      if (step !== undefined) steps[step].setAttribute('data-active', '');
+      // A new measure returns the shuttle to the start without crossing the strip backward.
+      shuttle.toggleAttribute('data-gliding', highlightedStep !== undefined && step === highlightedStep + 1);
+      shuttle.style.left = `${((step ?? 0) + 0.5) * 100 / drumStepCount}%`;
       highlightedStep = step;
     }
 
@@ -110,12 +119,40 @@ export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => 
     return loop.map((line, index) => audibleLoop?.[index] ?? line);
   }
 
+  function renderWeave(lines: DrumLoop) {
+    for (const [index, line] of lines.entries()) {
+      let strip = weave.children[index];
+      if (!strip) {
+        strip = document.createElement('div');
+        strip.className = 'drum-strip';
+        weave.append(strip);
+      }
+      for (const [slotIndex, slot] of line.slots.entries()) {
+        const woven = line.on && slot.sound !== '~';
+        let stitch = strip.children[slotIndex];
+        if (stitch && stitch.hasAttribute('data-woven') !== woven) {
+          stitch.toggleAttribute('data-weaving', woven);
+        }
+        if (!stitch) {
+          stitch = document.createElement('span');
+          stitch.className = 'drum-stitch';
+          strip.append(stitch);
+        }
+        stitch.toggleAttribute('data-woven', woven);
+      }
+      while (strip.children.length > line.slots.length) strip.lastElementChild!.remove();
+    }
+    while (weave.children.length > lines.length) weave.lastElementChild!.remove();
+  }
+
   function renderCode() {
     const focus = document.activeElement?.closest<HTMLButtonElement>('#drum-code button');
     const activeLine = focus?.closest<HTMLElement>('.drum-line')?.dataset.line;
     const activeControl = focus?.dataset.control;
     const content = document.createDocumentFragment();
-    tokens = visibleLoop().map((visibleLine, index) => {
+    const visibleLines = visibleLoop();
+    renderWeave(visibleLines);
+    tokens = visibleLines.map((visibleLine, index) => {
       const line = loop[index];
       const visible = drumCodeLine(visibleLine);
       const editor = line === visibleLine ? visible : drumCodeLine(line);
@@ -346,6 +383,7 @@ export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => 
     updateMelody();
     loop = guidedDrumLoop.slice(0, 1);
     guide.hidden = false;
+    weave.replaceChildren();
     renderCode();
     renderGuide();
     view.hidden = false;
