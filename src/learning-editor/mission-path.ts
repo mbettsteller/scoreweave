@@ -21,11 +21,24 @@ export function missionScore(result: LearningEvaluation) {
 export type MissionScore = ReturnType<typeof missionScore>;
 
 function pitchChanged(melody: MissionScore['melody'], opening: MissionScore['melody']) {
-  // The same notes in the same order can cover a different number of
-  // cycles after a tempo edit. A rest at an attack is a deletion.
-  const samePitch = (a: number, b: number) => Math.abs(a - b) < 1e-6;
-  if (!opening.length || melody.every(({ pitch }, index) => samePitch(pitch, opening[index % opening.length].pitch))) return false;
-  return melody.some(event => opening.some(original => original.onset === event.onset && !samePitch(original.pitch, event.pitch)));
+  const [first] = melody;
+  if (!first || !opening.length) return false;
+
+  // The same melody can run faster or start at another phase of its phrase.
+  const tolerance = 1e-6;
+  function matchesOpening(positions: number[]) {
+    return opening.some((_, phase) => positions.every((position, index) => {
+      const step = Math.round(position);
+      if (Math.abs(position - step) >= tolerance || !Number.isFinite(step)) return false;
+      const original = opening[(phase + step) % opening.length];
+      return Math.abs(melody[index].pitch - original.pitch) < tolerance;
+    }));
+  }
+  if (matchesOpening(melody.map((_, index) => index))) return false;
+
+  // Normalize attack gaps to the new beat length so removing pitches with
+  // rests also preserves the original notes that are still sounding.
+  return !matchesOpening(melody.map(({ onset }) => (onset - first.onset) / first.duration));
 }
 
 export function hatAttacks(score: MissionScore) {

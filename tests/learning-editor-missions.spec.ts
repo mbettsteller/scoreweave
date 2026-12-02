@@ -56,6 +56,30 @@ async function selectMission(strip: Locator, number: number) {
   return knot;
 }
 
+test('learning-editor counts a pitch change when the attacks also shift in time', async ({ page }) => {
+  await page.goto('/');
+  const editor = await openCode(page);
+  const strip = path(editor);
+  await writeCode(page, editor, melody.replace('._staff()', '.transpose(1).late(1/8)._staff()'));
+  await expect(strip.getByRole('button', { name: mission(1) })).toHaveAccessibleName(tied);
+  await expect(strip.getByText(tasks[1])).toBeVisible();
+});
+
+test('learning-editor leaves Mission 1 open for timing shifts and rests alone', async ({ page }) => {
+  await page.goto('/');
+  const editor = await openCode(page);
+  const strip = path(editor);
+  for (const timingOnly of [
+    melody.replace('._staff()', '.late(1/4)._staff()'),
+    melody.replace('._staff()', '.fast(2).late(3/16)._staff()'),
+    melody.replace('e4', '~').replace('._staff()', '.late(3/8)._staff()'),
+  ]) {
+    await writeCode(page, editor, timingOnly);
+    await expect(await selectMission(strip, 1)).not.toHaveAccessibleName(tied);
+    await expect(strip.getByText(tasks[0])).toBeVisible();
+  }
+});
+
 test('learning-editor keeps the lead melody as the target when changing its sound', async ({ page }) => {
   await page.goto('/');
   const editor = await openCode(page);
