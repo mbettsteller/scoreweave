@@ -17,7 +17,11 @@ const numericControls = ['gain', 'room', 'fast', 'orbit', 'duckorbit', 'duckatta
 type NumericControl = typeof numericControls[number];
 const isNumericControl = (name: string): name is NumericControl => numericControls.some(control => name === control);
 
-export type NumberField = TextRange & { role: NumericControl | 'mult' | 'other'; value: number };
+export type NumberField = TextRange & {
+  role: NumericControl | 'mult' | 'other';
+  value: number;
+  signedTrivia?: { beforeDigits: string; afterDigits: string };
+};
 export type LineKind = 'melody' | 'drum' | 'bass' | 'raw';
 
 type RawReason = 'comment' | 'label' | 'syntax' | 'statement' | 'head' | 'control' | 'duplicate' | 'arguments';
@@ -80,6 +84,7 @@ function rawNumbers(source: string): NumberField[] {
           from: sign?.start ?? token.start,
           to: token.end,
           value: sign && source[sign.start] === '-' ? -value : value,
+          signedTrivia: sign ? { beforeDigits: source.slice(sign.end, token.start), afterDigits: '' } : undefined,
           role,
         });
       }
@@ -169,7 +174,11 @@ export function parseLine(source: string): LineBlock | RawLine | undefined {
       } else if (isNumericControl(name)) {
         const value = numberValue(arg);
         if (value === undefined) return raw('arguments');
-        numbers.push({ role: name, value, from: arg.start, to: arg.end });
+        const signedTrivia = arg.type === 'UnaryExpression' ? {
+          beforeDigits: source.slice(arg.start + 1, arg.argument.start),
+          afterDigits: source.slice(arg.argument.end, arg.end),
+        } : undefined;
+        numbers.push({ role: name, value, from: arg.start, to: arg.end, signedTrivia });
       } else {
         return raw('control');
       }

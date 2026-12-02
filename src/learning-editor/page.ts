@@ -11,6 +11,7 @@ import { codeHelp } from './help-card';
 import { createEditorPlayer } from './player';
 import { loadEditorCode, saveEditorCode, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
+import { setupNumberSliders } from './sliders';
 import { editorSoundNames, prepareEditorSounds } from './sounds';
 import './style.css';
 
@@ -43,7 +44,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const drumRevisions = new WeakMap<LearningEvaluation, DrumStripSource[]>();
   const sourceRevisions = new Map<LearningEvaluation, CodeLocations>();
   let editor: ReturnType<typeof createCodeEditor> | undefined;
-  const blocks = setupBlocks(page, frame, labels.blocks, () => editor?.view, result => {
+  const sliders = setupNumberSliders(labels.blocks, available => { sliderKey.hidden = !available; });
+  const blocks = setupBlocks(page, frame, labels.blocks, () => editor?.view, sliders.open, result => {
     void previewSuggestion(result);
   });
   let latest: LearningEvaluation | undefined;
@@ -72,25 +74,36 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     if (focused) placeSymbols();
   }
 
-  function addSymbol(label: string, action: () => void, done = false) {
+  function addSymbol(label: string, action: () => void, isAction = false) {
     const key = document.createElement('button');
     key.type = 'button';
     key.textContent = label;
-    if (done) key.classList.add('learning-editor-done');
+    if (isAction) key.classList.add('learning-editor-symbol-action');
     key.addEventListener('pointerdown', event => {
       if (event.button !== 0) return;
       event.preventDefault();
-      action();
+      if (!isAction) action();
     });
+    if (isAction) key.addEventListener('touchend', event => {
+      const touch = event.changedTouches[0];
+      if (!touch || event.touches.length || !key.contains(document.elementFromPoint(touch.clientX, touch.clientY))) return;
+      event.preventDefault();
+      action();
+    }, { passive: false });
     key.addEventListener('click', event => {
-      if (event.detail === 0) action();
+      if (isAction || event.detail === 0) action();
     });
     symbols.append(key);
+    return key;
   }
 
   for (const symbol of ['"', '(', ')', '.', '<', '>', '~', '*', '[', ']', ',', '$:']) {
     addSymbol(symbol, () => editor?.insert(symbol));
   }
+  const sliderKey = addSymbol(labels.slider, () => {
+    if (editor) sliders.openAtCaret(editor.view);
+  }, true);
+  sliderKey.hidden = true;
   addSymbol(`${labels.done} ⌄`, () => editor?.view.contentDOM.blur(), true);
   window.visualViewport?.addEventListener('resize', placeSymbols);
   window.visualViewport?.addEventListener('scroll', placeSymbols);
@@ -193,6 +206,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       codeAutocomplete({ language, label: labels.completions, play: copy.instrumentDemo.play, preview }),
       codeHelp({ language, ...labels.help, play: copy.instrumentDemo.play, preview }),
       blocks.extensions,
+      sliders.extensions,
     ]);
     blocks.attach(editor.view);
     evaluate(source);

@@ -33,6 +33,7 @@ export function setupBlocks(
   frame: HTMLElement,
   labels: Labels,
   getView: () => EditorView | undefined,
+  openSlider: (view: EditorView, line: Line, field: NumberField) => void,
   preview: (result: LearningEvaluation) => void,
 ) {
   const layout = document.createElement('div');
@@ -183,37 +184,46 @@ export function setupBlocks(
   function addRoom(view: EditorView, line: Line) {
     const block = parseLine(line.text);
     if (!block || block.kind === 'raw') return;
-    const change = roomChange(block);
-    if (change) {
-      applyChange(view, change, line);
+    const room = block.numbers.find(field => field.role === 'room');
+    if (room) {
+      showNumber(view, line, room);
     } else {
-      view.dispatch({ effects: selectBlock.of(line.from) });
-      panel.querySelector<HTMLElement>('[data-role="room"]')?.click();
-      keepLineVisible();
+      const change = roomChange(block);
+      if (change) applyChange(view, change, line);
     }
   }
 
-  function editField(view: EditorView, line: Line, label: string, field: TextField | NumberField) {
-    const numeric = typeof field.value === 'number';
+  function showNumber(view: EditorView, line: Line, field: NumberField) {
+    if (!panel.hidden && getComputedStyle(panel).position === 'fixed') {
+      view.dispatch({ effects: selectBlock.of(undefined) });
+    }
+    openSlider(view, line, field);
+  }
+
+  function numberButton(view: EditorView, line: Line, field: NumberField) {
+    const control = button(`${labels.numbers[field.role]} ${field.value}`, () => showNumber(view, line, field));
+    control.className = 'learning-block-field';
+    return control;
+  }
+
+  function editField(view: EditorView, line: Line, label: string, field: TextField) {
     const control = button(`${label} ${field.value}`, () => {
       const input = document.createElement('input');
       input.className = 'learning-block-input';
       input.type = 'text';
-      input.value = String(field.value);
+      input.value = field.value;
       input.setAttribute('aria-label', label);
       input.spellcheck = false;
       input.autocapitalize = 'off';
       input.autocomplete = 'off';
-      if (numeric) input.inputMode = 'decimal';
       let finished = false;
 
       function finish(commit: boolean) {
         if (finished) return;
         finished = true;
         const value = input.value;
-        const valid = !numeric || Number.isFinite(Number(value)) && /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value);
-        if (commit && valid && value !== String(field.value) && input.isConnected) {
-          const insert = numeric ? value : JSON.stringify(value).slice(1, -1);
+        if (commit && value !== field.value && input.isConnected) {
+          const insert = JSON.stringify(value).slice(1, -1);
           applyChange(view, { from: field.from, to: field.to, insert }, line);
         } else {
           input.replaceWith(control);
@@ -234,7 +244,6 @@ export function setupBlocks(
     });
     control.className = 'learning-block-field';
     control.dataset.fieldStart = String(field.from);
-    if ('role' in field) control.dataset.role = field.role;
     return control;
   }
 
@@ -313,6 +322,8 @@ export function setupBlocks(
       frame.querySelector<HTMLButtonElement>(`.learning-block-chip[data-line="${line.number}"]`)?.focus({ preventScroll: true });
     }));
     panel.replaceChildren(header);
+    const fields = document.createElement('div');
+    fields.className = 'learning-block-fields';
     if (block.kind === 'raw') {
       const source = document.createElement('pre');
       source.textContent = line.text;
@@ -320,21 +331,19 @@ export function setupBlocks(
       reason.textContent = labels.reasons[block.reason];
       panel.append(source, reason);
     } else {
-      const fields = document.createElement('div');
-      fields.className = 'learning-block-fields';
       fields.append(editField(view, line, block.head === 'note' ? labels.notes : labels.sounds, block.pattern));
       if (block.sound) fields.append(editField(view, line, labels.sound, block.sound));
-      for (const field of block.numbers) fields.append(editField(view, line, labels.numbers[field.role], field));
-      if (block.head === 'note') {
-        fields.append(button(block.staff ? labels.staffOff : labels.staffOn, () => {
-          const change = block.staff ? { ...block.staff, insert: '' } : { from: block.end, to: block.end, insert: '._staff()' };
-          applyChange(view, change, line);
-        }));
-      }
-      panel.append(fields);
-      if (block.kind === 'melody' || block.kind === 'drum') renderSuggestions(view, line, block);
       footer.prepend(button(labels.addEffect, () => addRoom(view, line)));
     }
+    for (const field of block.numbers) fields.append(numberButton(view, line, field));
+    if (block.kind !== 'raw' && block.head === 'note') {
+      fields.append(button(block.staff ? labels.staffOff : labels.staffOn, () => {
+        const change = block.staff ? { ...block.staff, insert: '' } : { from: block.end, to: block.end, insert: '._staff()' };
+        applyChange(view, change, line);
+      }));
+    }
+    if (fields.childElementCount) panel.append(fields);
+    if (block.kind === 'melody' || block.kind === 'drum') renderSuggestions(view, line, block);
     panel.append(footer);
   }
 

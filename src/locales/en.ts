@@ -58,6 +58,7 @@ export const en = {
     source: 'Strudel code',
     undo: 'Undo',
     symbols: 'Code symbols',
+    slider: 'Slider',
     completions: 'Completions',
     help: {
       help: 'Help', close: 'Close help', tryAlso: 'Try also',

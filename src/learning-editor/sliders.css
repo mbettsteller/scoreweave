@@ -1,0 +1,40 @@
+.learning-code-number {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+.learning-number-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 0.5rem;
+  padding: 0.35rem 0.75rem;
+  border-block: 1px solid var(--frame-border);
+  background: var(--surface);
+  color: var(--text);
+  font: 1rem/1.4 var(--font-ui);
+  scroll-margin-block-end: 4.5rem;
+}
+
+.learning-slider-value {
+  color: var(--text);
+  font: 600 1rem var(--font-code);
+}
+
+.learning-number-slider button {
+  grid-column: 3;
+  grid-row: 1;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.learning-number-slider input {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  accent-color: var(--teal-fill);
+}

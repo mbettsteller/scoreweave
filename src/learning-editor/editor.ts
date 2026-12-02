@@ -1,8 +1,8 @@
 import { defaultKeymap, history, historyKeymap, undo, undoDepth } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
+import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
 import { EditorState, MapMode, StateEffect, StateField, type Range, type Extension } from '@codemirror/state';
-import { Decoration, EditorView, WidgetType, drawSelection, keymap, type DecorationSet } from '@codemirror/view';
+import { Decoration, EditorView, ViewPlugin, WidgetType, drawSelection, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { portableStrudelCode } from '../staff-band/portable-code';
 import type { EditorDiagnostic } from './diagnostics';
@@ -54,6 +54,37 @@ class StaffWidget extends WidgetType {
 
 const sounding = Decoration.mark({ class: 'learning-code-sounding' });
 
+class ChainWrapPoint extends WidgetType {
+  toDOM() { return document.createElement('wbr'); }
+}
+
+const chainWrapPoint = Decoration.widget({ widget: new ChainWrapPoint(), side: -1 });
+const chainWrapping = ViewPlugin.fromClass(class {
+  decorations: DecorationSet;
+
+  constructor(view: EditorView) { this.decorations = this.wrapPoints(view); }
+
+  update(update: ViewUpdate) {
+    if (update.docChanged || update.viewportChanged || syntaxTree(update.startState) !== syntaxTree(update.state)) {
+      this.decorations = this.wrapPoints(update.view);
+    }
+  }
+
+  private wrapPoints(view: EditorView) {
+    const points: Range<Decoration>[] = [];
+    const tree = syntaxTree(view.state);
+    for (const range of view.visibleRanges) {
+      tree.iterate({
+        ...range,
+        enter(node) {
+          if (node.name === '.' && node.node.parent?.name === 'MemberExpression') points.push(chainWrapPoint.range(node.from));
+        },
+      });
+    }
+    return Decoration.set(points);
+  }
+}, { decorations: plugin => plugin.decorations });
+
 export function createCodeEditor(
   parent: HTMLElement,
   doc: string,
@@ -77,6 +108,7 @@ export function createCodeEditor(
         javascript(),
         syntaxHighlighting(toneStyle),
         EditorView.lineWrapping,
+        chainWrapping,
         decorations(setInlineBands),
         decorations(setPlaying),
         decorations(setDiagnostic),

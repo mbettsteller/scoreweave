@@ -59,6 +59,7 @@ export const de = {
     source: 'Strudel-Code',
     undo: 'Rückgängig',
     symbols: 'Code-Symbole',
+    slider: 'Schieberegler',
     completions: 'Vorschläge',
     help: {
       help: 'Hilfe', close: 'Hilfe schließen', tryAlso: 'Probiere auch',
