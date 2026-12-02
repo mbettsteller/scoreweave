@@ -1,7 +1,7 @@
 import { de } from './locales/de';
 import { en } from './locales/en';
 import { languageFor, pitchLetter } from './naming';
-import { drawDemoStaff, revealStaffNote } from './staff';
+import { drawDemoStaff, observeStaffViewport, revealStaffNote } from './staff';
 import { demoMeasures, demoMelody, writtenDemoPitch } from './instrument-demo-score';
 import { createInstrumentDemoAudio, type DemoInstrument } from './instrument-demo-audio';
 import { createInstrumentIllustration } from './instrument-demo-illustration';
@@ -320,7 +320,7 @@ export function setupInstrumentDemo() {
     if (ghost) showGhost(index, ghost.step);
     if (noteName.textContent) positionName(noteName, positions[index].x, positions[index].labelY);
   }
-  new ResizeObserver(layoutScore).observe(scoreScroll);
+  observeStaffViewport(scoreScroll, layoutScore);
 
   function positionName(label: HTMLElement, x: number, y: number) {
     label.style.left = `${x}px`;

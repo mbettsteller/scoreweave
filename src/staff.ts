@@ -61,11 +61,24 @@ function drawMeasures(
   });
 }
 
+export function observeStaffViewport(viewport: HTMLElement, layout: () => void) {
+  let pending = false;
+  new ResizeObserver(() => {
+    if (pending) return;
+    pending = true;
+    // Engraving can change the observed height, so write after resize notifications.
+    requestAnimationFrame(() => {
+      pending = false;
+      layout();
+    });
+  }).observe(viewport);
+}
+
 export async function drawStaff(container: HTMLDivElement, controls: HTMLButtonElement[], viewport: HTMLElement) {
   await document.fonts.ready;
   let previousWidth = 0;
-  const observer = new ResizeObserver(([entry]) => {
-    const available = Math.floor(entry.contentRect.width);
+  observeStaffViewport(viewport, () => {
+    const available = Math.floor(viewport.getBoundingClientRect().width);
     if (available <= 2 * systemMargin || available === previousWidth) return;
     previousWidth = available;
     const positions = drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), 290, available);
@@ -76,7 +89,6 @@ export async function drawStaff(container: HTMLDivElement, controls: HTMLButtonE
       control.hidden = false;
     });
   });
-  observer.observe(viewport);
 }
 
 export function drawDemoStaff(
