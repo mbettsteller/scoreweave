@@ -53,21 +53,22 @@ for (const width of [320, 360]) {
   test(`the staff keeps selected pitches fully visible at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 720 });
     await gotoPitchLesson(page);
+    const staffViewport = page.getByRole('region', { name: 'Staff', exact: true }).locator('.score-scroll');
+    await expect(staffViewport.locator('.vf-clef')).toHaveCount(2);
     for (const pitch of ['C5', 'C4']) {
       const staffNote = page.getByRole('button', { name: pitch + ' on the staff' });
       await expect(staffNote).toBeVisible();
-      await expect(staffNote).not.toBeInViewport();
+      await expect(staffNote).toBeInViewport({ ratio: 1 });
       await page.getByRole('button', { name: pitch + ' on the piano' }).click();
       await expect(staffNote).toHaveAttribute('aria-pressed', 'true');
       await expect(staffNote).toBeInViewport({ ratio: 1 });
     }
 
-    const staffViewport = page.getByRole('region', { name: 'Staff', exact: true }).locator('.score-scroll');
-    const scrollLeft = await staffViewport.evaluate(viewport => viewport.scrollLeft);
+    expect(await staffViewport.evaluate(viewport => viewport.scrollWidth - viewport.clientWidth)).toBe(0);
     const visibleNote = page.getByRole('button', { name: 'D4 on the staff' });
     await expect(visibleNote).toBeInViewport({ ratio: 1 });
     await page.getByRole('button', { name: 'D4 on the piano' }).click();
     await expect(visibleNote).toHaveAttribute('aria-pressed', 'true');
-    expect(await staffViewport.evaluate(viewport => viewport.scrollLeft)).toBe(scrollLeft);
+    expect(await staffViewport.evaluate(viewport => viewport.scrollLeft)).toBe(0);
   });
 }

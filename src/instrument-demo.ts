@@ -268,20 +268,7 @@ export function setupInstrumentDemo() {
     demo.classList.add('backstage-activity');
     demo.hidden = false;
     heading.textContent = copy.heading;
-    if (markers.length === 0) {
-      const staffDrawing = drawDemoStaff(staffArt, demoMeasures);
-      drawGhost = staffDrawing.drawGhost;
-      markers = staffDrawing.positions.map(({ x, y }, index) => {
-        const marker = document.createElement('span');
-        marker.className = 'demo-note';
-        marker.dataset.note = String(index + 1);
-        marker.style.left = `${x}px`;
-        marker.style.top = `${y}px`;
-        marker.setAttribute('aria-hidden', 'true');
-        staff.append(marker);
-        return marker;
-      });
-    }
+    layoutScore();
     if (focus) heading.focus();
     document.title = `${copy.heading} · ScoreWeave`;
   }
@@ -306,10 +293,48 @@ export function setupInstrumentDemo() {
   let question = 0;
   let advance: number | undefined;
   let confirmingAnswer = false;
-  let ghost: SVGGElement | undefined;
+  let ghost: { step: string; element: SVGGElement } | undefined;
+  let positions: ReturnType<typeof drawDemoStaff>['positions'];
+  let scoreWidth = 0;
+
+  function layoutScore() {
+    const width = scoreScroll.clientWidth;
+    if (!width || scoreWidth === width) return;
+    scoreWidth = width;
+    ({ positions, drawGhost } = drawDemoStaff(staffArt, demoMeasures, width));
+    if (markers.length === 0) {
+      markers = positions.map((_, index) => {
+        const marker = document.createElement('span');
+        marker.className = 'demo-note';
+        marker.dataset.note = String(index + 1);
+        marker.setAttribute('aria-hidden', 'true');
+        staff.append(marker);
+        return marker;
+      });
+    }
+    positions.forEach(({ x, y }, index) => {
+      markers[index].style.left = `${x}px`;
+      markers[index].style.top = `${y}px`;
+    });
+    const index = readingNotes[question];
+    if (ghost) showGhost(index, ghost.step);
+    if (noteName.textContent) positionName(noteName, positions[index].x, positions[index].labelY);
+  }
+  new ResizeObserver(layoutScore).observe(scoreScroll);
+
+  function positionName(label: HTMLElement, x: number, y: number) {
+    label.style.left = `${x}px`;
+    label.style.top = `${y}px`;
+  }
+
+  function showGhost(index: number, step: string) {
+    const { element, x, labelY } = drawGhost(index, step);
+    ghost = { step, element };
+    positionName(ghostName, x, labelY);
+  }
 
   function clearGhost() {
-    ghost?.remove();
+    ghost?.element.remove();
     ghost = undefined;
     ghostName.textContent = '';
   }
@@ -341,19 +366,13 @@ export function setupInstrumentDemo() {
       status.textContent = '';
       clearGhost();
       if (writtenDemoPitch(demoMelody[index].pitch).step !== step) {
-        const { element, x } = drawGhost(index, step);
-        ghost = element;
-        ghostName.style.left = `${x}px`;
+        showGhost(index, step);
         ghostName.textContent = letter;
-        revealStaffNote(scoreScroll, markers[index]);
-        // A horizontal ledger path can extend past the SVG group's measured bounds.
-        revealStaffNote(scoreScroll, ghost, 4);
-        revealStaffNote(scoreScroll, ghostName);
         return;
       }
 
       const marker = markers[index];
-      noteName.style.left = marker.style.left;
+      positionName(noteName, positions[index].x, positions[index].labelY);
       noteName.textContent = letter;
       revealStaffNote(scoreScroll, marker);
       for (const answerButton of answerButtons) answerButton.setAttribute('aria-disabled', 'true');
@@ -404,6 +423,7 @@ export function setupInstrumentDemo() {
     heading.textContent = readingDetour.heading;
     document.title = `${readingDetour.heading} · ScoreWeave`;
     heading.focus();
+    layoutScore();
     showQuestion();
   });
 

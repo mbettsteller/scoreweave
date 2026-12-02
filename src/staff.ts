@@ -1,4 +1,5 @@
-import { Dot, Formatter, Renderer, Stave, StaveNote } from 'vexflow/bravura';
+import { Dot, Formatter, Stave, StaveNote } from 'vexflow/bravura';
+import { createStaffCanvas, drawLoomStave, createSoundingKnot } from './staff-engraving';
 import { measures } from './phrase';
 import type { WrittenPitch } from './naming';
 import type { RhythmMeasure } from './rhythm';
@@ -35,33 +36,53 @@ function symbolPosition(note: StaveNote) {
   };
 }
 
-function drawMeasures(container: HTMLDivElement, measures: StaveNote[][], width: number, beam = false) {
-  const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(width * measures.length + 20, 124);
-  const context = renderer.getContext();
+const systemMargin = 10;
+const systemHeight = 124;
+
+function drawMeasures(
+  container: HTMLDivElement, measures: StaveNote[][], preferredWidth: number, available = Infinity, beam = false,
+) {
+  const columns = Math.min(measures.length, Math.max(1, Math.floor((available - 2 * systemMargin) / preferredWidth)));
+  const width = Math.min(preferredWidth, available - 2 * systemMargin);
+  const { context } = createStaffCanvas(
+    container, width * columns + 2 * systemMargin, systemHeight * Math.ceil(measures.length / columns),
+  );
+
   return measures.flatMap((notes, index) => {
-    const staff = new Stave(10 + width * index, 4, width);
-    if (index === 0) staff.addClef('treble').addTimeSignature('4/4');
-    staff.setContext(context).draw();
+    const column = index % columns;
+    const system = Math.floor(index / columns);
+    const staff = new Stave(systemMargin + width * column, 4 + systemHeight * system, width);
+    if (column === 0) staff.addClef('treble');
+    if (index === 0) staff.addTimeSignature('4/4');
+    const end = column === columns - 1 || index === measures.length - 1;
+    drawLoomStave(staff, context, column === 0, end);
     Formatter.FormatAndDraw(context, staff, notes, { autoBeam: beam });
-    return notes.map(symbolPosition);
+    return notes.map(note => ({ ...symbolPosition(note), system, labelY: (system + 1) * systemHeight - 22 }));
   });
 }
 
-export async function drawStaff(container: HTMLDivElement, controls: HTMLButtonElement[]) {
+export async function drawStaff(container: HTMLDivElement, controls: HTMLButtonElement[], viewport: HTMLElement) {
   await document.fonts.ready;
-  const positions = drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), 290);
-  positions.forEach(({ x, y }, index) => {
-    const control = controls[index];
-    control.style.left = `${x}px`;
-    control.style.top = `${y}px`;
-    control.hidden = false;
+  let previousWidth = 0;
+  const observer = new ResizeObserver(([entry]) => {
+    const available = Math.floor(entry.contentRect.width);
+    if (available <= 2 * systemMargin || available === previousWidth) return;
+    previousWidth = available;
+    const positions = drawMeasures(container, measures.map(measure => measure.map(quarterSymbol)), 290, available);
+    positions.forEach(({ x, y }, index) => {
+      const control = controls[index];
+      control.style.left = `${x}px`;
+      control.style.top = `${y}px`;
+      control.hidden = false;
+    });
   });
+  observer.observe(viewport);
 }
 
 export function drawDemoStaff(
   container: HTMLDivElement,
   measures: readonly (readonly DemoSymbol[])[],
+  available: number,
 ) {
   const notes = measures.map(measure => measure.map(symbol => {
     const pitch = 'pitch' in symbol ? writtenDemoPitch(symbol.pitch) : undefined;
@@ -69,16 +90,18 @@ export function drawDemoStaff(
     if (symbol.duration === '8d') Dot.buildAndAttach([note], { all: true });
     return note;
   }));
-  const allPositions = drawMeasures(container, notes, 218, true);
+  const allPositions = drawMeasures(container, notes, 218, available, true);
   const allNotes = notes.flat();
   const positions = allPositions.filter((_, index) => !allNotes[index].isRest());
   const melody = allNotes.filter(note => !note.isRest());
 
   function drawGhost(index: number, step: string) {
     const asked = melody[index];
-    const position = positions[index].x;
-    const before = position - (positions[index - 1]?.x ?? position);
-    const after = (positions[index + 1]?.x ?? position) - position;
+    const { x, system, labelY } = positions[index];
+    const previous = positions[index - 1];
+    const next = positions[index + 1];
+    const before = previous?.system === system ? x - previous.x : 0;
+    const after = next?.system === system ? next.x - x : 0;
     // Use the wider gap between noteheads so the ghost does not cover the tune.
     const offset = after > before ? after / 2 : -before / 2;
     const note = quarterSymbol({ step, octave: 4 }).setStave(asked.checkStave());
@@ -91,20 +114,16 @@ export function drawDemoStaff(
     // The notehead shows pitch alone without suggesting another beat in the melody.
     note.noteHeads[0].setX(note.getNoteHeadBeginX()).draw();
     context.closeGroup();
-    return { element, x: position + offset };
+    return { element, x: x + offset, labelY };
   }
 
   return { positions, drawGhost };
 }
 
 export function drawQuestion(container: HTMLDivElement, pitch: WrittenPitch | undefined) {
-  container.replaceChildren();
-  const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(180, 124);
-  container.querySelector('svg')!.setAttribute('aria-hidden', 'true');
-  const context = renderer.getContext();
-  const staff = new Stave(10, 4, 160).addClef('treble').setContext(context);
-  staff.draw();
+  const { context } = createStaffCanvas(container, 180, 124);
+  const staff = new Stave(10, 4, 160).addClef('treble');
+  drawLoomStave(staff, context);
   Formatter.FormatAndDraw(context, staff, [quarterSymbol(pitch)]);
 }
 
@@ -112,43 +131,44 @@ function drawSingleMeasure(
   container: HTMLDivElement,
   pitches: readonly (WrittenPitch | undefined)[],
   stave: Stave,
-  { width, height, currentColor = false }: { width: number; height: number; currentColor?: boolean },
+  { width, height }: { width: number; height: number },
 ) {
-  container.replaceChildren();
-  const renderer = new Renderer(container, Renderer.Backends.SVG);
-  renderer.resize(width, height);
-  const context = renderer.getContext();
-  if (currentColor) context.setFillStyle('currentColor').setStrokeStyle('currentColor');
-  stave.setContext(context).draw();
+  const { context } = createStaffCanvas(container, width, height);
+  drawLoomStave(stave, context);
   const notes = pitches.map(quarterSymbol);
   Formatter.FormatAndDraw(context, stave, notes);
   return notes;
 }
 
 export function drawRhythmMeasure(container: HTMLDivElement, measure: RhythmMeasure) {
-  const stave = new Stave(10, 4, 212).addClef('treble').addTimeSignature('4/4');
-  const notes = drawSingleMeasure(container, measure, stave, { width: 232, height: 124 });
-  container.querySelector('svg')!.setAttribute('aria-hidden', 'true');
+  const width = 260;
+  const stave = new Stave(4, 4, width - 8).addClef('treble').addTimeSignature('4/4');
+  const notes = drawSingleMeasure(container, measure, stave, { width, height: 124 });
   return notes.map(symbolPosition);
 }
 
 export function drawTuneMeasure(container: HTMLDivElement, measure: RhythmMeasure, width: number, opening: boolean) {
   const stave = new Stave(4, 4, width - 8).addClef('treble');
   if (opening) stave.addTimeSignature('4/4');
-  const notes = drawSingleMeasure(container, measure, stave, { width, height: 112, currentColor: true });
+  const notes = drawSingleMeasure(container, measure, stave, { width, height: 112 });
   return notes.map(symbolPosition);
 }
 
 export function drawBackstageMeasure(container: HTMLDivElement, pitches: RhythmMeasure, width: number) {
   const height = 72;
   const stave = new Stave(4, -12, width - 8, { spacingBetweenLinesPx: 8 }).addClef('treble');
-  const notes = drawSingleMeasure(container, pitches, stave, { width, height, currentColor: true });
+  const notes = drawSingleMeasure(container, pitches, stave, { width, height });
   container.style.removeProperty('width');
   const svg = container.querySelector('svg')!;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('aria-hidden', 'true');
   return {
-    notes: notes.map(note => ({ element: note.getSVGElement()!, ...symbolPosition(note) })),
+    notes: notes.map(note => {
+      const { x, y } = symbolPosition(note);
+      const element = note.getSVGElement()!;
+      element.prepend(createSoundingKnot(x, y));
+      return { element, x, y };
+    }),
     drawSounding(index: number, pitch: WrittenPitch) {
       const written = notes[index];
       const note = quarterSymbol(pitch).setStave(stave).setTickContext(written.checkTickContext());
@@ -158,6 +178,8 @@ export function drawBackstageMeasure(container: HTMLDivElement, pitches: RhythmM
       const element: SVGGElement = context.openGroup();
       note.setContext(context).draw();
       context.closeGroup();
+      const { x, y } = symbolPosition(note);
+      element.prepend(createSoundingKnot(x, y));
       return element;
     },
   };

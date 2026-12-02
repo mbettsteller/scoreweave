@@ -1,5 +1,6 @@
 import type { Pattern } from '@strudel/core';
-import { Accidental, Beam, Dot, Formatter, Fraction, GhostNote, Renderer, Stave, StaveNote, StaveTie, Voice, prefix } from 'vexflow/bravura';
+import { Accidental, Beam, Dot, Formatter, Fraction, GhostNote, Stave, StaveNote, StaveTie, Voice, prefix } from 'vexflow/bravura';
+import { createStaffCanvas, createSoundingKnot, drawLoomStave } from '../staff-engraving';
 import { pitchName, writtenPitchToken, type WrittenPitch } from '../naming';
 import {
   createStaffBandReader, writtenSteps,
@@ -160,16 +161,12 @@ function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOpti
   const stavePadding = stave.getNoteStartX() + preferredWidth - stave.getNoteEndX() + Stave.defaultPadding;
   const width = Math.max(preferredWidth, Math.ceil(symbolWidth + stavePadding));
   stave.setWidth(width - 8);
-  const renderer = new Renderer(art, Renderer.Backends.SVG);
-  renderer.resize(width, height);
-  const context = renderer.getContext();
-  context.setFillStyle('currentColor').setStrokeStyle('currentColor');
-  stave.setContext(context).draw();
+  const { context, svg } = createStaffCanvas(art, width, height);
+  drawLoomStave(stave, context);
   formatter.formatToStave([voice], stave, { stave });
   voice.setContext(context).setStave(stave).drawWithStyle();
   beams.forEach(beam => beam.setContext(context).drawWithStyle());
 
-  const svg = art.querySelector('svg')!;
   const notes: EngravedNote[] = [];
   let previousTiedNote: StaveNote | undefined;
   for (const { item, note } of written) {
@@ -178,6 +175,7 @@ function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOpti
     element.classList.add('staff-band-notehead');
     const ink = note.getHeadInk()[0];
     const head = { x: ink.getX() + ink.getW() / 2, y: ink.getY() + ink.getH() / 2, element };
+    element.before(createSoundingKnot(head.x, head.y));
     const end = item.onset + duration(item);
     if (previousTiedNote) {
       new StaveTie({ firstNote: previousTiedNote, lastNote: note }).setContext(context).draw();
@@ -193,8 +191,6 @@ function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOpti
   art.style.removeProperty('width');
   svg.style.removeProperty('width');
   svg.style.removeProperty('height');
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('aria-hidden', 'true');
   const timing = layout.map(({ onset, note }) => ({ onset, x: noteX(note) }));
   timing.push({ onset: 1, x: stave.getNoteEndX() });
 
@@ -208,7 +204,10 @@ function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOpti
     button.type = 'button';
     button.className = 'staff-band-mark';
     button.setAttribute('aria-label', options.labels.mark(reason));
-    button.style.left = `${100 * x / width}%`;
+    const tag = document.createElement('div');
+    tag.className = 'staff-band-mark-row';
+    tag.style.setProperty('--mark-x', `${100 * x / width}%`);
+    button.textContent = reason;
     const explain = () => {
       explanation.textContent = reason;
       explanation.hidden = false;
@@ -216,7 +215,8 @@ function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOpti
     button.addEventListener('focus', explain);
     button.addEventListener('click', explain);
     button.addEventListener('blur', () => { explanation.hidden = true; });
-    art.append(button);
+    tag.append(button);
+    element.append(tag);
   }
   if (measure.marks.length) element.append(explanation);
 

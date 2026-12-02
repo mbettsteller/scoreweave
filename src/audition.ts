@@ -68,15 +68,28 @@ async function startOutput(notes: readonly Hap[]) {
   return { context, current, start: context.currentTime + 0.06 };
 }
 
-export async function auditionPitch(index: number) {
+export async function auditionPitch(index: number, highlight: (playing: boolean) => void) {
   const event = events[index].withValue(value => ({ ...value, clip: 1 }));
   const output = await startOutput([event]);
   if (!output) return;
+  const { context, current, start } = output;
+  const duration = 0.45;
   try {
-    await webaudioOutput(event, 0.06, 0.45, cps, output.start);
+    await webaudioOutput(event, 0.06, duration, cps, start);
   } catch (error) {
-    if (output.current === generation) throw error;
+    if (current === generation) throw error;
+    return;
   }
+  if (current !== generation) return;
+
+  const readOutputTime = createOutputClock(context);
+  function followAudition() {
+    if (current !== generation) return;
+    const time = readOutputTime();
+    highlight(time !== undefined && start <= time && time < start + duration);
+    if (time === undefined || time < start + duration) frame = requestAnimationFrame(followAudition);
+  }
+  followAudition();
 }
 
 interface PlaybackBeat {

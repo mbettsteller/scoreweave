@@ -45,7 +45,8 @@ test('scrolls the engraved notes past a fixed playhead on the audible clock', as
   const playhead = band.locator('.staff-band-playhead');
 
   await expect(notes.nth(0)).toHaveAttribute('data-sounding', '');
-  await expect(notes.nth(0)).toHaveCSS('stroke-width', '2px');
+  await expect(firstMeasure.locator('.loom-staff-knot:visible')).toHaveCSS('fill', 'rgb(244, 196, 48)');
+  await expect(playhead).toHaveCSS('background-color', 'rgb(244, 196, 48)');
   const first = await playhead.boundingBox();
   expect(first).not.toBeNull();
   const viewport = (await band.locator('.staff-band-viewport').boundingBox())!;

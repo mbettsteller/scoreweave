@@ -192,3 +192,98 @@ code,
   outline-offset: 2px;
   box-shadow: 0 0 0 6px var(--ink);
 }
+
+.loom-staff {
+  color: var(--text);
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.loom-staff * {
+  pointer-events: none;
+}
+
+.loom-staff .vf-stem {
+  stroke: currentColor;
+}
+
+/* The transparent SVG paints the written symbols above the HTML playback knots. */
+:is(.staff, .tune-measure-art) .loom-staff {
+  position: relative;
+  z-index: 1;
+}
+
+.loom-staff .vf-stave > path,
+.loom-staff path[stroke='var(--thread-melody)'] {
+  stroke: var(--thread-melody);
+  stroke-linecap: round;
+}
+
+.loom-staff-beam {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+
+.loom-staff-peg {
+  fill: var(--saffron);
+  stroke: none;
+}
+
+:is(.staff-note[aria-pressed='true'], .demo-note[data-asked], .backstage-beat[aria-pressed='true'])::before {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  top: var(--note-y, 50%);
+  left: 50%;
+  border: 2px dashed var(--saffron);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  content: '';
+}
+
+:is(.demo-note, .tune-sounding) {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.demo-note:not([data-active], [data-asked]),
+.tune-sounding:not([data-active]) {
+  display: none;
+}
+
+:is(.staff-note, .demo-note, .tune-sounding)[data-active]::after {
+  position: absolute;
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid var(--thread-drums);
+  border-radius: 50%;
+  background: var(--saffron);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  content: '';
+}
+
+.loom-staff-knot {
+  display: none;
+  fill: var(--saffron);
+  fill-opacity: 0.85;
+  stroke: var(--thread-drums);
+  stroke-width: 2px;
+}
+
+[data-active] > .loom-staff-knot,
+.loom-staff-knot:has(+ .staff-band-notehead[data-sounding]) {
+  display: inline;
+}
