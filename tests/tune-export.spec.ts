@@ -113,6 +113,30 @@ test('copies the selected Tune code with a piano roll and the chosen Drum Loop',
   expect(await pasteCode(page)).toBe(`${melody}._pianoroll()\n${chosenDrumCode}`);
 });
 
+test('copies a Tune written for My voice with stock piano and the same melody', async ({ page, context, browserName }) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-write']);
+  const tune = await openTuneWithDrumsAndVoice(page);
+  await tune.getByRole('switch', { name: 'Measure 1, beat 2, C4' }).press('Space');
+  await tune.getByRole('radio', { name: 'My voice' }).check();
+  await tune.getByRole('radio', { name: 'Cat' }).check();
+  const panel = tune.getByRole('region', { name: 'Strudel code' });
+  const code = panel.locator('code');
+  await expect(code).toContainText('note("<[c4 ~ c4 c4] [c4 c4 c4 c4]>").s("my_voice")._staff()');
+
+  const portable = '$: note("<[c4 ~ c4 c4] [c4 c4 c4 c4]>").s("piano")._pianoroll()';
+  await panel.getByRole('button', { name: 'Copy code' }).click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Code copied.' })).toBeVisible();
+  expect(await pasteCode(page)).toBe(portable + '\n' + chosenDrumCode);
+
+  await code.click();
+  await code.evaluate((element, useCopyCommand) => {
+    window.getSelection()!.selectAllChildren(element);
+    if (useCopyCommand) document.addEventListener('keydown', () => document.execCommand('copy'), { once: true });
+  }, browserName === 'webkit');
+  await page.keyboard.press('Control+C');
+  expect(await pasteCode(page)).toBe(portable + '\n' + chosenDrumCode);
+});
+
 test('shows the edited Tune as Strudel code with every instrument and optional Drum Loop', async ({ page }) => {
   const tune = await openTuneWithDrumsAndVoice(page);
   const panel = tune.getByRole('region', { name: 'Strudel code' });

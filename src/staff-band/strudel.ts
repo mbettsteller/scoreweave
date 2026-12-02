@@ -1,5 +1,8 @@
-import { freq, n, note, Pattern, rand, s, silence, sound, stack } from '@strudel/core';
-import { m } from '@strudel/mini';
+import {
+  arrange, cat, choose, chooseCycles, every, fast, fastcat, freq, irand, n, note, Pattern, pure,
+  rand, rev, s, seq, sequence, silence, slow, slowcat, sound, stack, timeCat,
+} from '@strudel/core';
+import { h, m, mini, minify } from '@strudel/mini';
 import { getWidgetID, registerWidgetType, transpiler } from '@strudel/transpiler';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
@@ -21,7 +24,13 @@ Pattern.prototype._staff = function (id) {
   return line;
 };
 
-const scope = { freq, m, n, note, rand, s, silence, sound, stack };
+// Keep local bindings to pattern construction and transformation from the pinned packages.
+const scope = {
+  arrange, cat, choose, chooseCycles, every, fast, fastcat, freq, h, irand, m, mini, minify, n, note,
+  pure, rand, rev, s, seq, sequence, silence, slow, slowcat, sound, stack, timeCat,
+};
+const scopeNames = Object.keys(scope);
+const scopeValues = Object.values(scope);
 
 // Evaluate the app-generated code being shown to the learner. Strudel code is JavaScript.
 export function evaluateStaffBandCode(source: string): { pattern: Pattern; bands: StaffBandSource[] } {
@@ -51,8 +60,8 @@ export function evaluateStaffBandCode(source: string): { pattern: Pattern; bands
   };
 
   try {
-    const run = Function(...Object.keys(scope), '"use strict";\n' + output);
-    const value: unknown = run(...Object.values(scope));
+    const run = Function(...scopeNames, `"use strict";\n{\n${output}\n}`);
+    const value: unknown = run(...scopeValues);
     const pattern = labelled.size ? stack(...labelled.values()) : value instanceof Pattern ? value : silence;
     const inlineInSourceOrder = [...inline.values()].sort((first, second) => first.to - second.to);
     return { pattern, bands: [...inlineInSourceOrder, ...large] };

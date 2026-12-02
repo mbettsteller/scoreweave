@@ -1,6 +1,6 @@
 import type { Pattern } from '@strudel/core';
 import { Accidental, Beam, Dot, Formatter, Fraction, GhostNote, Renderer, Stave, StaveNote, StaveTie, Voice, prefix } from 'vexflow/bravura';
-import { pitchName, type WrittenPitch } from '../naming';
+import { pitchName, writtenPitchToken, type WrittenPitch } from '../naming';
 import {
   createStaffBandReader, writtenSteps,
   type StaffBandItem, type StaffBandMarkReason, type StaffBandMeasure, type WrittenValue,
@@ -22,7 +22,6 @@ interface StaffBandLabels {
 interface EngraveOptions {
   language: string;
   labels: StaffBandLabels;
-  width?: number;
 }
 
 interface StaffBandOptions extends EngraveOptions {
@@ -40,16 +39,19 @@ const vexDuration: Record<WrittenValue, string> = {
   sixteenth: '16',
 };
 
-const vexAccidental = { flat: 'b', sharp: '#', 'double-flat': 'bb', 'double-sharp': '##' };
 const stepsPerCycle = writtenSteps.whole;
+
+interface EngravedNoteHead {
+  x: number;
+  y: number;
+  element: SVGElement;
+}
 
 interface EngravedNote {
   onset: number;
   end: number;
   pitch: WrittenPitch;
-  x: number;
-  y: number;
-  elements: SVGElement[];
+  heads: EngravedNoteHead[];
 }
 
 interface TimePosition {
@@ -83,8 +85,7 @@ function describeMeasure(measure: StaffBandMeasure, { labels, language }: Engrav
 
 function staveNote(item: StaffBandItem, clef: StaffBandMeasure['clef']) {
   const pitch = item.kind === 'note' ? item.pitch : undefined;
-  const accidental = pitch?.accidental ? vexAccidental[pitch.accidental] : '';
-  const key = pitch ? `${pitch.step.toLowerCase()}${accidental}/${pitch.octave}` : 'b/4';
+  const key = pitch ? writtenPitchToken(pitch, '/') : 'b/4';
   const rhythm = vexDuration[item.duration];
   const note = new StaveNote({ clef, keys: [key], duration: pitch ? rhythm : rhythm + 'r', autoStem: true });
   if (rhythm.endsWith('d')) Dot.buildAndAttach([note], { all: true });
@@ -136,7 +137,7 @@ function setOffscreen(element: HTMLElement, offscreen: boolean) {
   else element.removeAttribute('aria-hidden');
 }
 
-export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOptions) {
+function engraveStaffBandMeasure(measure: StaffBandMeasure, options: EngraveOptions) {
   const element = document.createElement('div');
   element.className = 'staff-band-measure';
   element.setAttribute('role', 'group');
@@ -145,20 +146,26 @@ export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: Engr
   const art = document.createElement('div');
   art.className = 'staff-band-art';
   element.append(art);
-  const width = Math.max(options.width ?? 0, measureWidth(measure));
+  const preferredWidth = measureWidth(measure);
   const height = 124;
+  const stave = new Stave(4, 0, preferredWidth - 8).addClef(measure.clef);
+  if (measure.cycle === 0) stave.addTimeSignature('4/4');
+  const { layout, written } = measureSymbols(measure);
+  const voice = new Voice('4/4').addTickables(layout.map(({ note }) => note));
+  voice.setStave(stave);
+  Accidental.applyAccidentals([voice], 'C');
+  const beams = Beam.applyAndGetBeams(voice);
+  const formatter = new Formatter().joinVoices([voice]);
+  const symbolWidth = formatter.preCalculateMinTotalWidth([voice]);
+  const stavePadding = stave.getNoteStartX() + preferredWidth - stave.getNoteEndX() + Stave.defaultPadding;
+  const width = Math.max(preferredWidth, Math.ceil(symbolWidth + stavePadding));
+  stave.setWidth(width - 8);
   const renderer = new Renderer(art, Renderer.Backends.SVG);
   renderer.resize(width, height);
   const context = renderer.getContext();
   context.setFillStyle('currentColor').setStrokeStyle('currentColor');
-  const stave = new Stave(4, 0, width - 8).addClef(measure.clef);
-  if (measure.cycle === 0) stave.addTimeSignature('4/4');
   stave.setContext(context).draw();
-  const { layout, written } = measureSymbols(measure);
-  const voice = new Voice('4/4').addTickables(layout.map(({ note }) => note));
-  Accidental.applyAccidentals([voice], 'C');
-  const beams = Beam.applyAndGetBeams(voice);
-  new Formatter().joinVoices([voice]).formatToStave([voice], stave, { stave });
+  formatter.formatToStave([voice], stave, { stave });
   voice.setContext(context).setStave(stave).drawWithStyle();
   beams.forEach(beam => beam.setContext(context).drawWithStyle());
 
@@ -167,15 +174,18 @@ export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: Engr
   let previousTiedNote: StaveNote | undefined;
   for (const { item, note } of written) {
     if (item.kind === 'rest') continue;
-    const noteElement = svg.getElementById(prefix(note.getAttribute('id')!)) as SVGElement;
+    const element = svg.getElementById(prefix(note.noteHeads[0].getAttribute('id')!)) as SVGElement;
+    element.classList.add('staff-band-notehead');
+    const ink = note.getHeadInk()[0];
+    const head = { x: ink.getX() + ink.getW() / 2, y: ink.getY() + ink.getH() / 2, element };
     const end = item.onset + duration(item);
     if (previousTiedNote) {
       new StaveTie({ firstNote: previousTiedNote, lastNote: note }).setContext(context).draw();
       const onsetNote = notes[notes.length - 1];
       onsetNote.end = end;
-      onsetNote.elements.push(noteElement);
+      onsetNote.heads.push(head);
     } else {
-      notes.push({ onset: item.onset, end, pitch: item.pitch, x: noteX(note), y: note.getYs()[0], elements: [noteElement] });
+      notes.push({ onset: item.onset, end, pitch: item.pitch, heads: [head] });
     }
     previousTiedNote = item.tieToNext ? note : undefined;
   }
@@ -191,7 +201,7 @@ export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: Engr
   const explanation = document.createElement('p');
   explanation.className = 'staff-band-explanation';
   explanation.hidden = true;
-  const marks = measure.marks.map(mark => {
+  for (const mark of measure.marks) {
     const reason = options.labels.reasons[mark.reason];
     const x = xAt(timing, mark.onset);
     const button = document.createElement('button');
@@ -207,11 +217,10 @@ export function engraveStaffBandMeasure(measure: StaffBandMeasure, options: Engr
     button.addEventListener('click', explain);
     button.addEventListener('blur', () => { explanation.hidden = true; });
     art.append(button);
-    return { ...mark, x, element: button };
-  });
-  if (marks.length) element.append(explanation);
+  }
+  if (measure.marks.length) element.append(explanation);
 
-  return { element, width, height, notes, timing, marks };
+  return { element, width, height, notes, timing };
 }
 
 export function drawStaffBand(container: HTMLElement, pattern: Pattern, options: StaffBandOptions) {
@@ -234,8 +243,14 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
   container.replaceChildren(viewport);
   if (options.audition) container.append(feedback);
 
-  let latest = createStaffBandReader(pattern, options);
-  let revisions = [{ cycle: 0, read: latest }];
+  interface Revision {
+    cycle: number;
+    pattern: Pattern;
+    read?: ReturnType<typeof createStaffBandReader>;
+  }
+
+  let latest = prepareRevision(pattern, 0);
+  let revisions = [latest];
   const measures = new Map<number, ReturnType<typeof engraveStaffBandMeasure>>();
   const visibility = new IntersectionObserver(entries => {
     for (const { target, intersectionRatio } of entries) {
@@ -255,10 +270,22 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
   let work: number | undefined;
   let sounding: EngravedNote | undefined;
 
+  function visibleMeasures(available: number) {
+    return Math.max(measureCount, Math.min(4, Math.floor(available / 220)));
+  }
+
+  function prepareRevision(pattern: Pattern, cycle: number): Revision {
+    const available = viewport.clientWidth;
+    // The Tune can prepare its band while the page is still hidden.
+    const read = available ? createStaffBandReader(pattern, { measureCount: visibleMeasures(available) }) : undefined;
+    return { cycle, pattern, read };
+  }
+
   function prepareAudition({ element, notes, width, height }: ReturnType<typeof engraveStaffBandMeasure>) {
     if (!options.audition) return;
     const art = element.querySelector<HTMLElement>('.staff-band-art')!;
-    for (const { pitch, x, y } of notes) {
+    const heads = notes.flatMap(({ pitch, heads }) => heads.map(({ x, y }) => ({ pitch, x, y })));
+    for (const [index, { pitch, x, y }] of heads.entries()) {
       const name = pitchName(pitch, options.language);
       const button = document.createElement('button');
       button.type = 'button';
@@ -266,6 +293,13 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
       button.setAttribute('aria-label', options.labels.audition(name));
       button.style.left = `${x / width * 100}%`;
       button.style.top = `${y / height * 100}%`;
+      const left = heads[index - 1];
+      const right = heads[index + 1];
+      // Fit targets between adjacent note heads and keep them inside the measure.
+      const spacing = Math.min(2 * x, 2 * (width - x), left ? x - left.x : width, right ? right.x - x : width);
+      button.style.setProperty('--staff-band-note-spacing', `${spacing / width * 100}%`);
+      const verticalSpace = Math.min(y, height - y) * 2;
+      button.style.setProperty('--staff-band-note-height', `${verticalSpace / height * 100}%`);
       button.addEventListener('click', () => {
         feedback.textContent = name;
         options.audition?.(pitch);
@@ -288,11 +322,12 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
     }
     for (let index = to; index >= from; index--) {
       if (measures.has(index)) continue;
-      let read = revisions[0].read;
-      for (const revision of revisions) {
-        if (revision.cycle > index) break;
-        read = revision.read;
+      let revision = revisions[0];
+      for (const candidate of revisions) {
+        if (candidate.cycle > index) break;
+        revision = candidate;
       }
+      const read = revision.read ??= createStaffBandReader(revision.pattern, { measureCount: visibleCount });
       const measure = engraveStaffBandMeasure(read(index), options);
       prepareAudition(measure);
       measures.set(index, measure);
@@ -310,8 +345,8 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
 
   function mark(note?: EngravedNote) {
     if (sounding === note) return;
-    sounding?.elements.forEach(element => element.removeAttribute('data-sounding'));
-    note?.elements.forEach(element => element.setAttribute('data-sounding', ''));
+    sounding?.heads.forEach(({ element }) => element.removeAttribute('data-sounding'));
+    note?.heads.forEach(({ element }) => element.setAttribute('data-sounding', ''));
     sounding = note;
   }
 
@@ -333,7 +368,8 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
 
   function resize() {
     const available = viewport.clientWidth;
-    visibleCount = Math.max(measureCount, Math.min(4, Math.floor(available / 220)));
+    if (!available) return;
+    visibleCount = visibleMeasures(available);
     if (cycle === undefined) showMeasures(0, visibleCount - 1);
     const opening = measures.get(0);
     if (opening && cycle === undefined) openingRatio = opening.timing[0].x / opening.width;
@@ -371,10 +407,11 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
       feedback.textContent = '';
       if (work !== undefined) window.clearTimeout(work);
       work = undefined;
-      if (revisions[0].read !== latest) {
+      if (revisions[0] !== latest) {
         for (const [index, measure] of measures) discard(index, measure);
       }
-      revisions = [{ cycle: 0, read: latest }];
+      latest.cycle = 0;
+      revisions = [latest];
       resize();
       return;
     }
@@ -386,15 +423,31 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
   const observer = new ResizeObserver(resize);
   observer.observe(viewport);
 
-  function replacePattern(next: Pattern, fromCycle = 0) {
-    latest = createStaffBandReader(next, options);
-    revisions = [...revisions.filter(revision => revision.cycle < fromCycle), { cycle: fromCycle, read: latest }];
+  function refreshMeasures(fromCycle: number) {
     for (const [index, measure] of measures) {
       if (index >= fromCycle) discard(index, measure);
     }
+    if (cycle === undefined) {
+      resize();
+      return;
+    }
     showMeasures(first, last);
-    if (cycle === undefined) resize();
-    else render();
+    render();
+  }
+
+  function replacePattern(next: Pattern, fromCycle = 0) {
+    latest = prepareRevision(next, fromCycle);
+    revisions = [...revisions.filter(revision => revision.cycle < fromCycle), latest];
+    refreshMeasures(fromCycle);
+  }
+
+  function refreshPatterns(next: Pattern, updateEarlier: (pattern: Pattern) => Pattern) {
+    revisions = revisions.map(revision => {
+      const updated = revision === latest ? next : updateEarlier(revision.pattern);
+      return prepareRevision(updated, revision.cycle);
+    });
+    latest = revisions[revisions.length - 1];
+    refreshMeasures(0);
   }
 
   function disconnect() {
@@ -403,5 +456,5 @@ export function drawStaffBand(container: HTMLElement, pattern: Pattern, options:
     if (work !== undefined) window.clearTimeout(work);
   }
 
-  return { follow, replacePattern, disconnect };
+  return { follow, replacePattern, refreshPatterns, disconnect };
 }

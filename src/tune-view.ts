@@ -4,8 +4,6 @@ import { beatsPerMeasure } from './phrase';
 import type { RhythmPitch } from './rhythm';
 import { drawTuneMeasure } from './staff';
 import { portableStrudelCode } from './staff-band/portable-code';
-import { evaluateStaffBandCode } from './staff-band/strudel';
-import { drawStaffBand } from './staff-band/view';
 import { setupStaffPitchControls } from './staff-pitch-controls';
 import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudition } from './tune-audition';
@@ -15,6 +13,7 @@ import { setupTuneDrums } from './tune-drums';
 import { downloadTune } from './tune-export';
 import { setupTuneInstrumentPicker } from './tune-instrument-picker';
 import { setupTuneKeeper } from './tune-keeper';
+import { createTuneStaffBand } from './tune-staff-band';
 import type { VoiceSound } from './voice-sound';
 
 type EditKind = 'pitch' | 'switch';
@@ -39,7 +38,7 @@ export function setupTuneView(
   const code = section.querySelector<HTMLElement>('#tune-code code')!;
   const copyCode = section.querySelector<HTMLButtonElement>('#tune-copy-code')!;
   const copyStatus = section.querySelector<HTMLElement>('#tune-copy-status')!;
-  const staffBands = section.querySelector<HTMLElement>('#tune-staff-bands')!;
+  const bandContainer = section.querySelector<HTMLElement>('#tune-staff-bands')!;
   const exportSound = section.querySelector<HTMLButtonElement>('#tune-export')!;
   const back = section.querySelector<HTMLButtonElement>('#tune-back')!;
   const labels = copy.tune;
@@ -59,8 +58,6 @@ export function setupTuneView(
   let tune = freshTune();
   let selected: number | undefined;
   let output: TuneOutput | undefined;
-  let bands: ReturnType<typeof drawStaffBand>[] = [];
-  let engravedTune: Tune | undefined;
   let active: number | undefined;
   let lastEdit: { before: Tune; beat: number } | undefined;
   let pitchEditOpen = false;
@@ -134,12 +131,21 @@ export function setupTuneView(
     movePitch,
   });
 
+  const audition = createTuneAudition();
+  const staffBand = createTuneStaffBand(bandContainer, {
+    language,
+    labels: copy.staffBand,
+    measureCount: measures.length,
+    audition: pitch => {
+      audioStatus.textContent = '';
+      void audition.play(pitch, instruments.selection()).catch(showAudioError);
+    },
+  });
   const audio = createTuneAudio(sample => {
     output = sample;
     updateSoundingMarker(displayedTune());
-    bands.forEach(band => band.follow(sample?.cycle));
+    staffBand.follow(sample?.cycle);
   });
-  const audition = createTuneAudition();
   const drums = setupTuneDrums(section.querySelector<HTMLFieldSetElement>('#tune-drums')!, copy, buffer => {
     audioStatus.textContent = '';
     audio.setDrumMeasure(buffer);
@@ -161,38 +167,12 @@ export function setupTuneView(
   }
 
   function updateCode(fromCycle?: number) {
-    const score = displayedTune();
-    const source = tuneCode(score, instruments.selection(), drums.current());
-    if (code.textContent === source) return;
-    copyStatus.textContent = '';
-    code.textContent = source;
-    const previousTune = engravedTune;
-    if (previousTune && score.every(({ rest, pitch }, index) => {
-      const previous = previousTune[index];
-      return rest === previous.rest && (rest || pitch.token === previous.pitch.token);
-    })) return;
-    engravedTune = score;
-    const evaluated = evaluateStaffBandCode(source).bands;
-    if (bands.length === evaluated.length) {
-      bands.forEach((band, index) => band.replacePattern(evaluated[index].pattern, fromCycle));
-      return;
+    const generated = tuneCode(displayedTune(), instruments.selection(), drums.current());
+    if (code.textContent !== generated.source) {
+      copyStatus.textContent = '';
+      code.textContent = generated.source;
     }
-    bands.forEach(band => band.disconnect());
-    const elements = evaluated.map(() => document.createElement('div'));
-    staffBands.replaceChildren(...elements);
-    bands = evaluated.map(({ pattern }, index) => {
-      const band = drawStaffBand(elements[index], pattern, {
-        language,
-        labels: copy.staffBand,
-        measureCount: measures.length,
-        audition: pitch => {
-          audioStatus.textContent = '';
-          void audition.play(pitch, instruments.selection()).catch(showAudioError);
-        },
-      });
-      band.follow(output?.cycle);
-      return band;
-    });
+    staffBand.update(generated, fromCycle);
   }
 
   function updateSoundingMarker(score: Tune) {
@@ -353,6 +333,7 @@ export function setupTuneView(
     stopTune();
     keeper.close();
     drums.reset();
+    staffBand.disconnect();
   }
 
   back.addEventListener('click', () => {

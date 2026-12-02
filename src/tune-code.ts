@@ -8,5 +8,6 @@ export function tuneCode(tune: Tune, instrument: TuneInstrument, drums?: DrumLoo
     .join(' ');
   const sound = instrument.name === 'voice' ? 'my_voice' : instrument.name;
   const melody = `$: note("<${measures}>").s("${sound}")._staff()`;
-  return drums ? `${melody}\n${drumLoopCode(drums)}` : melody;
+  const source = drums ? `${melody}\n${drumLoopCode(drums)}` : melody;
+  return { melody, source, sound };
 }

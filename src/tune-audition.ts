@@ -1,15 +1,13 @@
 import { getAudioContext } from '@strudel/webaudio';
-import type { WrittenPitch } from './naming';
+import { writtenPitchToken, type WrittenPitch } from './naming';
 import { loadPianoSample, pianoRelease } from './piano';
 import { tuneBeatDuration } from './tune';
 import { prepareTuneInstrument, type TuneInstrument } from './tune-instruments';
 
-const accidentals = { flat: 'b', sharp: '#', 'double-flat': 'bb', 'double-sharp': '##' };
 const auditionGain = 0.4;
 
 async function prepareAudition(context: AudioContext, pitch: WrittenPitch, instrument: TuneInstrument) {
-  const accidental = pitch.accidental ? accidentals[pitch.accidental] : '';
-  const note = `${pitch.step.toLowerCase()}${accidental}${pitch.octave}`;
+  const note = writtenPitchToken(pitch);
   const notes = await prepareTuneInstrument(context, instrument).catch(() => undefined);
   const samples = notes?.get(note);
   if (samples?.length) {
