@@ -1,6 +1,6 @@
 import { parse, type AnyNode, type Expression } from 'acorn';
 import {
-  add, arp, arrange, cat, choose, chooseCycles, chord, chunk, compress, controls, degrade, degradeBy,
+  add, arp, arrange, beat, cat, choose, chooseCycles, chord, chunk, compress, controls, degrade, degradeBy,
   div, early, echo, euclid, euclidRot, every, fast, fastcat, fit, freq, hurry, inside, irand,
   isControlName, iter, iterBack, jux, juxBy, late, mask, mod, mul, n, never, note, off, often,
   outside, pace, palindrome, Pattern, perlin, pick, ply, pow, pure, rand, range, range2, rarely,
@@ -13,7 +13,7 @@ import { h, m, mini, minify } from '@strudel/mini';
 import { checkedDensity, checkedFactor, miniEventEstimate } from './learning-density';
 
 const patternBindings = {
-  add, arp, arrange, cat, choose, chooseCycles, chord, chunk, compress, degrade, degradeBy,
+  add, arp, arrange, beat, cat, choose, chooseCycles, chord, chunk, compress, degrade, degradeBy,
   div, early, echo, euclid, euclidRot, every, fast, fastcat, fit, freq, hurry, inside, irand,
   iter, iterBack, jux, juxBy, late, mask, mod, mul, n, never, note, off, often, outside, pace,
   palindrome, perlin, pick, ply, pow, pure, rand, range, range2, rarely, repeatCycles, rev, s, saw,
@@ -34,9 +34,14 @@ const expansionArgs = new Map<string, number[]>([
 ]);
 const functionNames = new Map<unknown, string>(Object.entries(patternBindings).map(([name, value]) => [value, name]));
 
-export const learningFunctionNames = [...new Set([
-  ...safeControls.map(([name]) => name), ...methodNames, 'h', 'mini', 'minify', 'setcpm', 'setcps',
-])].filter(name => name !== 'p');
+const methodCandidates = [...new Set([...safeControls.map(([name]) => name), ...methodNames])]
+  .filter(name => name !== 'p');
+export const learningFunctionNames = [...methodCandidates, 'h', 'mini', 'minify', 'setcpm', 'setcps'];
+
+export function learningMethodNames() {
+  return methodCandidates.filter(name => name === '_staff' || name === '_pianoroll'
+    || typeof Object.getOwnPropertyDescriptor(Pattern.prototype, name)?.value === 'function');
+}
 
 export class UnknownLearningFunction extends Error {
   constructor(public readonly functionName: string) {

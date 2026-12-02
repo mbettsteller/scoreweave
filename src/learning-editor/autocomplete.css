@@ -1,0 +1,55 @@
+.learning-editor-frame .cm-tooltip.learning-completion {
+  display: block;
+  width: min(27rem, calc(100vw - 1rem));
+  max-height: min(17rem, 42vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  padding: 0.25rem;
+  margin: 0;
+  border: 1px solid var(--frame-border);
+  border-radius: var(--radius-panel);
+  background: var(--ground);
+  color: var(--text);
+  list-style: none;
+  z-index: 4;
+}
+
+.learning-completion li {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.125rem 0;
+}
+
+.learning-completion button {
+  min-height: 44px;
+  min-width: 44px;
+  touch-action: manipulation;
+}
+
+.learning-completion button:first-child {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+
+.learning-completion code,
+.learning-completion span {
+  display: block;
+}
+
+.learning-completion span {
+  margin-top: 0.2rem;
+  font-size: 0.85rem;
+  font-weight: normal;
+}
+
+.learning-completion .learning-completion-play {
+  align-self: stretch;
+  padding-inline: 0.5rem;
+}
+
+.learning-completion button[aria-current="true"] {
+  outline: 2px solid var(--saffron);
+  outline-offset: -2px;
+}

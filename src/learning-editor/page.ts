@@ -1,12 +1,13 @@
 import type { en } from '../locales/en';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
+import { codeAutocomplete } from './autocomplete';
 import { explainLearningError, explainSoundWarnings, type EditorDiagnostic } from './diagnostics';
 import { createCodeEditor, type CodeLocations } from './editor';
 import { createEditorPlayer } from './player';
 import { loadEditorCode, saveEditorCode, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
-import { editorSoundNames } from './sounds';
+import { editorSoundNames, prepareEditorSounds } from './sounds';
 import './style.css';
 
 export function setupLearningEditor(copy: typeof en, language: string, back: () => void) {
@@ -158,15 +159,36 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     editor = createCodeEditor(frame, source, labels.source, code => {
       saveEditorCode(code);
       window.clearTimeout(pending);
-      pending = window.setTimeout(evaluate, 280, code);
-    }, showSymbols, available => { undo.disabled = !available; });
+      pending = window.setTimeout(() => {
+        pending = undefined;
+        evaluate(code);
+      }, 280);
+    }, showSymbols, available => { undo.disabled = !available; }, codeAutocomplete({
+      language,
+      label: labels.completions,
+      play: copy.instrumentDemo.play,
+      preview: example => {
+        void player.preview(example).catch(() => {
+          if (editor) status.textContent = copy.instrumentDemo.audioError;
+        });
+      },
+    }));
     evaluate(source);
+    status.textContent = '';
+    const openedEditor = editor;
+    play.disabled = true;
+    void prepareEditorSounds().catch(() => {
+      if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
+    }).finally(() => {
+      if (editor === openedEditor) play.disabled = false;
+    });
     heading.focus();
   }
 
   returnButton.addEventListener('click', () => {
     stop();
     window.clearTimeout(pending);
+    pending = undefined;
     widgets.forEach(widget => widget.view.disconnect?.());
     widgets.clear();
     editor?.view.destroy();
@@ -192,6 +214,11 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     if (playing) {
       stop();
       return;
+    }
+    if (pending !== undefined && editor) {
+      window.clearTimeout(pending);
+      pending = undefined;
+      evaluate(editor.view.state.doc.toString());
     }
     const request = ++transportRequest;
     status.textContent = '';
