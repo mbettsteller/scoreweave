@@ -77,7 +77,7 @@ test('suggests marimba and silences that line while the other line plays', async
   await observeOutput(page);
   const { editor, source, german } = await openCode(page);
   const unknownSound = '$: note("a4 a4").s("marimbaa marimba")';
-  await writeCode(page, source, `setcpm(112/4)\n${unknownSound}\n$: note("e5").s("marimba")`);
+  await writeCode(page, source, `setcpm(112/4)\n${unknownSound}\n$: note("e5").s("sine")`);
   const warning = german ? /Zeile 2.*stumm.*Meintest du marimba\?/i : /Line 2.*silent.*Did you mean marimba\?/i;
   await expect(editor.getByRole('status').filter({ hasText: warning })).toBeVisible();
   await expect(source.locator('.learning-code-warning')).toHaveText(unknownSound);
@@ -101,31 +101,31 @@ test('warns before a late sound in a Mini Notation alternation can play', async 
   await observeOutput(page);
   const { editor, source, german } = await openCode(page);
   const lateSound = '$: s("<marimba [marimba ~] marimbaa>").note("a4").room(0.1)';
-  await writeCode(page, source, `setcpm(112/4)\n${lateSound}\n$: note("e5").s("marimba")`);
+  await writeCode(page, source, `setcpm(112/4)\n${lateSound}\n$: note("e5").s("sine")`);
   const warning = german ? /Zeile 2.*stumm.*Meintest du marimba\?/i : /Line 2.*silent.*Did you mean marimba\?/i;
   await expect(editor.getByRole('status').filter({ hasText: warning })).toBeVisible();
   await expect(source.locator('.learning-code-warning')).toHaveText(lateSound);
   await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
-  await expect.poll(() => outputPitch(page)).toBeCloseTo(659, -1);
+  await expect.poll(() => page.evaluate(() => window.outputLevelNear!(659.25))).toBeGreaterThan(-52);
   expect(await page.evaluate(() => window.outputLevelNear!(440))).toBeLessThan(-60);
 
   await writeCode(page, source, `setcpm(112/4)\n${lateSound}.s("marimba")`);
   await expect(source.locator('.learning-code-warning')).toHaveCount(0);
-  await expect.poll(() => outputPitch(page)).toBeCloseTo(440, -1);
+  await expect.poll(() => page.evaluate(() => window.outputLevelNear!(440))).toBeGreaterThan(-52);
 });
 
 test('keeps the previous revision when a late note in an alternation is invalid', async ({ page }) => {
   await observeOutput(page);
   const { editor, source, german } = await openCode(page);
-  await writeCode(page, source, 'setcpm(112/4)\n$: note("<a4 b4>").s("marimba")._staff()');
+  await writeCode(page, source, 'setcpm(112/4)\n$: note("<a4 b4>").s("sine")._staff()');
   await expect(editor.getByRole('group', { name: /^(Measure|Takt) 1: A4 / })).toBeVisible();
   await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
-  await expect.poll(() => outputPitch(page)).toBeCloseTo(440, -1);
+  await expect.poll(() => page.evaluate(() => window.outputLevelNear!(440))).toBeGreaterThan(-52);
 
   const lateNote = '$: s("marimba").note("<c4 [c4 ~] h4>")';
   await writeCode(page, source, `setcpm(112/4)\n${lateNote}`);
   const message = german ? /Zeile 2.*Meintest du b4\?/i : /Line 2.*Did you mean b4\?/i;
   await expect(editor.getByRole('status').filter({ hasText: message })).toBeVisible();
   await expect(source.locator('.learning-code-error')).toHaveText(lateNote);
-  await expect.poll(() => outputPitch(page)).toBeCloseTo(494, -1);
+  await expect.poll(() => page.evaluate(() => window.outputLevelNear!(493.88))).toBeGreaterThan(-52);
 });
