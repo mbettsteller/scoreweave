@@ -45,6 +45,7 @@ export const de = {
     source: 'Strudel-Code',
     undo: 'Rückgängig',
     symbols: 'Code-Symbole',
+    completions: 'Vorschläge',
     done: 'Fertig',
     pianoRoll: 'Klavierrolle',
   },
