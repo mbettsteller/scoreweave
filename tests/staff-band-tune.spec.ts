@@ -2,7 +2,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { gotoInstrumentDemo } from './navigation';
 
 async function expectBandFitsCodePanel(band: Locator, codePanel: Locator, count: number) {
-  const measures = band.locator('svg');
+  const measures = band.locator('.staff-band-measure');
   await expect(measures).toHaveCount(count);
   const panel = (await codePanel.boundingBox())!;
   for (const measure of await measures.all()) {
@@ -23,7 +23,7 @@ test('engraves the Tune beneath its Strudel code and follows a rest edit', async
   const band = codePanel.getByRole('group', { name: 'Staff Band', exact: true });
   const firstMeasure = band.getByRole('group', { name: /^Measure 1:/ });
   await expect(firstMeasure).toHaveAccessibleName('Measure 1: C4 quarter note, C4 quarter note, C4 quarter note, C4 quarter note');
-  await expect(firstMeasure.locator('svg')).toBeVisible();
+  await expect(firstMeasure.locator('.staff-band-notehead')).toHaveCount(4);
   expect((await band.boundingBox())!.y).toBeGreaterThan((await codePanel.locator('code').boundingBox())!.y);
   await expectBandFitsCodePanel(band, codePanel, 4);
 

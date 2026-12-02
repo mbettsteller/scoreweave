@@ -24,7 +24,8 @@
   pointer-events: none;
 }
 
-.staff-band-measure [data-sounding] .vf-notehead > * {
+.staff-band-notehead[data-sounding],
+.staff-band-notehead[data-sounding] > * {
   color: var(--accent);
   fill: currentColor;
   stroke: currentColor;
@@ -48,8 +49,8 @@
 #tune .staff-band-note,
 .staff-band-note {
   position: absolute;
-  width: min(14%, 44px);
-  height: 32px;
+  width: min(14%, 44px, var(--staff-band-note-spacing, 100%));
+  height: min(32px, var(--staff-band-note-height));
   min-width: 0;
   min-height: 0;
   padding: 0;

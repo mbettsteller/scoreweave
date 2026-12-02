@@ -8,6 +8,13 @@ export interface WrittenPitch {
 
 const accidentalSymbol = { flat: '♭', sharp: '♯', 'double-flat': '𝄫', 'double-sharp': '𝄪' };
 
+const accidentalToken = { flat: 'b', sharp: '#', 'double-flat': 'bb', 'double-sharp': '##' };
+
+export function writtenPitchToken(pitch: WrittenPitch, octaveSeparator = '') {
+  const accidental = pitch.accidental ? accidentalToken[pitch.accidental] : '';
+  return `${pitch.step.toLowerCase()}${accidental}${octaveSeparator}${pitch.octave}`;
+}
+
 export function languageFor(locale: string) {
   return locale.toLowerCase().split('-')[0] === 'de' ? 'de' : 'en';
 }

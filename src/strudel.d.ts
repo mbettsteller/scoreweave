@@ -35,12 +35,29 @@ declare module '@strudel/core' {
   export function n(pattern: Pattern): Pattern;
   export function s(pattern: Pattern): Pattern;
   export function sound(pattern: Pattern): Pattern;
+  export function arrange(...sections: [number, unknown][]): Pattern;
+  export function cat(...patterns: unknown[]): Pattern;
+  export function choose(...values: unknown[]): Pattern;
+  export function chooseCycles(...values: unknown[]): Pattern;
+  export function every(count: unknown, transform: (pattern: Pattern) => Pattern, pattern: unknown): Pattern;
+  export function fast(factor: unknown, pattern: unknown): Pattern;
+  export function fastcat(...patterns: unknown[]): Pattern;
+  export function irand(max: unknown): Pattern;
+  export function pure(value: unknown): Pattern;
+  export function rev(pattern: unknown): Pattern;
+  export function seq(...patterns: unknown[]): Pattern;
+  export function sequence(...patterns: unknown[]): Pattern;
+  export function slow(factor: unknown, pattern: unknown): Pattern;
+  export function slowcat(...patterns: unknown[]): Pattern;
+  export function timeCat(...sections: [number, unknown][]): Pattern;
   export function stack(...patterns: Pattern[]): Pattern;
 }
 
 declare module '@strudel/mini' {
   import type { Pattern } from '@strudel/core';
+  export function h(source: string): Pattern;
   export function mini(source: string): Pattern;
+  export function minify(value: unknown): Pattern;
   export function m(source: string, offset: number): Pattern;
 }
 

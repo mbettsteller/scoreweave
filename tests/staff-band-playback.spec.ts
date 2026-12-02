@@ -41,20 +41,18 @@ test('scrolls the engraved notes past a fixed playhead on the audible clock', as
   const tune = await openTune(page);
   const band = tune.getByRole('group', { name: 'Staff Band', exact: true });
   const firstMeasure = band.getByRole('group', { name: /^Measure 1:/ });
-  const notes = firstMeasure.locator('.vf-stavenote');
+  const notes = firstMeasure.locator('.staff-band-notehead');
   const playhead = band.locator('.staff-band-playhead');
 
   await expect(notes.nth(0)).toHaveAttribute('data-sounding', '');
-  const firstGlyph = notes.nth(0).locator('.vf-notehead text');
-  await expect(firstGlyph).not.toHaveCSS('stroke', 'none');
-  await expect(firstGlyph).toHaveCSS('stroke-width', '2px');
+  await expect(notes.nth(0)).toHaveCSS('stroke-width', '2px');
   const first = await playhead.boundingBox();
   expect(first).not.toBeNull();
   const viewport = (await band.locator('.staff-band-viewport').boundingBox())!;
   expect((first!.x + first!.width / 2 - viewport.x) / viewport.width).toBeCloseTo(0.25, 2);
   const start = (await firstMeasure.boundingBox())!.x;
   await expect(band.getByRole('group', { name: /^Measure 5:/ })).toHaveCount(0);
-  const firstNote = (await notes.nth(0).locator('.vf-notehead').boundingBox())!;
+  const firstNote = (await notes.nth(0).boundingBox())!;
   expect(Math.abs(firstNote.x + firstNote.width / 2 - (first!.x + first!.width / 2))).toBeLessThan(2);
 
   await page.evaluate(() => { window.staffBandOutputBeat = 0.5; });
@@ -64,7 +62,7 @@ test('scrolls the engraved notes past a fixed playhead on the audible clock', as
 
   await page.evaluate(() => { window.staffBandOutputBeat = 1; });
   await expect(notes.nth(1)).toHaveAttribute('data-sounding', '');
-  const secondNote = (await notes.nth(1).locator('.vf-notehead').boundingBox())!;
+  const secondNote = (await notes.nth(1).boundingBox())!;
   const fixed = (await playhead.boundingBox())!;
   expect(Math.abs(secondNote.x + secondNote.width / 2 - (fixed.x + fixed.width / 2))).toBeLessThan(2);
   expect(fixed.x).toBe(first!.x);
@@ -89,12 +87,20 @@ test('shows an edit in the coming measure and switches the sounding notation at 
 
   await expect(tune.locator('code')).toContainText('<[d4 c4 c4 c4] [d4 ~ c4 c4]>');
   await expect(first).toHaveAccessibleName(/^Measure 1: C4 quarter note/);
-  await expect(first.locator('.vf-stavenote').first()).toHaveAttribute('data-sounding', '');
+  await expect(first.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '');
   await expect(second).toHaveAccessibleName(/^Measure 2: D4 quarter note/);
   await expect(second.locator('[data-sounding]')).toHaveCount(0);
 
+  const openingMeasure = await first.elementHandle();
+  await tune.getByRole('radio', { name: 'Marimba' }).check();
+  await expect(tune.locator('code')).toContainText('.s("marimba")._staff()');
+  await expect.poll(() => openingMeasure!.evaluate(measure => measure.isConnected)).toBe(false);
+  await expect(first).toHaveAccessibleName(/^Measure 1: C4 quarter note/);
+  await expect(first.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '');
+  await expect(second).toHaveAccessibleName(/^Measure 2: D4 quarter note/);
+
   await page.evaluate(() => { window.staffBandOutputBeat = 4.01; });
-  await expect(second.locator('.vf-stavenote').first()).toHaveAttribute('data-sounding', '');
+  await expect(second.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '');
   await expect(first.locator('[data-sounding]')).toHaveCount(0);
   const secondOnsetX = (await second.boundingBox())!.x;
 

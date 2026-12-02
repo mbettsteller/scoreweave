@@ -183,6 +183,14 @@ test('provides one pattern per inline widget in source order and a separate larg
   expect(bands[2].pattern.queryArc(0, 1)).toHaveLength(12);
 });
 
+test('reads notation from the pinned Strudel sequence and mini functions', () => {
+  const { bands: [{ pattern }] } = evaluate(`seq("c4", mini('d4')).note().staff()`);
+  expect(createStaffBandReader(pattern)(0).items).toEqual([
+    { kind: 'note', onset: 0, duration: 'half', pitch: { step: 'C', octave: 4 } },
+    { kind: 'note', onset: 0.5, duration: 'half', pitch: { step: 'D', octave: 4 } },
+  ]);
+});
+
 test('re-querying a cycle of a seeded random melody returns the same timing and notes', () => {
   const { bands: [{ pattern }] } = evaluate('$: note("c4 d4 e4 f4").degrade().seed(7)._staff()');
   const notesInFirstCycle = () => pattern.queryArc(0, 1).filter(hap => hap.hasOnset()).map(hap => ({
