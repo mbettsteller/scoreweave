@@ -1,4 +1,5 @@
 import { isolateHistory } from '@codemirror/commands';
+import { ChangeSet, Text } from '@codemirror/state';
 import type { Pattern } from '@strudel/core';
 import type { en } from '../locales/en';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
@@ -54,6 +55,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   });
   let latest: LearningEvaluation | undefined;
   let evaluated: LearningEvaluation | undefined;
+  let lastWorkingSource = startCode;
   let visible: LearningEvaluation | undefined;
   let pending: number | undefined;
   let playing = false;
@@ -100,26 +102,36 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     flushEvaluation();
     if (active !== mission) return;
 
+    const doc = editor.view.state.doc;
     const result = evaluated ?? opening;
     const score = missionScore(result);
-    const done = progress.done;
-    const change = evaluated && meetsMission(mission, score, openingScore, progress.hatGoal) ? undefined
-      : missionSolution(mission, editor.view.state.doc, result, score, progress.hatGoal);
-    if (!done.includes(mission)) {
-      progress = { ...progress, done: [...done, mission] };
-      saveMissionProgress(progress);
-    }
-    active = nextMission(progress.done);
+    let change = evaluated && meetsMission(mission, score, openingScore, progress.hatGoal) ? undefined
+      : missionSolution(mission, doc, result, score, progress.hatGoal);
     if (change) {
-      const end = change.from + change.insert.length;
+      const proposed = ChangeSet.of(change, doc.length).apply(doc).toString();
+      if (!evaluateLearningCode(proposed).ok) {
+        const workingDoc = Text.of(lastWorkingSource.split('\n'));
+        const workingResult = latest ?? opening;
+        const example = missionSolution(mission, workingDoc, workingResult, missionScore(workingResult), progress.hatGoal);
+        const recovered = ChangeSet.of(example, workingDoc.length).apply(workingDoc).toString();
+        if (!evaluateLearningCode(recovered).ok) return;
+        change = { from: 0, to: doc.length, insert: recovered };
+      }
+      const start = change.insert.startsWith('\n') ? change.from + 1 : change.from;
       editor.view.dispatch({
         changes: change,
-        selection: { anchor: change.from + Number(change.insert.startsWith('\n')), head: end },
+        selection: { anchor: start, head: change.from + change.insert.length },
         annotations: isolateHistory.of('full'),
         scrollIntoView: true,
       });
-      flushEvaluation();
-    } else updateMissions(evaluated);
+    }
+    if (!progress.done.includes(mission)) {
+      progress = { ...progress, done: [...progress.done, mission] };
+      saveMissionProgress(progress);
+    }
+    active = nextMission(progress.done);
+    if (change) flushEvaluation();
+    else updateMissions(evaluated);
   }
 
   function placeSymbols() {
@@ -206,6 +218,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     const locations = editor.captureLocations(result.locations, [...sources, ...drums]);
     sourceRevisions.set(result, locations);
     drumRevisions.set(result, drums);
+    lastWorkingSource = source;
     latest = evaluated = result;
     updateMissions(result);
     const cycle = player.replace(result);
@@ -301,6 +314,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     showDiagnostics();
     sourceRevisions.clear();
     latest = evaluated = visible = undefined;
+    lastWorkingSource = startCode;
   }
 
   function reset() {

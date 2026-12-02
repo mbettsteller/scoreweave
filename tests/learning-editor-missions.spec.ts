@@ -215,6 +215,30 @@ test('learning-editor Skip applies all six examples, each as one undoable edit',
 });
 
 
+test('learning-editor Skip restores a playable score from an unfinished draft as one undoable edit', async ({ page }) => {
+  await page.goto('/');
+  const editor = await openCode(page);
+  const strip = path(editor);
+  const tunedMelody = melody.replace('._staff()', '.gain(0.7)._staff()');
+  const backing = '$: note("d2").s("triangle")';
+  await writeCode(page, editor, tunedMelody, backing);
+  await expect(await selectMission(strip, 1)).not.toHaveAccessibleName(tied);
+
+  const draft = tunedMelody.replace('"marimba"', '"marimba');
+  await writeCode(page, editor, draft, backing);
+  const error = editor.getByRole('status').filter({ hasText: /quote is missing|Anführungszeichen/i });
+  await expect(error).toBeVisible();
+  await strip.getByRole('button', { name: skip }).click();
+  await expect(strip.getByText(tasks[1])).toBeVisible();
+  await expect(error).toBeHidden();
+  const codeLines = editor.getByRole('textbox').locator('.cm-line').filter({ hasText: /\S/ });
+  await expect(codeLines).toHaveText([tempo, tunedMelody.replace('e4', 'f4'), backing]);
+
+  await editor.getByRole('button', { name: undo }).click();
+  await expect(codeLines).toHaveText([tempo, draft, backing]);
+  await expect(error).toBeVisible();
+});
+
 test('learning-editor enters the Playground before Mission 1 and counts all results already in the score', async ({ page }) => {
   await page.goto('/');
   const editor = await openCode(page);
