@@ -1,6 +1,6 @@
 import { readPitch } from '../staff-band/reading';
 import type { LearningEvaluation } from '../staff-band/strudel';
-import { canPlayEditorSound } from './sounds';
+import { canPlayEditorSound, editorEventSound } from './sound-names';
 
 const drumSounds = new Set(['bd', 'sd', 'hh', 'cp']);
 
@@ -18,8 +18,7 @@ export function playedEvents(result: LearningEvaluation): PlayedEvent[] {
   return result.patterns.flatMap(({ line, pattern }) => pattern.queryArc(0, 2, { _cps: result.cps }).flatMap(hap => {
     if (!hap.whole || !hap.hasOnset() || typeof hap.value !== 'object' || hap.value === null) return [];
     const value = hap.value as Record<string, unknown>;
-    const name = typeof value.s === 'string' ? value.s : 'triangle';
-    const sound = (typeof value.bank === 'string' ? `${value.bank}_${name}` : name).toLowerCase();
+    const sound = editorEventSound(value).toLowerCase();
     if (!canPlayEditorSound(sound) || (typeof value.gain === 'number' && value.gain <= 0)) return [];
     const onset = Number(hap.whole.begin);
     const drum = drumSounds.has(sound);
