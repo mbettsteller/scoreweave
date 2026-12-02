@@ -100,6 +100,7 @@ for (const screen of screens) {
         }
 
         if (!screen.hasTouch) {
+          await primary.evaluate(button => Promise.all(button.getAnimations().map(animation => animation.finished)));
           const box = (await primary.boundingBox())!;
           await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
           await page.mouse.down();

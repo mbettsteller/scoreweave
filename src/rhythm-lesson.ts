@@ -36,6 +36,7 @@ export function setupRhythmLesson() {
 
   const guesses = rhythmMeasure.map((_, index) => {
     const label = document.createElement('label');
+    label.className = 'loom-choice';
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     label.append(checkbox, ` ${copy.predictionBeat(index + 1)}`);

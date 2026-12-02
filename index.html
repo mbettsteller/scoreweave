@@ -95,27 +95,29 @@
       <section id="rhythm-lesson" hidden aria-labelledby="rhythm-heading">
         <h1 id="rhythm-heading" tabindex="-1"></h1>
         <div id="rhythm-demonstration">
-          <p id="rhythm-instruction"></p>
-          <p id="rhythm-preview"><button id="play-measure" class="loom-play" type="button"></button> <button id="stop-measure" type="button"></button></p>
-          <div class="rhythm-score-scroll">
-            <div id="rhythm-staff" class="staff">
-              <div id="rhythm-staff-art" role="img"></div>
+          <div id="rhythm-measure">
+            <p id="rhythm-instruction"></p>
+            <p id="rhythm-preview"><button id="play-measure" class="loom-play" type="button"></button> <button id="stop-measure" type="button"></button></p>
+            <div class="rhythm-score-scroll">
+              <div id="rhythm-staff" class="staff">
+                <div id="rhythm-staff-art" role="img"></div>
+              </div>
             </div>
+            <form id="rhythm-prediction" hidden>
+              <fieldset id="rhythm-prediction-fieldset">
+                <legend id="rhythm-prediction-instruction"></legend>
+                <div id="rhythm-prediction-choices"></div>
+              </fieldset>
+              <p id="rhythm-swap-actions">
+                <button id="listen-to-swap" class="loom-primary" type="submit"></button>
+                <button id="reset-rhythm-attempt" type="button"></button>
+              </p>
+            </form>
+            <p id="rhythm-comparison" role="status"></p>
+            <p id="rhythm-audio-status" role="status"></p>
+            <pre><code id="rhythm-pattern"></code></pre>
+            <p><button id="start-rhythm-practice" type="button"></button></p>
           </div>
-          <form id="rhythm-prediction" hidden>
-            <fieldset id="rhythm-prediction-fieldset">
-              <legend id="rhythm-prediction-instruction"></legend>
-              <div id="rhythm-prediction-choices"></div>
-            </fieldset>
-            <p id="rhythm-swap-actions">
-              <button id="listen-to-swap" class="loom-primary" type="submit"></button>
-              <button id="reset-rhythm-attempt" type="button"></button>
-            </p>
-          </form>
-          <p id="rhythm-comparison" role="status"></p>
-          <p id="rhythm-audio-status" role="status"></p>
-          <pre><code id="rhythm-pattern"></code></pre>
-          <p><button id="start-rhythm-practice" type="button"></button></p>
           <section id="pitch-change" aria-labelledby="pitch-change-heading">
             <h2 id="pitch-change-heading"></h2>
             <p id="pitch-change-instruction"></p>
@@ -147,8 +149,8 @@
         <div id="rhythm-practice" role="region" aria-labelledby="rhythm-practice-heading" hidden>
           <h2 id="rhythm-practice-heading"></h2>
           <div id="rhythm-question-staff" role="img" tabindex="0"></div>
-          <button id="answer-quarter-note" type="button"></button>
-          <button id="answer-quarter-rest" type="button"></button>
+          <button id="answer-quarter-note" class="loom-choice" type="button"></button>
+          <button id="answer-quarter-rest" class="loom-choice" type="button"></button>
           <p id="rhythm-feedback" role="status"></p>
           <p><button id="next-rhythm-symbol" type="button" hidden></button></p>
           <p><button id="return-to-measure" type="button"></button></p>
@@ -281,27 +283,33 @@
       </section>
       <section id="tune" class="backstage-activity" hidden aria-labelledby="tune-heading">
         <h1 id="tune-heading" tabindex="-1"></h1>
-        <div id="tune-editor">
-          <div id="tune-staff" role="group"></div>
-          <div class="tune-actions">
-            <button id="tune-up" type="button">▲</button>
-            <button id="tune-down" type="button">▼</button>
+        <div class="tune-workspace">
+          <div>
+            <div id="tune-editor">
+              <div id="tune-staff" role="group"></div>
+              <div class="tune-actions">
+                <button id="tune-up" type="button">▲</button>
+                <button id="tune-down" type="button">▼</button>
+              </div>
+              <p id="tune-note-status" class="visually-hidden" role="status"></p>
+            </div>
+            <div class="tune-actions">
+              <button id="tune-play" class="loom-play" type="button"></button>
+              <button id="tune-stop" type="button"></button>
+              <button id="tune-before" type="button" aria-pressed="false" hidden></button>
+              <button id="tune-after" type="button" aria-pressed="false" hidden></button>
+            </div>
           </div>
-          <p id="tune-note-status" class="visually-hidden" role="status"></p>
+          <div>
+            <fieldset class="demo-instruments" id="tune-instruments">
+              <legend></legend>
+              <label class="loom-choice"><input type="radio" name="tune-instrument" value="piano" checked><span></span></label>
+              <label class="loom-choice"><input type="radio" name="tune-instrument" value="marimba"><span></span></label>
+              <label class="loom-choice loom-choice-voice" hidden><input type="radio" name="tune-instrument" value="voice"><span></span></label>
+            </fieldset>
+            <fieldset id="tune-drums" class="demo-instruments" role="radiogroup"><legend></legend></fieldset>
+          </div>
         </div>
-        <div class="tune-actions">
-          <button id="tune-play" class="loom-play" type="button"></button>
-          <button id="tune-stop" type="button"></button>
-          <button id="tune-before" type="button" aria-pressed="false" hidden></button>
-          <button id="tune-after" type="button" aria-pressed="false" hidden></button>
-        </div>
-        <fieldset class="demo-instruments" id="tune-instruments">
-          <legend></legend>
-          <label><input type="radio" name="tune-instrument" value="piano" checked><span></span></label>
-          <label><input type="radio" name="tune-instrument" value="marimba"><span></span></label>
-          <label hidden><input type="radio" name="tune-instrument" value="voice"><span></span></label>
-        </fieldset>
-        <fieldset id="tune-drums" class="demo-instruments" role="radiogroup"><legend></legend></fieldset>
         <section aria-labelledby="tune-code-heading">
           <h2 id="tune-code-heading"></h2>
           <div class="tune-actions">
