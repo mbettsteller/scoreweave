@@ -170,14 +170,19 @@ export function setupTuneView(
     const generated = tuneCode(displayedTune(), instruments.selection(), drums.current());
     if (code.textContent !== generated.source) {
       copyStatus.textContent = '';
-      code.replaceChildren();
-      generated.source.split('\n').forEach((text, index) => {
+      const melody = document.createElement('span');
+      melody.className = 'tune-code-melody';
+      melody.textContent = generated.melody;
+      code.replaceChildren(melody);
+
+      // The remainder starts with the newline separating the Melody from the Drum Loop.
+      const [, ...drumLines] = generated.source.slice(generated.melody.length).split('\n');
+      for (const text of drumLines) {
         const line = document.createElement('span');
-        line.className = index === 0 ? 'tune-code-melody' : 'tune-code-drums';
+        line.className = 'tune-code-drums';
         line.textContent = text;
-        if (index > 0) code.append('\n');
-        code.append(line);
-      });
+        code.append('\n', line);
+      }
     }
     staffBand.update(generated, fromCycle);
   }
@@ -200,7 +205,8 @@ export function setupTuneView(
     const score = displayedTune();
     const positions = tuneMeasures(score).flatMap((beats, index) => {
       const { measure, art } = measures[index];
-      return drawTuneMeasure(art, beats, measure.clientWidth, index === 0);
+      const width = Math.floor(measure.getBoundingClientRect().width);
+      return drawTuneMeasure(art, beats, width, index === 0);
     });
     controls.forEach(({ marker, note, toggle }, beat) => {
       const label = beatLabel(score, beat);

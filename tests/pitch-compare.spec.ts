@@ -21,6 +21,8 @@ test('hears the raised second note on beat 3 and reveals the comparison after al
   for (const [index, frequency] of [261.63, 0, 392, 0].entries()) {
     await expect(active).toHaveAttribute('data-beat', String(index + 1));
     if (index === 3) lastBeatStarted = Date.now();
+    expect(await active.evaluate(element => getComputedStyle(element, '::after').height))
+      .toBe(frequency ? '16px' : '3px');
     if (frequency) await expectPianoPitch(page, frequency);
     else await expect.poll(() => outputPitch(page), { intervals: [16, 32], timeout: 750 }).toBe(0);
     await expect(active).toHaveAttribute('data-beat', String(index + 1));

@@ -19,3 +19,18 @@ export async function expectReadableText(locator: Locator) {
   });
   expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
 }
+
+export async function expectTouchTargets(controls: Locator) {
+  const bounds = [];
+  // Bounding boxes can differ by a fraction of a CSS pixel across engines.
+  const minimum = 44 - 0.01;
+  for (const control of await controls.all()) {
+    const name = await control.evaluate(element => element.getAttribute('aria-label') || element.textContent?.trim());
+    const box = await control.boundingBox();
+    if (!box) throw new Error(`Missing touch target bounds for ${name}`);
+    expect(box.width, name).toBeGreaterThanOrEqual(minimum);
+    expect(box.height, name).toBeGreaterThanOrEqual(minimum);
+    bounds.push(box);
+  }
+  return bounds;
+}

@@ -61,6 +61,7 @@ export function setupRhythmLesson() {
     staffArt.setAttribute('aria-label', copy.measure(symbols));
     controls.forEach((control, index) => {
       const pressed = index === selected;
+      control.toggleAttribute('data-rest', !measure[index]);
       control.setAttribute('aria-label', copy.beat(index + 1, symbols[index], pressed));
       control.setAttribute('aria-pressed', String(pressed));
     });

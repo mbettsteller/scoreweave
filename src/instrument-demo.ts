@@ -1,7 +1,7 @@
 import { de } from './locales/de';
 import { en } from './locales/en';
 import { languageFor, pitchLetter } from './naming';
-import { drawDemoStaff, observeStaffViewport, revealStaffNote } from './staff';
+import { drawDemoStaff, observeStaffWidth, revealStaffNote } from './staff';
 import { demoMeasures, demoMelody, writtenDemoPitch } from './instrument-demo-score';
 import { createInstrumentDemoAudio, type DemoInstrument } from './instrument-demo-audio';
 import { createInstrumentIllustration } from './instrument-demo-illustration';
@@ -295,12 +295,8 @@ export function setupInstrumentDemo() {
   let confirmingAnswer = false;
   let ghost: { step: string; element: SVGGElement } | undefined;
   let positions: ReturnType<typeof drawDemoStaff>['positions'];
-  let scoreWidth = 0;
 
-  function layoutScore() {
-    const width = scoreScroll.clientWidth;
-    if (!width || scoreWidth === width) return;
-    scoreWidth = width;
+  const layoutScore = observeStaffWidth(scoreScroll, width => {
     ({ positions, drawGhost } = drawDemoStaff(staffArt, demoMeasures, width));
     if (markers.length === 0) {
       markers = positions.map((_, index) => {
@@ -319,8 +315,7 @@ export function setupInstrumentDemo() {
     const index = readingNotes[question];
     if (ghost) showGhost(index, ghost.step);
     if (noteName.textContent) positionName(noteName, positions[index].x, positions[index].labelY);
-  }
-  observeStaffViewport(scoreScroll, layoutScore);
+  });
 
   function positionName(label: HTMLElement, x: number, y: number) {
     label.style.left = `${x}px`;

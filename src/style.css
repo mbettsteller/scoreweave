@@ -131,6 +131,7 @@ pre {
 mark {
   color: var(--ink);
   background: var(--selected);
+  outline: 1px solid var(--accent);
   border-radius: 0.2rem;
 }
 

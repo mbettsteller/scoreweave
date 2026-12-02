@@ -1,22 +1,20 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { expectTouchTargets } from './loom-assertions';
 import { gotoInstrumentDemo, gotoPitchLesson } from './navigation';
 
 test.use({ hasTouch: true });
 
 async function expectNoteTargetsFit(staff: Locator, notes: Locator) {
   const available = (await staff.boundingBox())!;
-  const bounds = await Promise.all((await notes.all()).map(note => note.boundingBox()));
+  const bounds = await expectTouchTargets(notes);
   // Bounding boxes in each engine can differ by a fraction of a CSS pixel.
   const rounding = 0.01;
   for (const [index, target] of bounds.entries()) {
-    expect(target).not.toBeNull();
-    expect(target!.width).toBeGreaterThanOrEqual(44 - rounding);
-    expect(target!.height).toBeGreaterThanOrEqual(44 - rounding);
-    expect(target!.x).toBeGreaterThanOrEqual(available.x - rounding);
-    expect(target!.x + target!.width).toBeLessThanOrEqual(available.x + available.width + rounding);
+    expect(target.x).toBeGreaterThanOrEqual(available.x - rounding);
+    expect(target.x + target.width).toBeLessThanOrEqual(available.x + available.width + rounding);
     const previous = bounds[index - 1];
-    if (previous && Math.abs(previous.y - target!.y) < 44) {
-      expect(target!.x - previous.x).toBeGreaterThanOrEqual(44 - rounding);
+    if (previous && Math.abs(previous.y - target.y) < 44) {
+      expect(target.x - previous.x).toBeGreaterThanOrEqual(44 - rounding);
     }
   }
   expect(await staff.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0);
@@ -71,6 +69,7 @@ for (const scheme of ['light', 'dark'] as const) {
     const threads = staff.locator('.vf-stave > path, .vf-stavenote > path');
     const ink = scheme === 'light' ? 'rgb(27, 33, 82)' : 'rgb(245, 239, 225)';
     const teal = scheme === 'light' ? 'rgb(14, 138, 134)' : 'rgb(63, 208, 195)';
+    const magenta = scheme === 'light' ? 'rgb(200, 35, 110)' : 'rgb(244, 122, 176)';
     await expect(threads.first()).toHaveCSS('stroke', teal);
     await expect(staff.locator('.vf-stavenote > path').first()).toHaveCSS('stroke', teal);
     await expect(staff.locator('.vf-stem path').first()).toHaveCSS('stroke', ink);
@@ -82,10 +81,16 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(first).toHaveAttribute('aria-pressed', 'true');
     const decoration = await first.evaluate(element => ({
       ring: getComputedStyle(element, '::before').borderStyle,
+      ringEdge: getComputedStyle(element, '::before').boxShadow,
       knot: getComputedStyle(element, '::after').backgroundColor,
       animation: getComputedStyle(element, '::after').animationName,
     }));
-    expect(decoration).toEqual({ ring: 'dashed', knot: 'rgb(244, 196, 48)', animation: 'none' });
+    expect(decoration).toEqual({
+      ring: 'dashed',
+      ringEdge: `${magenta} 0px 0px 0px 1px`,
+      knot: 'rgb(244, 196, 48)',
+      animation: 'none',
+    });
     await page.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
     await expect(staff.locator('[data-active]')).toHaveCount(0);
   });
