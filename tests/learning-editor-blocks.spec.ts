@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { gotoLearningEditor } from './navigation';
 import { observeOutput, outputPitch } from './web-audio';
 
 const melody = '$: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba")._staff()';
@@ -8,15 +9,8 @@ const drumLabel = /^(Drum|Trommel)$/;
 const effectLabel = /^(Effect|Effekt)$/;
 const undoLabel = /^(Undo|Rückgängig)$/;
 
-async function openCode(page: Page) {
-  await page.goto('/');
-  await page.getByRole('navigation', { name: /activities|aktivitäten/i })
-    .getByRole('button', { name: 'Code', exact: true }).click();
-  return page.getByRole('region', { name: 'Code', exact: true });
-}
-
 test('learning-editor palette appends playable lines and inserts reverb before the Staff Band', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const palette = editor.getByRole('toolbar', { name: /^(Blocks|Blöcke)$/ });
   await palette.getByRole('button', { name: melodyLabel }).click();
@@ -37,7 +31,7 @@ test('learning-editor palette appends playable lines and inserts reverb before t
 
 test('learning-editor chip opens a localized sheet whose range edit is heard', async ({ page }) => {
   await observeOutput(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox', { name: /strudel[ -]code/i });
   const fixtures = [
     'setcpm(112/4)',
@@ -60,7 +54,12 @@ test('learning-editor chip opens a localized sheet whose range edit is heard', a
   const frame = (await editor.locator('.learning-editor-frame').boundingBox())!;
   if (compact) {
     await expect(sheet).toHaveCSS('position', 'fixed');
-    expect(bounds.y + bounds.height).toBeLessThan(panel.y);
+    await expect.poll(async () => {
+      const currentChip = (await chip.boundingBox())!;
+      const line = (await source.locator('.cm-line').nth(1).boundingBox())!;
+      const currentSheet = (await sheet.boundingBox())!;
+      return Math.max(currentChip.y + currentChip.height, line.y + line.height) - currentSheet.y;
+    }).toBeLessThan(0);
   } else {
     expect(panel.x).toBeGreaterThanOrEqual(frame.x + frame.width);
   }
@@ -80,7 +79,7 @@ test('learning-editor chip opens a localized sheet whose range edit is heard', a
 });
 
 test('learning-editor typed chains remain blocks and raw lines keep their exact text', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox', { name: /strudel[ -]code/i });
   const fixtures = [
     '$: note("c4").s("sine").orbit(1).transpose(-2)',
@@ -146,7 +145,7 @@ test('learning-editor woven steps follow audible drum time and complex lines sta
     };
   });
 
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox', { name: /strudel[ -]code/i });
   await source.press('Control+a');
   await page.keyboard.insertText([drums, '$: s("bd ~ sd ~")', '$: s("bd [~ [sd cp]]")', '$: s("bd").rev()'].join('\n'));

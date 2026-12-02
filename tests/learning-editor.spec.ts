@@ -1,16 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
+import { gotoLearningEditor, openLearningEditor } from './navigation';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
 
 const startMelody = '$: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba")._staff()';
 
-async function openCode(page: Page) {
-  await page.goto('/');
-  await page.getByRole('navigation', { name: /activities|aktivitäten/i }).getByRole('button', { name: 'Code', exact: true }).click();
-  return page.getByRole('region', { name: 'Code', exact: true });
-}
-
 test('opens the Code tile beside Exercises with the Backstage melody and its inline Staff Band', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   await expect(editor.getByRole('textbox', { name: /strudel[ -]code/i })).toContainText('setcpm(112/4)');
   await expect(editor.getByRole('textbox')).toContainText(startMelody);
   const band = editor.getByRole('group', { name: /^(Staff Band|Notenband)$/ });
@@ -51,7 +46,7 @@ async function controlOutputClock(page: Page) {
 test('plays at 112 BPM, follows the audible beat in code and notation, and stops', async ({ page }) => {
   await observeOutput(page);
   await controlOutputClock(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const staff = editor.getByRole('group', { name: /^(Staff Band|Notenband)$/ });
   const noteheads = staff.getByRole('group', { name: /^(Measure|Takt) 1:/ }).locator('.staff-band-notehead');
   const sounding = editor.locator('.learning-code-sounding').filter({ hasText: /^[ce]4$/ });
@@ -77,7 +72,7 @@ test('plays at 112 BPM, follows the audible beat in code and notation, and stops
 
 test('types every phone symbol without blurring and undoes the last edit', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   await source.focus();
   await source.press('Control+End');
@@ -97,8 +92,34 @@ test('types every phone symbol without blurring and undoes the last edit', async
   await expect(source).not.toContainText('"().<>~*[],$:');
 });
 
+test('keeps phone blocks reachable above the symbols while typing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const editor = await gotoLearningEditor(page);
+  const source = editor.getByRole('textbox');
+  await source.focus();
+  const symbols = editor.getByRole('toolbar', { name: /symbols|symbole/i });
+  const palette = editor.getByRole('toolbar', { name: /^(Blocks|Blöcke)$/ });
+  await expect(symbols).toBeVisible();
+  await expect(palette).toBeVisible();
+  const symbolBox = (await symbols.boundingBox())!;
+  const paletteBox = (await palette.boundingBox())!;
+  expect(paletteBox.y + paletteBox.height).toBeLessThanOrEqual(symbolBox.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  for (const patch of await palette.getByRole('button').all()) {
+    const box = (await patch.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  const drum = palette.getByRole('button', { name: /^(Drum|Trommel)$/ });
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await drum.tap();
+  else await drum.click();
+  await expect(source).toContainText('$: s("bd ~ sd ~, hh*8")');
+  await expect(source).toBeFocused();
+  await expect(symbols).toBeVisible();
+});
+
 test('keeps edited code on this device and copies the portable version', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const requests: string[] = [];
   page.on('request', request => requests.push(request.method()));
@@ -108,7 +129,7 @@ test('keeps edited code on this device and copies the portable version', async (
   await expect(editor.getByRole('group', { name: /^(Measure|Takt) 1: D4 / })).toBeVisible();
   expect(requests).toEqual([]);
   await page.reload();
-  await page.getByRole('button', { name: 'Code', exact: true }).click();
+  await openLearningEditor(page);
   await expect(source).toContainText(code.split('\n').at(-1)!);
 
   await page.evaluate(() => {
@@ -126,7 +147,7 @@ test('keeps edited code on this device and copies the portable version', async (
 test('switches to an edited note at the next measure and keeps it playing through an invalid edit', async ({ page }) => {
   await observeOutput(page);
   await controlOutputClock(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const staff = editor.getByRole('group', { name: /^(Staff Band|Notenband)$/ });
   const source = editor.getByRole('textbox');
   await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
@@ -148,7 +169,7 @@ test('switches to an edited note at the next measure and keeps it playing throug
 });
 
 test('places a Loom punch card inline when the code asks for a piano roll', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   await source.press('Control+a');
   await page.keyboard.insertText(`setcpm(112/4)\n\n${startMelody}._pianoroll()`);
@@ -160,7 +181,7 @@ test('places a Loom punch card inline when the code asks for a piano roll', asyn
 
 test('wraps whole tokens on the phone and uses the active Loom scheme', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const frame = editor.locator('.learning-editor-frame');
   const dark = await page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches);
@@ -214,7 +235,7 @@ test('wraps whole tokens on the phone and uses the active Loom scheme', async ({
 test('keeps the Staff Band still in reduced motion while the sounding knot changes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await controlOutputClock(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const measure = editor.getByRole('group', { name: /^(Measure|Takt) 1:/ });
   const notes = measure.locator('.staff-band-notehead');
   await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();

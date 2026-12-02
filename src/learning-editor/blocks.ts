@@ -31,6 +31,7 @@ function applyChange(view: EditorView, change: TextChange, line?: Line) {
 export function setupBlocks(
   page: HTMLElement,
   frame: HTMLElement,
+  dock: HTMLElement,
   labels: Labels,
   getView: () => EditorView | undefined,
   openSlider: (view: EditorView, line: Line, field: NumberField) => void,
@@ -57,7 +58,12 @@ export function setupBlocks(
   palette.className = 'learning-block-palette';
   palette.setAttribute('role', 'toolbar');
   palette.setAttribute('aria-label', labels.palette);
-  page.append(palette);
+  dock.prepend(palette);
+  palette.addEventListener('pointerdown', event => {
+    if (event.button === 0 && getView()?.hasFocus && window.matchMedia('(max-width: 680px)').matches) {
+      event.preventDefault();
+    }
+  });
 
   const selectBlock = StateEffect.define<number | undefined>();
   const selectedLine = StateField.define<number | undefined>({
@@ -128,8 +134,14 @@ export function setupBlocks(
     requestAnimationFrame(() => {
       if (panel.hidden || getComputedStyle(panel).position !== 'fixed') return;
       const current = frame.querySelector<HTMLElement>('.learning-block-chip[aria-expanded="true"]');
-      if (!current) return;
-      const overlap = current.getBoundingClientRect().bottom + 8 - panel.getBoundingClientRect().top;
+      const view = getView();
+      if (!current || !view) return;
+      const line = currentLine(view);
+      const { node } = view.domAtPos(line.to);
+      const lineElement = (node instanceof Element ? node : node.parentElement)?.closest('.cm-line');
+      const lineBottom = lineElement?.getBoundingClientRect().bottom ?? view.coordsAtPos(line.to, -1)?.bottom;
+      const bottom = Math.max(current.getBoundingClientRect().bottom, lineBottom ?? 0);
+      const overlap = bottom + 8 - panel.getBoundingClientRect().top;
       if (overlap > 0) window.scrollBy(0, overlap);
     });
   }
@@ -355,6 +367,11 @@ export function setupBlocks(
     page.style.setProperty('--learning-sheet-height', `${viewport.height * 0.45}px`);
     keepLineVisible();
   }
+  const dockSize = new ResizeObserver(() => {
+    page.style.setProperty('--learning-dock-height', `${dock.offsetHeight}px`);
+    keepLineVisible();
+  });
+  dockSize.observe(dock);
   window.visualViewport?.addEventListener('resize', fitVisualViewport);
   window.visualViewport?.addEventListener('scroll', fitVisualViewport);
 

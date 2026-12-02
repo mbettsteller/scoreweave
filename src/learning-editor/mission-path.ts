@@ -1,5 +1,5 @@
 import type { LearningEvaluation } from '../staff-band/strudel';
-import { playedEvents, type PlayedEvent } from './played-events';
+import { lowestMelodyPitch, playedEvents, type PlayedEvent } from './played-events';
 
 export const missions = ['pitch', 'sound', 'drums', 'hats', 'reverb', 'bass'] as const;
 export type Mission = typeof missions[number];
@@ -14,7 +14,7 @@ export function missionScore(result: LearningEvaluation) {
   const pitched = events.filter((event): event is PlayedEvent & { pitch: number } => event.pitch !== undefined);
   const lines = [...new Set(pitched.map(({ line }) => line))].sort((a, b) => a - b);
   const lead = result.bands[0]?.line
-    ?? lines.find(line => pitched.some(event => event.line === line && event.pitch >= 48)) ?? lines[0];
+    ?? lines.find(line => pitched.some(event => event.line === line && event.pitch >= lowestMelodyPitch)) ?? lines[0];
   return { events, pitched, lead, melody: pitched.filter(event => event.line === lead) };
 }
 
@@ -59,7 +59,7 @@ export function meetsMission(mission: Mission, score: MissionScore, opening: Mis
   if (mission === 'hats') return hatAttacks(score) === goal;
   if (mission === 'reverb') return score.melody.some(({ value: { room } }) =>
     typeof room === 'number' && Number.isFinite(room) && room > 0);
-  const high = new Set(score.pitched.filter(event => event.pitch >= 48).map(event => event.line));
+  const high = new Set(score.pitched.filter(event => event.pitch >= lowestMelodyPitch).map(event => event.line));
   return score.melody.length > 0 && score.pitched.some(event => event.line !== score.lead && !high.has(event.line));
 }
 

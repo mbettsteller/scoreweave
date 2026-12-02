@@ -2,6 +2,7 @@ import type { Text } from '@codemirror/state';
 import { mini2ast } from '@strudel/mini';
 import { parse, tokenizer, type Expression, type Token } from 'acorn';
 import { readPitch } from '../staff-band/reading';
+import { lowestMelodyPitch } from './played-events';
 import { startCode } from './progress';
 
 export type TextRange = { from: number; to: number };
@@ -120,7 +121,7 @@ function isBass(pattern: string, transpose: number) {
     return pitches.length > 0 && pitches.every(value => {
       const note = /^-?\d+(?:\.\d+)?$/.test(value) ? Number(value) : value;
       const pitch = readPitch({ note });
-      return pitch !== undefined && pitch.midi + transpose < 48;
+      return pitch !== undefined && pitch.midi + transpose < lowestMelodyPitch;
     });
   } catch {
     return false;

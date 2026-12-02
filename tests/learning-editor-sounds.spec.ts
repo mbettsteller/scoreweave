@@ -1,12 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { gotoLearningEditor } from './navigation';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
-
-async function openCode(page: Page) {
-  await page.goto('/');
-  await page.getByRole('navigation', { name: /activities|aktivitäten/i })
-    .getByRole('button', { name: 'Code', exact: true }).click();
-  return page.getByRole('region', { name: 'Code', exact: true });
-}
 
 function outputLevel(page: Page) {
   return page.evaluate(() => window.outputLevel!());
@@ -20,7 +14,7 @@ test('plays every offered sound with requests and the network blocked after load
       external.push(request.url());
     }
   });
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const play = editor.getByRole('button', { name: /^(Play|Abspielen)$/ });
   await expect(play).toBeEnabled();
   await context.route('**/*', route => route.abort());
@@ -46,7 +40,7 @@ test('plays every offered sound with requests and the network blocked after load
 });
 
 test('offers beginner functions and shipped sounds while keeping the editor focused', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
   await source.focus();
@@ -83,7 +77,7 @@ test('offers beginner functions and shipped sounds while keeping the editor focu
 
 test('plays a sound preview over the music, lowers its level and restores it afterwards', async ({ page }) => {
   await observeOutput(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   await source.press('Control+a');
   await page.keyboard.insertText('setcpm(120)\n$: freq(450).s("sine").gain(0.35)');

@@ -1,12 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { gotoLearningEditor } from './navigation';
 import { expectSilentOutput, observeOutput } from './web-audio';
-
-async function openCode(page: Page) {
-  await page.goto('/');
-  await page.getByRole('navigation', { name: /activities|aktivitäten/i })
-    .getByRole('button', { name: 'Code', exact: true }).click();
-  return page.getByRole('region', { name: 'Code', exact: true });
-}
 
 async function openWord(page: Page, word: Locator, hover = false) {
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await word.tap();
@@ -15,7 +9,7 @@ async function openWord(page: Page, word: Locator, hover = false) {
 }
 
 test('opens localized function help below its line and explores a related function', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const word = editor.getByRole('textbox').getByText('s', { exact: true });
   const wordTop = (await word.boundingBox())!.y;
   await openWord(page, word, true);
@@ -34,7 +28,7 @@ test('opens localized function help below its line and explores a related functi
 });
 
 test('explains a note with its localized name and an installed sound with its own preview', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   await source.press('Control+a');
   await page.keyboard.insertText('$: note("b4").s("marimba")');
@@ -53,7 +47,7 @@ test('explains a note with its localized name and an installed sound with its ow
 
 test('shows Strudel reference help and plays its example offline', async ({ context, page }) => {
   await observeOutput(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   await expect(editor.getByRole('button', { name: /^(Play|Abspielen)$/ })).toBeEnabled();
   const source = editor.getByRole('textbox');
   await source.press('Control+a');
@@ -70,9 +64,33 @@ test('shows Strudel reference help and plays its example offline', async ({ cont
   await expect.poll(() => page.evaluate(() => window.outputLevel!()), { intervals: [20, 40] }).toBeGreaterThan(0.005);
 });
 
+for (const control of ['octave', 'noise'] as const) {
+  test(`previews the synth's ${control} control offline`, async ({ context, page }) => {
+    await observeOutput(page);
+    const editor = await gotoLearningEditor(page);
+    await expect(editor.getByRole('button', { name: /^(Play|Abspielen)$/ })).toBeEnabled();
+    const source = editor.getByRole('textbox');
+    await source.press('Control+a');
+    await page.keyboard.insertText(`$: note("a3").s("sine").${control}(1)`);
+    await editor.getByRole('heading', { name: 'Code', exact: true }).click();
+    await context.setOffline(true);
+    await openWord(page, source.getByText(control, { exact: true }));
+
+    const card = editor.getByRole('region', { name: new RegExp(`^(Help|Hilfe) ${control}$`) });
+    await card.getByRole('button', { name: new RegExp(`^(Play|Abspielen) ${control}$`) }).click();
+    const level = (frequency: number) => page.evaluate(frequency => window.outputLevelNear!(frequency), frequency);
+    await expect.poll(() => level(220), { intervals: [20, 40] }).toBeGreaterThan(-42);
+    if (control === 'octave') {
+      await expect.poll(() => level(440), { intervals: [20, 40] }).toBeGreaterThan(-42);
+    } else {
+      await expect.poll(() => level(700), { intervals: [20, 40] }).toBeGreaterThan(-75);
+    }
+  });
+}
+
 test('ducks running music for a help example and restores the level afterwards', async ({ page }) => {
   await observeOutput(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   await source.press('Control+a');
   await page.keyboard.insertText('setcpm(120)\n$: note("a4").freq(450).s("sine").gain(0.35)');
@@ -93,7 +111,7 @@ test('ducks running music for a help example and restores the level afterwards',
 });
 
 test('explains a function passed by name to another function', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   await source.press('Control+a');
   await page.keyboard.insertText('$: s("bd sd").sometimes(rev)');

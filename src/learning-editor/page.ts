@@ -28,7 +28,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const status = page.querySelector<HTMLElement>('#learning-editor-status')!;
   const returnButton = page.querySelector<HTMLButtonElement>('#learning-editor-back')!;
   const frame = page.querySelector<HTMLElement>('.learning-editor-frame')!;
-  const symbols = page.querySelector<HTMLElement>('.learning-editor-symbols')!;
+  const dock = page.querySelector<HTMLElement>('.learning-editor-dock')!;
+  const symbols = dock.querySelector<HTMLElement>('.learning-editor-symbols')!;
   const diagnostic = page.querySelector<HTMLElement>('#learning-editor-diagnostic')!;
   const symbolDiagnostic = symbols.querySelector<HTMLElement>('.learning-editor-symbol-diagnostic')!;
   const labels = copy.learningEditor;
@@ -50,7 +51,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const sourceRevisions = new Map<LearningEvaluation, CodeLocations>();
   let editor: ReturnType<typeof createCodeEditor> | undefined;
   const sliders = setupNumberSliders(labels.blocks, available => { sliderKey.hidden = !available; });
-  const blocks = setupBlocks(page, frame, labels.blocks, () => editor?.view, sliders.open, result => {
+  const blocks = setupBlocks(page, frame, dock, labels.blocks, () => editor?.view, sliders.open, result => {
     void previewSuggestion(result);
   });
   let latest: LearningEvaluation | undefined;
@@ -105,22 +106,25 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     const doc = editor.view.state.doc;
     const result = evaluated ?? opening;
     const score = missionScore(result);
-    let change = evaluated && meetsMission(mission, score, openingScore, progress.hatGoal) ? undefined
-      : missionSolution(mission, doc, result, score, progress.hatGoal);
-    if (change) {
-      const proposed = ChangeSet.of(change, doc.length).apply(doc).toString();
+    let changes = evaluated && meetsMission(mission, score, openingScore, progress.hatGoal) ? undefined
+      : ChangeSet.of(missionSolution(mission, doc, result, score, progress.hatGoal), doc.length);
+    if (changes) {
+      const proposed = changes.apply(doc).toString();
       if (!evaluateLearningCode(proposed).ok) {
         const workingDoc = Text.of(lastWorkingSource.split('\n'));
         const workingResult = latest ?? opening;
         const example = missionSolution(mission, workingDoc, workingResult, missionScore(workingResult), progress.hatGoal);
         const recovered = ChangeSet.of(example, workingDoc.length).apply(workingDoc).toString();
         if (!evaluateLearningCode(recovered).ok) return;
-        change = { from: 0, to: doc.length, insert: recovered };
+        changes = ChangeSet.of({ from: 0, to: doc.length, insert: recovered }, doc.length);
       }
-      const start = change.insert.startsWith('\n') ? change.from + 1 : change.from;
+      let selection: { anchor: number; head: number } | undefined;
+      changes.iterChanges((_from, _to, from, to, inserted) => {
+        selection = { anchor: from + (inserted.lines > 1 && inserted.line(1).length === 0 ? 1 : 0), head: to };
+      });
       editor.view.dispatch({
-        changes: change,
-        selection: { anchor: start, head: change.from + change.insert.length },
+        changes,
+        selection,
         annotations: isolateHistory.of('full'),
         scrollIntoView: true,
       });
@@ -130,20 +134,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       saveMissionProgress(progress);
     }
     active = nextMission(progress.done);
-    if (change) flushEvaluation();
+    if (changes) flushEvaluation();
     else updateMissions(evaluated);
-  }
-
-  function placeSymbols() {
-    const viewport = window.visualViewport;
-    const covered = viewport ? document.documentElement.clientHeight - viewport.height - viewport.offsetTop : 0;
-    symbols.style.bottom = `${Math.max(0, covered)}px`;
   }
 
   function showSymbols(focused: boolean) {
     symbols.hidden = !focused;
-    page.classList.toggle('learning-editor-typing', focused);
-    if (focused) placeSymbols();
   }
 
   function addSymbol(label: string, action: () => void, isAction = false) {
@@ -177,8 +173,6 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   }, true);
   sliderKey.hidden = true;
   addSymbol(`${labels.done} ⌄`, () => editor?.view.contentDOM.blur(), true);
-  window.visualViewport?.addEventListener('resize', placeSymbols);
-  window.visualViewport?.addEventListener('scroll', placeSymbols);
 
   function forgetOldSources(retain: LearningEvaluation) {
     for (const [result, locations] of sourceRevisions) {

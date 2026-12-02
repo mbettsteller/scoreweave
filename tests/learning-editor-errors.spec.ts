@@ -1,10 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { gotoLearningEditor } from './navigation';
 import { observeOutput, outputPitch } from './web-audio';
 
 async function openCode(page: Page) {
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Code', exact: true }).click();
-  const editor = page.getByRole('region', { name: 'Code', exact: true });
+  const editor = await gotoLearningEditor(page);
   return { editor, source: editor.getByRole('textbox'), german: (await editor.getAttribute('lang')) === 'de' };
 }
 
@@ -128,4 +127,27 @@ test('keeps the previous revision when a late note in an alternation is invalid'
   await expect(editor.getByRole('status').filter({ hasText: message })).toBeVisible();
   await expect(source.locator('.learning-code-error')).toHaveText(lateNote);
   await expect.poll(() => page.evaluate(() => window.outputLevelNear!(493.88))).toBeGreaterThan(-52);
+});
+
+test('rejects dense callback branches before replacing the music', async ({ page }) => {
+  await observeOutput(page);
+  const { editor, source } = await openCode(page);
+  await writeCode(page, source, 'setcpm(112/4)\n$: note("a4").s("sine")');
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expect.poll(() => page.evaluate(() => window.outputLevelNear!(440))).toBeGreaterThan(-52);
+
+  for (const oversized of [
+    'note("c4*48").layer(x => x.fast(16), x => x.fast(16))',
+    'note("c4*48").layer(fast(16), fast(16))',
+    "note('c4').layer(x => '[c4*48]*16', x => '[c4*48]*16').note()",
+    'note("c4*24").layer(x => x.fast("<32 16>"), x => x.fast("<32 16>"))',
+    'note("c4").inside(64, x => note("c4*32"))',
+    'note("c4*24").fast(32).superimpose(x => x)',
+    'note("c4*24").fast(32).off(1/8, x => x)',
+  ]) {
+    await writeCode(page, source, `setcpm(112/4)\n$: ${oversized}`);
+    await expect(editor.getByRole('status').filter({ hasText: 'This pattern asks for too many events per cycle.' })).toBeVisible();
+    await expect(source.locator('.learning-code-error')).toContainText(oversized);
+    await expect.poll(() => page.evaluate(() => window.outputLevelNear!(440))).toBeGreaterThan(-52);
+  }
 });

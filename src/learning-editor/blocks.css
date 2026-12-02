@@ -2,16 +2,21 @@
 .learning-thread-drum { --block-thread: var(--magenta); }
 .learning-thread-bass { --block-thread: var(--plum); }
 
-.learning-block-palette {
+.learning-editor-dock {
   position: fixed;
   inset: auto 0 var(--learning-keyboard-offset, 0px);
-  z-index: 2;
+  z-index: 3;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--ground);
+}
+
+.learning-block-palette {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 0.4rem;
-  padding: 0.45rem max(0.45rem, env(safe-area-inset-right)) max(0.45rem, env(safe-area-inset-bottom)) max(0.45rem, env(safe-area-inset-left));
+  padding: 0.45rem max(0.45rem, env(safe-area-inset-right)) 0.45rem max(0.45rem, env(safe-area-inset-left));
   border-top: 1px solid var(--frame-border);
-  background: var(--ground);
 }
 
 .learning-block-palette .learning-patch {
@@ -22,17 +27,8 @@
 }
 
 #learning-editor {
-  margin-bottom: 4.5rem;
-}
-
-@media (max-width: 680px) {
-  #learning-editor.learning-editor-typing {
-    margin-bottom: 7rem;
-  }
-
-  .learning-editor-typing .learning-block-palette {
-    visibility: hidden;
-  }
+  --learning-dock-bottom: calc(var(--learning-dock-height, 3.65rem) + var(--learning-keyboard-offset, 0px));
+  margin-bottom: calc(var(--learning-dock-bottom) + 0.85rem);
 }
 
 .learning-thread-lapis { --block-thread: var(--lapis); }
@@ -150,12 +146,12 @@
 
 @media (max-width: 680px) {
   #learning-editor:has(.learning-block-panel:not([hidden])) {
-    margin-bottom: calc(4.5rem + var(--learning-sheet-height, 45dvh));
+    margin-bottom: calc(var(--learning-dock-bottom) + 0.85rem + var(--learning-sheet-height, 45dvh));
   }
 
   .learning-block-panel:not([hidden]) {
     position: fixed;
-    inset: auto 0 calc(3.65rem + env(safe-area-inset-bottom) + var(--learning-keyboard-offset, 0px));
+    inset: auto 0 var(--learning-dock-bottom);
     z-index: 2;
     max-height: var(--learning-sheet-height, 45dvh);
     overflow-y: auto;

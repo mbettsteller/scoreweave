@@ -1,11 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { gotoLearningEditor } from './navigation';
 import { observeOutput, outputPitch } from './web-audio';
 
 async function openCode(page: Page, code: string) {
-  await page.goto('/');
-  await page.getByRole('navigation', { name: /activities|aktivitäten/i })
-    .getByRole('button', { name: 'Code', exact: true }).click();
-  const editor = page.getByRole('region', { name: 'Code', exact: true });
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox', { name: /strudel[ -]code/i });
   await source.press('Control+a');
   await page.keyboard.insertText(code);

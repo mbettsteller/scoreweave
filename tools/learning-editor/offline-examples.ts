@@ -34,6 +34,8 @@ export const offlineExamples: Readonly<Record<string, string>> = {
   loopEnd: 'note("c4").s("marimba").loop(1).loopEnd("<1 0.75 0.5 0.25>")',
   mod: 'n(mod(3, "0 1 2 3 4 5 6 7")).scale("C4:major")',
   mul: 'freq(mul(150, "1 1.5 2 2.5"))',
+  noise: 'setcpm(90); note("a3").s("sine").noise("<0 0.9>")',
+  octave: 'setcpm(90); note("a3").s("sine").octave("<0 1>")',
   off: 'n("0 2 4".off(1/8, x => add(7, x))).scale("C4:minor")',
   phaser: 'note("d4 e4 g4 a4").s("sawtooth").release(0.5).phaser("<1 2 4 8>")',
   phasercenter: 'note("d4 e4 g4 a4").s("sawtooth").phaser(2).phasercenter("<800 2000 4000>")',

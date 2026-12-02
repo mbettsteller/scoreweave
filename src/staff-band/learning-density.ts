@@ -23,6 +23,11 @@ export function checkedDensity(events: number) {
   return events;
 }
 
+export function patternedFactor(values: ReadonlySet<string> | undefined, inverse: boolean) {
+  if (!values) return largestFactor;
+  return Math.max(1, ...Array.from(values, value => checkedFactor(value, inverse)));
+}
+
 function numericLeaves(node: MiniNode, inverse = false): number {
   const children = node.source_;
   if (typeof children === 'string') return checkedFactor(children, inverse);
@@ -33,7 +38,7 @@ function numericLeaves(node: MiniNode, inverse = false): number {
 function density(node: MiniNode, values?: Set<string>): number {
   const children = node.source_;
   const steps = node.arguments_?.stepsPerCycle;
-  if (typeof children === 'string' && children !== '~' && children !== '-' && Number.isNaN(Number(children))) {
+  if (typeof children === 'string' && children !== '~' && children !== '-') {
     values?.add(children);
   }
   let events = typeof children === 'string' ? 1 : Array.isArray(children)
@@ -54,6 +59,7 @@ function density(node: MiniNode, values?: Set<string>): number {
       const last = Number((args.element as MiniNode).source_);
       if (!Number.isFinite(first) || !Number.isFinite(last)) throw new Error('Use numeric endpoints for a range.');
       events *= Math.abs(last - first) + 1;
+      values?.add(String(last));
     }
   }
   return checkedDensity(events);

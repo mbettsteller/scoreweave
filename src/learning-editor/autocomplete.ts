@@ -107,11 +107,11 @@ export function codeAutocomplete(options: Options) {
       const area = window.visualViewport;
       const left = area?.offsetLeft ?? 0;
       const top = area?.offsetTop ?? 0;
-      const symbols = view.dom.closest('#learning-editor')?.querySelector<HTMLElement>('.learning-editor-symbols');
+      const dock = view.dom.closest('#learning-editor')?.querySelector<HTMLElement>('.learning-editor-dock');
       return {
         left: left + 6, top: top + 6,
         right: left + (area?.width ?? window.innerWidth) - 6,
-        bottom: top + (area?.height ?? window.innerHeight) - (symbols?.offsetHeight ?? 0) - 6,
+        bottom: top + (area?.height ?? window.innerHeight) - (dock?.offsetHeight ?? 0) - 6,
       };
     } }),
     showTooltip.compute([completion], state => {

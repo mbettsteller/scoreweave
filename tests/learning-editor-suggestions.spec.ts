@@ -1,19 +1,13 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { gotoLearningEditor } from './navigation';
 import { observeOutput } from './web-audio';
 
 const bass = /^Bass$/;
 const close = /^(Close|Schließen)$/;
 const undo = /^(Undo|Rückgängig)$/;
 
-async function openCode(page: Page) {
-  await page.goto('/');
-  await page.getByRole('navigation', { name: /activities|aktivitäten/i })
-    .getByRole('button', { name: 'Code', exact: true }).click();
-  return page.getByRole('region', { name: 'Code', exact: true });
-}
-
 test('learning-editor palette Bass follows the selected melody and falls back to C without a melody', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const palette = editor.getByRole('toolbar', { name: /^(Blocks|Blöcke)$/ });
   const addBass = palette.getByRole('button', { name: bass });
@@ -40,7 +34,7 @@ test('learning-editor palette Bass follows the selected melody and falls back to
 });
 
 test('learning-editor palette Bass follows the first melody in source order when the selected line is a drum', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   await source.press('Control+a');
   await page.keyboard.insertText(['$: note("~ d4")', '$: note("e4")', '$: s("bd")'].join('\n'));
@@ -49,8 +43,18 @@ test('learning-editor palette Bass follows the first melody in source order when
   await expect(source.locator('.cm-line').last()).toHaveText('$: note("d2").s("triangle")');
 });
 
+test('learning-editor palette Bass follows the full cycle of a longer melody', async ({ page }) => {
+  const editor = await gotoLearningEditor(page);
+  const source = editor.getByRole('textbox');
+  await source.press('Control+a');
+  await page.keyboard.insertText('$: note("<c4 d4 e4 f4 g4>")');
+  await editor.getByRole('button', { name: /^(Melody, line|Melodie, Zeile) 1$/ }).click();
+  await editor.getByRole('toolbar', { name: /^(Blocks|Blöcke)$/ }).getByRole('button', { name: bass }).click();
+  await expect(source.locator('.cm-line').last()).toHaveText('$: note("<c2 d2 e2 f2 g2>").s("triangle")');
+});
+
 test('learning-editor palette Bass falls back to C when the only pitched line is a Bass block with Staff Band', async ({ page }) => {
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   await source.press('Control+a');
   await page.keyboard.insertText('$: note("g2")._staff()');
@@ -68,7 +72,7 @@ const transpose = /^(Transposition|Transponieren)$/;
 
 test('learning-editor transposition temporarily replaces the melody, marks its changed number and undoes in one step', async ({ context, page }) => {
   await observeOutput(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const melody = '$: note("b4").s("sine").gain(0.35).transpose(-2)._staff()';
   await source.press('Control+a');
@@ -114,7 +118,7 @@ const hats = /^Hi-Hats$/;
 
 test('learning-editor hi-hats preview adds offbeats around the kick and places steady eighths against a shifted kick', async ({ page }) => {
   await observeOutput(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const drums = '$: s("bd ~ bd ~").gain(0.01)';
   await source.press('Control+a');
@@ -144,7 +148,7 @@ const ducking = /^(Ducking|Absenken)$/;
 
 test('learning-editor ducking gives the melody a free orbit and keeps the snare and hi-hats on their own line', async ({ page }) => {
   await observeOutput(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const melody = '$: note("b5").s("sine").gain(0.45).orbit(0)._staff()';
   const drums = '$: s("bd ~ sd ~, hh*8").gain(0.06) // keep the drums';
@@ -202,7 +206,7 @@ test('learning-editor ducking gives the melody a free orbit and keeps the snare 
 
 test('learning-editor bass preview follows both measures of the running melody without writing code', async ({ page }) => {
   await observeOutput(page);
-  const editor = await openCode(page);
+  const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const melody = '$: note("<c4 g4>").s("sine").gain(0.35)';
   await source.press('Control+a');

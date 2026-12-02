@@ -1,28 +1,45 @@
 import { ChangeSet, type Line, type Text } from '@codemirror/state';
-import { mini2ast } from '@strudel/mini';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
 import { defaultEditorOrbit, editorLogicalOrbit, editorOrbitCount } from './audio-output';
 import { appendLineChange, parseLine, type LineBlock, type NumberField, type TextChange } from './line-vocabulary';
-import { playedEvents, type PlayedEvent } from './played-events';
+import { miniSoundRanges } from './mini-sounds';
+import { lowestMelodyPitch, playedEvents, playedLineEvents, type PlayedEvent } from './played-events';
 
 const pitchClasses = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'];
+const bassPhraseCycles = 16;
 
 export function bassSuggestion(result: LearningEvaluation, preferredLine?: number) {
-  return bassLine(result, playedEvents(result), preferredLine);
-}
+  const preferred = result.patterns.find(({ line }) => line === preferredLine);
+  const candidates = preferred ? [preferred, ...result.patterns.filter(line => line !== preferred)] : result.patterns;
+  let pattern = 'c2';
+  for (const candidate of candidates) {
+    let cycles = bassPhraseCycles * 2;
+    let events;
+    try {
+      events = playedLineEvents(candidate, result.cps, cycles);
+    } catch {
+      // The editor validated the first two cycles. Later callback changes
+      // can make an otherwise playable line unsuitable for a longer preview.
+      cycles = 2;
+      events = playedLineEvents(candidate, result.cps, cycles);
+    }
+    if (!events.some(({ pitch }) => pitch !== undefined && pitch >= lowestMelodyPitch)) continue;
 
-function bassLine(result: LearningEvaluation, events: PlayedEvent[], preferredLine?: number) {
-  const pitches = events.flatMap(event => event.pitch === undefined ? [] : [{ ...event, pitch: event.pitch }]);
-  const melodies = new Set(pitches.filter(({ pitch }) => pitch >= 48).map(({ line }) => line));
-  const melody = preferredLine !== undefined && melodies.has(preferredLine)
-    ? preferredLine : result.patterns.find(({ line }) => melodies.has(line))?.line;
-  const notes = [0, 1].map(cycle => {
-    const attack = pitches.find(event => event.line === melody && Math.floor(event.onset) === cycle);
-    if (!attack) return '~';
-    const pitchClass = ((Math.round(attack.pitch) % 12) + 12) % 12;
-    return `${pitchClasses[pitchClass]}2`;
-  });
-  const pattern = melody === undefined ? 'c2' : notes[0] === notes[1] ? notes[0] : `<${notes.join(' ')}>`;
+    const notes = Array<string>(cycles).fill('~');
+    for (const { onset, pitch } of events) {
+      const cycle = Math.floor(onset);
+      if (pitch === undefined || notes[cycle] !== '~') continue;
+      const pitchClass = ((Math.round(pitch) % 12) + 12) % 12;
+      notes[cycle] = `${pitchClasses[pitchClass]}2`;
+    }
+    // Keep the shortest phrase that repeats throughout the lookahead. For
+    // irregular or longer melodies, take the first sixteen cycles.
+    const period = notes.findIndex((_, index) => index > 0 && index < bassPhraseCycles
+      && notes.every((note, cycle) => note === notes[cycle % index]));
+    const phrase = notes.slice(0, period > 0 ? period : bassPhraseCycles);
+    pattern = phrase.length === 1 ? phrase[0] : `<${phrase.join(' ')}>`;
+    break;
+  }
   return `$: note("${pattern}").s("triangle")`;
 }
 
@@ -45,30 +62,15 @@ function numberChanges(line: Line, block: LineBlock, controls: Partial<Record<Co
   return changes;
 }
 
-type MiniNode =
-  | { type_: 'atom'; source_: string; location_: { start: { offset: number }; end: { offset: number } } }
-  | { type_: 'element'; source_: MiniNode; options_: { ops: { type_: string }[] } }
-  | { type_: 'pattern'; source_: MiniNode[] };
-
-type MiniAtom = Extract<MiniNode, { type_: 'atom' }>;
-
-function soundAtoms(node: MiniNode): MiniAtom[] {
-  if (node.type_ === 'atom') return [node];
-  if (node.type_ === 'pattern') return node.source_.flatMap(soundAtoms);
-  // The range operator generates values that aren't present as sound atoms.
-  if (node.options_.ops.some(op => op.type_ === 'range')) throw new Error('Cannot split a range of sounds');
-  return soundAtoms(node.source_);
-}
-
 function splitDrums(pattern: string) {
   const source = JSON.stringify(pattern);
-  let atoms: MiniAtom[];
+  let atoms: ReturnType<typeof miniSoundRanges>;
   try {
-    atoms = soundAtoms(mini2ast(source) as MiniNode).filter(atom => !['~', '-'].includes(atom.source_));
+    atoms = miniSoundRanges(source);
   } catch {
     return;
   }
-  const isKick = (atom: MiniAtom) => atom.source_.toLowerCase() === 'bd';
+  const isKick = (atom: (typeof atoms)[number]) => atom.sound.toLowerCase() === 'bd';
   if (!atoms.some(isKick)) return;
   if (atoms.every(isKick)) return { kick: pattern };
   // Simple parallel parts can drop an entirely silent branch. For nested
@@ -76,10 +78,8 @@ function splitDrums(pattern: string) {
   const simple = /^[a-z0-9~:*!+,\s-]+$/i.test(pattern);
   function mask(removeKick: boolean) {
     let masked = source;
-    for (const atom of atoms.filter(atom => isKick(atom) === removeKick).reverse()) {
-      const { start, end } = atom.location_;
-      const original = source.slice(start.offset, end.offset);
-      masked = masked.slice(0, start.offset) + original.replace(atom.source_, '~') + masked.slice(end.offset);
+    for (const { from, to } of atoms.filter(atom => isKick(atom) === removeKick).reverse()) {
+      masked = masked.slice(0, from) + '~' + masked.slice(to);
     }
     const mini = JSON.parse(masked) as string;
     return simple ? mini.split(',').filter(part => /[a-z]/i.test(part)).map(part => part.trim()).join(', ') : mini;
@@ -131,7 +131,7 @@ function plansForLine(doc: Text, result: LearningEvaluation, line: Line, block: 
   if (block.kind !== 'melody' || !lineEvents.some(event => event.pitch !== undefined)) return [];
   const transpose = block.numbers.find(field => field.role === 'transpose')?.value ?? 0;
   return [
-    { kind: 'bass', changes: [appendLineChange(doc, bassLine(result, events, line.number))] },
+    { kind: 'bass', changes: [appendLineChange(doc, bassSuggestion(result, line.number))] },
     { kind: 'transposition', changes: numberChanges(line, block, { transpose: transpose + 1 }) },
   ];
 }

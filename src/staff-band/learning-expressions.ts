@@ -10,7 +10,7 @@ import {
 } from '@strudel/core';
 import * as tonal from '@strudel/tonal';
 import { h, m, mini, minify } from '@strudel/mini';
-import { checkedDensity, checkedFactor, miniEventEstimate } from './learning-density';
+import { checkedDensity, checkedFactor, miniEventEstimate, patternedFactor } from './learning-density';
 
 const patternBindings = {
   add, arp, arrange, beat, cat, choose, chooseCycles, chord, chunk, compress, degrade, degradeBy,
@@ -30,9 +30,11 @@ const methodNames = new Set([...Object.keys(patternBindings), ...Object.keys(saf
 const expansionArgs = new Map<string, number[]>([
   ['fast', [0]], ['slow', [0]], ['hurry', [0]], ['ply', [0]], ['segment', [0]], ['echo', [0]],
   ['iter', [0]], ['iterBack', [0]], ['repeatCycles', [0]], ['pace', [0]], ['chunk', [0]], ['swing', [0]],
-  ['euclid', [0, 1]], ['euclidRot', [0, 1, 2]], ['inside', [0]], ['outside', [0]],
+  ['euclid', [0, 1]], ['euclidRot', [0, 1, 2]], ['inside', [0]], ['outside', [0]], ['every', [0]],
 ]);
 const functionNames = new Map<unknown, string>(Object.entries(patternBindings).map(([name, value]) => [value, name]));
+const parallelCallbacks = new Set(['superimpose', 'off', 'jux', 'juxBy', 'sometimes', 'sometimesBy', 'often', 'rarely', 'within']);
+const alternateCallbacks = new Set(['always', 'every', 'when', 'chunk', 'inside', 'outside']);
 
 const methodCandidates = [...new Set([...safeControls.map(([name]) => name), ...methodNames])]
   .filter(name => name !== 'p');
@@ -91,8 +93,9 @@ export function runLearningExpressions(
       return remember(m(source, offset), estimate, values);
     },
     h(source: string) {
-      const estimate = miniEventEstimate(source);
-      return remember(h(source), estimate);
+      const values = new Set<string>();
+      const estimate = miniEventEstimate(source, values);
+      return remember(h(source), estimate, values);
     },
     mini(...sources: string[]) {
       const values = new Set<string>();
@@ -242,22 +245,68 @@ function applyPatternCall(
   const estimate = (value: unknown): number => value instanceof Pattern ? estimates.get(value) ?? 1
     : Array.isArray(value) ? value.reduce((count, item) => count + estimate(item), 0) : 0;
   let events = Math.max(1, estimate(receiver) + args.reduce<number>((count, value) => count + estimate(value), 0));
+  let callbackFactor = 1;
   for (const index of expansionArgs.get(name) ?? []) {
     if (index >= args.length) continue;
     const inverse = name === 'slow';
     const arg = args[index];
+    const factor = arg instanceof Pattern ? patternedFactor(metadata.values.get(arg), inverse) : checkedFactor(arg, inverse);
     if (arg instanceof Pattern) {
       args[index] = arg.fmap(value => {
         checkedFactor(value, inverse);
         return value;
       });
-      events *= 16;
-    } else {
-      events *= checkedFactor(arg, inverse);
     }
+    if (name === 'inside') callbackFactor = factor;
+    if (name !== 'every') events *= factor;
   }
   checkedDensity(events);
-  const result: unknown = Reflect.apply(method, receiver, args);
+
+  const input = receiver ?? args.at(-1);
+  let callArgs = args;
+  if (input instanceof Pattern && (name === 'layer' || parallelCallbacks.has(name) || alternateCallbacks.has(name))) {
+    const base = input;
+    const parallel = parallelCallbacks.has(name);
+    const inputEvents = estimate(base);
+    let branches = parallel ? inputEvents : 0;
+    function outputDensity(output: unknown): number {
+      if (output instanceof Pattern) return estimates.get(output) ?? inputEvents;
+      if (typeof output === 'string') return miniEventEstimate(`"${output}"`);
+      if (Array.isArray(output)) return output.reduce((total, entry) => checkedDensity(total + outputDensity(entry)), 0);
+      return 1;
+    }
+    // Measure callback branches before constructing lazy Strudel transformations.
+    // The branch may add notes independently of the original pattern.
+    function measureCallback(argument: unknown): unknown {
+      if (Array.isArray(argument)) return argument.map(measureCallback);
+      if (typeof argument !== 'function') return argument;
+      const callback = argument;
+      const callbackName = functionNames.get(callback) ?? '';
+      function transform(pattern: Pattern) {
+        if (!estimates.has(pattern)) estimates.set(pattern, inputEvents);
+        const output: unknown = callbackName
+          ? applyPatternCall(callbackName, callback, undefined, [pattern], metadata)
+          : Reflect.apply(callback, undefined, [pattern]);
+        return { output, density: outputDensity(output) };
+      }
+      const first = transform(base);
+      branches = checkedDensity(branches + first.density);
+      return (pattern: Pattern) => {
+        if (pattern === base) return first.output;
+        const next = transform(pattern);
+        checkedDensity((branches - first.density + next.density) * callbackFactor);
+        return next.output;
+      };
+    }
+    callArgs = args.map(measureCallback);
+    const callbackEvents = checkedDensity(branches * callbackFactor);
+    events = name === 'layer' ? callbackEvents : Math.max(events, callbackEvents);
+  }
+
+  const result: unknown = Reflect.apply(method, receiver, callArgs);
+  if (name && !receiver && typeof result === 'function') {
+    return (...rest: unknown[]) => applyPatternCall(name, method, undefined, [...args, ...rest], metadata);
+  }
   if (result instanceof Pattern) {
     if (!estimates.has(result)) estimates.set(result, events);
     const controls = literalControls(name, receiver, args, metadata);
@@ -270,9 +319,11 @@ function literalControls(name: string, receiver: Pattern | undefined, args: unkn
   const previous = receiver && metadata.controls.get(receiver);
   if (!receiver && args.length !== 1) return;
   if (name === 'bank') return { ...previous, banked: true, sounds: undefined };
-  const argument = args[0];
-  const values = argument instanceof Pattern ? metadata.values.get(argument) : undefined;
-  if (name === 'note') return { ...previous, notes: values };
-  if (name === 's' || name === 'sound') return { ...previous, sounds: previous?.banked ? undefined : values };
+  if (name === 'note' || name === 's' || name === 'sound') {
+    const argument = args[0];
+    const literals = argument instanceof Pattern ? metadata.values.get(argument) : undefined;
+    const values = literals && new Set([...literals].filter(value => Number.isNaN(Number(value))));
+    return name === 'note' ? { ...previous, notes: values } : { ...previous, sounds: previous?.banked ? undefined : values };
+  }
   if (timeAndDisplayMethods.has(name) || isControl(name)) return previous;
 }

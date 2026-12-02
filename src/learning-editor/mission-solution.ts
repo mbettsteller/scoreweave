@@ -1,7 +1,8 @@
-import { Text } from '@codemirror/state';
+import { ChangeSet, type Text } from '@codemirror/state';
 import { parse, type Expression } from 'acorn';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
 import { appendLineChange, blockTemplates, type TextChange } from './line-vocabulary';
+import { miniSoundRanges } from './mini-sounds';
 import { hatAttacks, missionScore, type Mission, type MissionScore } from './mission-path';
 import { bassSuggestion } from './suggestions';
 
@@ -51,6 +52,28 @@ function addControl(target: SourceExpression, insert: string) {
   return changeAt(target, at, at, insert);
 }
 
+function* soundLiterals(node: Expression): Generator<{ start: number; end: number; value: string }> {
+  if (node.type === 'CallExpression') {
+    const { callee, arguments: args } = node;
+    const name = callee.type === 'Identifier' ? callee.name
+      : callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier' ? callee.property.name : '';
+    if (name === 's' || name === 'sound') {
+      for (const arg of args) {
+        if (arg.type === 'Literal' && typeof arg.value === 'string') yield { start: arg.start, end: arg.end, value: arg.value };
+      }
+    }
+    if (callee.type === 'MemberExpression' && callee.object.type !== 'Super') yield* soundLiterals(callee.object);
+    for (const arg of args) if (arg.type !== 'SpreadElement') yield* soundLiterals(arg);
+  } else if (node.type === 'ArrayExpression') {
+    for (const item of node.elements) if (item && item.type !== 'SpreadElement') yield* soundLiterals(item);
+  } else if (node.type === 'ArrowFunctionExpression' && node.body.type !== 'BlockStatement') {
+    yield* soundLiterals(node.body);
+  } else if (node.type === 'ConditionalExpression') {
+    yield* soundLiterals(node.consequent);
+    yield* soundLiterals(node.alternate);
+  }
+}
+
 function melodySolution(mission: 'pitch' | 'sound' | 'reverb', doc: Text, score: MissionScore) {
   const expressions = sourceExpressions(doc);
   const lead = (score.lead === undefined ? undefined : expressions.get(score.lead))
@@ -83,10 +106,10 @@ function hatsSolution(doc: Text, score: MissionScore, goal: number) {
   const current = hatAttacks(score);
   const hatLines = new Set(score.events.filter(event => event.sound === 'hh').map(event => event.line));
   const otherAttacks = (events: MissionScore['events']) => events.filter(event => event.sound !== 'hh')
-    .map(event => JSON.stringify([event.line, event.onset, event.duration, event.sound, event.pitch])).sort().join('\n');
+    .map(event => JSON.stringify([event.line, event.onset, event.duration, event.value])).sort().join('\n');
   const unchanged = otherAttacks(score.events);
-  function meetsGoal(change: TextChange) {
-    const source = doc.replace(change.from, change.to, Text.of(change.insert.split('\n'))).toString();
+  function meetsGoal(change: TextChange | TextChange[]) {
+    const source = ChangeSet.of(change, doc.length).apply(doc).toString();
     const revised = evaluateLearningCode(source);
     if (!revised.ok) return false;
     const next = missionScore(revised);
@@ -94,18 +117,40 @@ function hatsSolution(doc: Text, score: MissionScore, goal: number) {
   }
 
   const expressions = sourceExpressions(doc);
+  const hats: (TextChange & { token: string; index: string; repeats: string })[] = [];
+  const example = appendLineChange(doc, `$: s("${hatPattern(goal)}")`);
   for (const number of hatLines) {
     const target = expressions.get(number);
     if (!target) continue;
-    const sound = findCall(target.expression, 's', 'sound')?.arguments[0];
-    if (sound?.type === 'Literal' && typeof sound.value === 'string') {
-      const token = /\b(hh(?::\d+)?)[*!](\d+(?:\.\d+)?)/i.exec(doc.sliceString(target.offset + sound.start + 1, target.offset + sound.end - 1));
-      if (token) {
-        const from = sound.start + 1 + token.index;
-        const change = changeAt(target, from, from + token[0].length, `${token[1]}*${Number(token[2]) * goal / current}`);
-        if (meetsGoal(change)) return change;
+    for (const literal of soundLiterals(target.expression)) {
+      const quoted = JSON.stringify(literal.value);
+      const raw = doc.sliceString(target.offset + literal.start + 1, target.offset + literal.end - 1);
+      if (raw !== quoted.slice(1, -1)) continue;
+      try {
+        for (const { sound, from, to } of miniSoundRanges(quoted)) {
+          if (sound.toLowerCase() !== 'hh') continue;
+          const [, index = '', repeats = ''] = /^(?::(\d+))?([*!]\d+(?:\.\d+)?)?/.exec(quoted.slice(to))!;
+          hats.push({ ...changeAt(target, literal.start + from, literal.start + to, '~'),
+            token: sound, index: index ? `:${index}` : '', repeats });
+        }
+      } catch {
+        // Generated ranges have no individual literal sound tokens to edit.
       }
     }
+  }
+  if (hats.length === 1) {
+    const [{ from, to, token, index, repeats }] = hats;
+    const change = { from, to: to + index.length + repeats.length, insert: hatPattern(goal, `${token}${index}`) };
+    if (meetsGoal(change)) return change;
+  }
+  // Keep the hierarchy and timing of nested Mini Notation. Replacing just
+  // its hats with rests preserves the other sounds' onsets and durations.
+  const masked = [...hats.map(({ from, to, insert }) => ({ from, to, insert })), example];
+  if (hats.length && meetsGoal(masked)) return masked;
+
+  for (const number of hatLines) {
+    const target = expressions.get(number);
+    if (!target) continue;
     if (score.events.every(event => event.line !== number || event.sound === 'hh')) {
       const change = addControl(target, `.fast(${goal}/${current})`);
       if (meetsGoal(change)) return change;
@@ -116,17 +161,17 @@ function hatsSolution(doc: Text, score: MissionScore, goal: number) {
   // strikes instead of speeding up the other drums on that line.
   const missing = goal - current;
   if (current && missing > 0) {
-    const change = appendLineChange(doc, `${hatLine(missing)}.late(1/${goal * 2 + 1})`);
+    const change = appendLineChange(doc, `$: s("${hatPattern(missing)}").late(1/${goal * 2 + 1})`);
     if (meetsGoal(change)) return change;
   }
-  return appendLineChange(doc, hatLine(goal));
+  return example;
 }
 
-function hatLine(attacks: number) {
-  const count = (perCycle: number) => perCycle ? `hh*${perCycle}` : '~';
+function hatPattern(attacks: number, sound = 'hh') {
+  const count = (perCycle: number) => perCycle ? `${sound}*${perCycle}` : '~';
   const a = count(Math.ceil(attacks / 2));
   const b = count(Math.floor(attacks / 2));
-  return `$: s("${a === b ? a : `<${a} ${b}>`}")`;
+  return a === b ? a : `<${a} ${b}>`;
 }
 
 export function missionSolution(mission: Mission, doc: Text, result: LearningEvaluation, score: MissionScore, hatGoal = 32) {
