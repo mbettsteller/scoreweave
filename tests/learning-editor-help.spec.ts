@@ -91,3 +91,27 @@ test('ducks running music for a help example and restores the level afterwards',
   }, baseline), { intervals: [20, 40] }).toBe(true);
   await expect.poll(background, { intervals: [20, 40], timeout: 6000 }).toBeGreaterThan(baseline - 2);
 });
+
+test('explains a function passed by name to another function', async ({ page }) => {
+  const editor = await openCode(page);
+  const source = editor.getByRole('textbox');
+  await source.press('Control+a');
+  await page.keyboard.insertText('$: s("bd sd").sometimes(rev)');
+  await editor.getByRole('heading', { name: 'Code', exact: true }).click();
+  const point = await source.evaluate(element => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const start = node.textContent?.indexOf('rev') ?? -1;
+      if (start < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, start + 3);
+      const { x, y, width, height } = range.getBoundingClientRect();
+      return { x: x + width / 2, y: y + height / 2 };
+    }
+    throw new Error('The function name is missing from the source.');
+  });
+  if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+  await expect(editor.getByRole('region', { name: /^(Help|Hilfe) rev$/ })).toContainText(/reverse order|umgekehrter Reihenfolge/);
+});

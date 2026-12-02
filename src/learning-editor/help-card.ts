@@ -43,11 +43,10 @@ export function codeHelp(options: Options) {
     };
     for (const { from, to } of view.visibleRanges) {
       syntaxTree(view.state).iterate({ from, to, enter({ name, from, to, node }) {
-        if (name === 'VariableName' || name === 'PropertyName') {
-          const callee = name === 'VariableName' ? node : node.parent;
-          if (callee?.nextSibling?.name === 'ArgList' && callee.parent?.name === 'CallExpression') {
-            add({ kind: 'function', name: view.state.sliceDoc(from, to) }, from, to);
-          }
+        const memberCall = name === 'PropertyName' && node.parent?.nextSibling?.name === 'ArgList'
+          && node.parent.parent?.name === 'CallExpression';
+        if (name === 'VariableName' || memberCall) {
+          add({ kind: 'function', name: view.state.sliceDoc(from, to) }, from, to);
         } else if (name === 'String') {
           const name = miniCall(node);
           if (!name) return;
