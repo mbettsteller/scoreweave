@@ -214,6 +214,7 @@ code,
 }
 
 .loom-choice::after { content: none; }
+.loom-choice[hidden] { display: none; }
 .loom-choice-voice { --swatch-thread: var(--thread-voice); }
 .loom-choice-drums { --swatch-thread: var(--thread-drums); }
 

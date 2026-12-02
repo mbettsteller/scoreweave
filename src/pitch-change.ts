@@ -76,6 +76,7 @@ export function setupPitchChange(
   for (const choice of comparisons) {
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'loom-choice';
     button.textContent = copy.comparisons[choice];
     button.addEventListener('click', () => {
       guess = choice;

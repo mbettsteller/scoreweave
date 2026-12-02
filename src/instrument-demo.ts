@@ -359,6 +359,7 @@ export function setupInstrumentDemo() {
     const button = document.createElement('button');
     const letter = pitchLetter({ step }, language);
     button.type = 'button';
+    button.className = 'loom-choice';
     button.textContent = letter;
     button.addEventListener('click', () => {
       const index = readingNotes[question];

@@ -170,7 +170,14 @@ export function setupTuneView(
     const generated = tuneCode(displayedTune(), instruments.selection(), drums.current());
     if (code.textContent !== generated.source) {
       copyStatus.textContent = '';
-      code.textContent = generated.source;
+      code.replaceChildren();
+      generated.source.split('\n').forEach((text, index) => {
+        const line = document.createElement('span');
+        line.className = index === 0 ? 'tune-code-melody' : 'tune-code-drums';
+        line.textContent = text;
+        if (index > 0) code.append('\n');
+        code.append(line);
+      });
     }
     staffBand.update(generated, fromCycle);
   }
