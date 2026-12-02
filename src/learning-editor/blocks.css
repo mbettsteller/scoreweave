@@ -1,0 +1,165 @@
+.learning-thread-melody { --block-thread: var(--teal-fill); }
+.learning-thread-drum { --block-thread: var(--magenta); }
+.learning-thread-bass { --block-thread: var(--plum); }
+
+.learning-block-palette {
+  position: fixed;
+  inset: auto 0 var(--learning-keyboard-offset, 0px);
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.45rem max(0.45rem, env(safe-area-inset-right)) max(0.45rem, env(safe-area-inset-bottom)) max(0.45rem, env(safe-area-inset-left));
+  border-top: 1px solid var(--frame-border);
+  background: var(--ground);
+}
+
+.learning-block-palette .learning-patch {
+  padding-inline: clamp(0.45rem, 2vw, 0.85rem);
+  border-color: var(--block-thread);
+  background: var(--block-thread);
+  color: white;
+}
+
+#learning-editor {
+  margin-bottom: 4.5rem;
+}
+
+@media (max-width: 680px) {
+  #learning-editor.learning-editor-typing {
+    margin-bottom: 7rem;
+  }
+
+  .learning-editor-typing .learning-block-palette {
+    visibility: hidden;
+  }
+}
+
+.learning-thread-lapis { --block-thread: var(--lapis); }
+.learning-thread-raw { --block-thread: var(--grey-on-ink); }
+
+.learning-block-layout {
+  display: grid;
+  min-width: 0;
+  align-items: start;
+  gap: 1rem;
+}
+
+.learning-block-panel:not([hidden]) {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--frame-border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.learning-block-panel :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.learning-block-panel h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.learning-block-panel :is(pre, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.learning-block-panel pre {
+  padding: 0.65rem;
+  border-radius: 0.5rem;
+  white-space: pre-wrap;
+  background: var(--frame);
+  color: var(--linen);
+  font: 1rem var(--font-code);
+}
+
+.learning-block-fields {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.learning-block-fields > button {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.learning-block-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 0.5rem;
+  border: 2px solid currentColor;
+  border-radius: var(--radius-button);
+  background: var(--ground);
+  color: var(--text);
+  font: 1rem var(--font-code);
+}
+
+.learning-editor-frame .cm-gutters {
+  border: 0;
+  background: var(--frame);
+}
+
+.learning-editor-frame .learning-block-gutter {
+  min-width: 44px;
+  margin-left: 0.4rem;
+}
+
+.learning-editor-frame .learning-block-chip {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  box-shadow: none;
+  color: var(--block-thread);
+  font: 700 1rem var(--font-code);
+}
+
+.learning-editor-frame .learning-thread-melody { --block-thread: var(--teal-on-ink); }
+.learning-editor-frame .learning-thread-drum { --block-thread: var(--magenta-on-ink); }
+.learning-editor-frame .learning-thread-bass { --block-thread: var(--plum-on-ink); }
+.learning-editor-frame .learning-thread-lapis { --block-thread: var(--lapis-on-ink); }
+
+.learning-editor-frame .learning-block-chip[aria-expanded='true'] {
+  outline: 2px solid var(--saffron);
+  outline-offset: -2px;
+}
+
+.learning-editor-frame .cm-content .cm-line.learning-block-code-line {
+  min-height: 44px;
+  padding-top: 0.45rem;
+}
+
+@media (min-width: 681px) {
+  .learning-block-layout:has(.learning-block-panel:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 27%);
+  }
+}
+
+@media (max-width: 680px) {
+  #learning-editor:has(.learning-block-panel:not([hidden])) {
+    margin-bottom: calc(4.5rem + var(--learning-sheet-height, 45dvh));
+  }
+
+  .learning-block-panel:not([hidden]) {
+    position: fixed;
+    inset: auto 0 calc(3.65rem + env(safe-area-inset-bottom) + var(--learning-keyboard-offset, 0px));
+    z-index: 2;
+    max-height: var(--learning-sheet-height, 45dvh);
+    overflow-y: auto;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+}

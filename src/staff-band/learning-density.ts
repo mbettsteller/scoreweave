@@ -30,12 +30,15 @@ function numericLeaves(node: MiniNode, inverse = false): number {
   return Math.max(1, ...children.map(child => numericLeaves(child, inverse)));
 }
 
-function density(node: MiniNode): number {
+function density(node: MiniNode, values?: Set<string>): number {
   const children = node.source_;
   const steps = node.arguments_?.stepsPerCycle;
+  if (typeof children === 'string' && children !== '~' && children !== '-' && Number.isNaN(Number(children))) {
+    values?.add(children);
+  }
   let events = typeof children === 'string' ? 1 : Array.isArray(children)
-    ? children.reduce((count, item) => checkedDensity(count + density(item)), 0)
-    : density(children);
+    ? children.reduce((count, item) => checkedDensity(count + density(item, values)), 0)
+    : density(children, values);
   if (steps) events *= numericLeaves(steps);
   for (const { type_, arguments_: args } of node.options_?.ops ?? []) {
     if (type_ === 'replicate') events *= checkedFactor(args.amount);
@@ -56,6 +59,6 @@ function density(node: MiniNode): number {
   return checkedDensity(events);
 }
 
-export function miniEventEstimate(source: string) {
-  return density(mini2ast(source) as MiniNode);
+export function miniEventEstimate(source: string, values?: Set<string>) {
+  return density(mini2ast(source) as MiniNode, values);
 }
