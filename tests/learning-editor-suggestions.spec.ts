@@ -39,6 +39,27 @@ test('learning-editor palette Bass follows the selected melody and falls back to
   await expect(source.locator('.cm-line').last()).toHaveText('$: note("c2").s("triangle")');
 });
 
+test('learning-editor palette Bass follows the first melody in source order when the selected line is a drum', async ({ page }) => {
+  const editor = await openCode(page);
+  const source = editor.getByRole('textbox');
+  await source.press('Control+a');
+  await page.keyboard.insertText(['$: note("~ d4")', '$: note("e4")', '$: s("bd")'].join('\n'));
+  await editor.getByRole('button', { name: /^(Drum, line|Trommel, Zeile) 3$/ }).click();
+  await editor.getByRole('toolbar', { name: /^(Blocks|Blöcke)$/ }).getByRole('button', { name: bass }).click();
+  await expect(source.locator('.cm-line').last()).toHaveText('$: note("d2").s("triangle")');
+});
+
+test('learning-editor palette Bass falls back to C when the only pitched line is a Bass block with Staff Band', async ({ page }) => {
+  const editor = await openCode(page);
+  const source = editor.getByRole('textbox');
+  await source.press('Control+a');
+  await page.keyboard.insertText('$: note("g2")._staff()');
+  await editor.getByRole('button', { name: /^(Bass, line|Bass, Zeile) 1$/ }).click();
+  await editor.getByRole('toolbar', { name: /^(Blocks|Blöcke)$/ }).getByRole('button', { name: bass }).click();
+  await expect(source.locator('.cm-line').first()).toHaveText('$: note("g2")._staff()');
+  await expect(source.locator('.cm-line').last()).toHaveText('$: note("c2").s("triangle")');
+});
+
 const play = /^(Play|Abspielen)$/;
 const stop = /^(Stop|Stopp)$/;
 const take = /^(Take it|Übernehmen)$/;

@@ -13,9 +13,9 @@ export function bassSuggestion(result: LearningEvaluation, preferredLine?: numbe
 
 function bassLine(result: LearningEvaluation, events: PlayedEvent[], preferredLine?: number) {
   const pitches = events.flatMap(event => event.pitch === undefined ? [] : [{ ...event, pitch: event.pitch }]);
-  const melodies = new Set(pitches.filter(({ line, pitch }) => pitch >= 48 || result.bands.some(band => band.line === line))
-    .map(event => event.line));
-  const melody = preferredLine !== undefined && melodies.has(preferredLine) ? preferredLine : melodies.values().next().value;
+  const melodies = new Set(pitches.filter(({ pitch }) => pitch >= 48).map(({ line }) => line));
+  const melody = preferredLine !== undefined && melodies.has(preferredLine)
+    ? preferredLine : result.patterns.find(({ line }) => melodies.has(line))?.line;
   const notes = [0, 1].map(cycle => {
     const attack = pitches.find(event => event.line === melody && Math.floor(event.onset) === cycle);
     if (!attack) return '~';
