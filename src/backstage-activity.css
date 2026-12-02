@@ -95,14 +95,6 @@
   gap: 0.5rem;
 }
 
-#instrument-demo.backstage-activity .voice-trim-waveform {
-  background: var(--ground);
-}
-
-#instrument-demo.backstage-activity .voice-trim-selection {
-  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--ground) 72%, transparent);
-}
-
 #instrument-demo.backstage-activity .demo-singing-keys button {
   padding: 0.2rem;
 }
