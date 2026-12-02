@@ -20,8 +20,7 @@ const pattern = document.querySelector<HTMLElement>('#pattern')!;
 const status = document.querySelector<HTMLElement>('#audio-status')!;
 
 function reportFailure(error: unknown) {
-  stopSound();
-  highlight(-1);
+  stopPitch();
   console.error('Audio playback failed', error);
   status.textContent = 'Audio playback failed. Try again.';
 }
@@ -34,8 +33,9 @@ function button(index: number, view: 'staff' | 'piano', name: string) {
   control.setAttribute('aria-pressed', 'false');
   control.addEventListener('click', () => {
     status.textContent = '';
+    showSounding(-1);
     highlight(index);
-    void auditionPitch(index).catch(reportFailure);
+    void auditionPitch(index, playing => showSounding(playing ? index : -1)).catch(reportFailure);
   });
   return control;
 }
@@ -57,6 +57,14 @@ const views = phrase.map((pitch, index) => {
   return { staff, key, token };
 });
 pattern.append(miniSource.slice(cursor), patternSuffix);
+
+let sounding = -1;
+function showSounding(index: number) {
+  if (sounding === index) return;
+  views[sounding]?.staff.removeAttribute('data-active');
+  sounding = index;
+  views[sounding]?.staff.setAttribute('data-active', '');
+}
 
 let active = -1;
 function highlight(index: number) {
@@ -85,17 +93,19 @@ tempo.addEventListener('change', () => setTempo(Number(tempo.value)));
 document.querySelector('#play')!.addEventListener('click', () => {
   status.textContent = '';
   highlight(-1);
-  void playPhrase(highlight).catch(reportFailure);
+  showSounding(-1);
+  void playPhrase(index => {
+    highlight(index);
+    showSounding(index);
+  }).catch(reportFailure);
 });
-document.querySelector('#stop')!.addEventListener('click', () => {
-  stopSound();
-  highlight(-1);
-});
+document.querySelector('#stop')!.addEventListener('click', stopPitch);
 
-await drawStaff(staffArt, views.map(view => view.staff));
+await drawStaff(staffArt, views.map(view => view.staff), scoreScroll);
 function stopPitch() {
   stopSound();
   highlight(-1);
+  showSounding(-1);
 }
 setupPractice(stopPitch);
 const rhythm = setupRhythmLesson();

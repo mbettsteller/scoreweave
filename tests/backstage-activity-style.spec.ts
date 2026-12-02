@@ -83,10 +83,10 @@ for (const screen of screens) {
       }
       await expect(note).toHaveAttribute('aria-pressed', 'true');
       await expect(note).toHaveAccessibleName(screen.editedBeat);
-      await expect(note).toHaveCSS('border-style', 'solid');
+      expect(await note.evaluate(element => getComputedStyle(element, '::before').borderStyle)).toBe('dashed');
       const sounding = staff.locator('[data-beat="5"][data-active]');
       await expect(sounding).toHaveCSS('animation-name', 'none');
-      await expect(sounding).toHaveCSS('border-style', 'double');
+      await expect.poll(() => sounding.evaluate(element => getComputedStyle(element, '::after').backgroundColor)).toBe('rgb(244, 196, 48)');
 
       const editedC = await drumOutputStepTone(page, 48, 261.63);
       const editedD = await drumOutputStepTone(page, 48, 293.66);

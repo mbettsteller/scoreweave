@@ -8,7 +8,7 @@
   font-size: clamp(2.25rem, 7vw, 4.25rem);
 }
 
-.backstage-activity button:where([aria-pressed='true'], [aria-checked='true']) {
+.backstage-activity button:where(:not(.staff-note)):where([aria-pressed='true'], [aria-checked='true']) {
   border-color: var(--ink);
   color: var(--ink);
   background: var(--saffron);
@@ -38,21 +38,8 @@
   display: block;
 }
 
-#tune .staff-note[aria-pressed='true'] {
-  border-color: var(--text);
-  color: inherit;
-  background: color-mix(in srgb, var(--saffron) 18%, transparent);
-}
-
 #tune .staff-note:focus-visible {
   z-index: 1;
-}
-
-#tune .tune-sounding[data-active] {
-  width: 36px;
-  height: 36px;
-  border: 4px double var(--saffron);
-  box-shadow: none;
 }
 
 #tune .tune-changed {
@@ -91,24 +78,10 @@
   background: var(--surface);
 }
 
-.backstage-activity :is(#demo-staff-art, #tune-kept) svg {
-  fill: currentColor;
-  stroke: currentColor;
-}
-
-.backstage-activity :is(.tune-measure-art, #demo-staff-art, #tune-kept) :is(.vf-stem, path[stroke='#444']) {
-  stroke: currentColor;
-}
-
 #instrument-demo.backstage-activity #demo-playback-controls > p:first-child {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-}
-
-#instrument-demo.backstage-activity .demo-note[data-active] {
-  border-color: var(--saffron);
-  background: color-mix(in srgb, var(--saffron) 18%, transparent);
 }
 
 #instrument-demo.backstage-activity #demo-voice-recording {

@@ -119,12 +119,8 @@
   font-weight: 600;
 }
 
-.backstage-note[data-active], .backstage-pitch[data-active] {
-  color: var(--saffron);
-}
-
-.backstage-note > path, .backstage-note .vf-stem {
-  stroke: currentColor;
+.backstage-pitch[data-active] {
+  color: var(--accent);
 }
 
 .backstage-beats {
@@ -185,11 +181,6 @@
   transform: translateX(-50%);
   border: 1px solid transparent;
   background: transparent;
-}
-
-.backstage-beat[aria-pressed='true'] {
-  border-color: var(--line);
-  background: color-mix(in srgb, var(--saffron) 18%, transparent);
 }
 
 .backstage-score-controls:not([hidden]) {

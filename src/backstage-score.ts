@@ -147,7 +147,7 @@ export function setupBackstageScore(
     const first = index * beatsPerMeasure;
     const measure = tuneMeasures(tune)[index];
     layout.staff = drawBackstageMeasure(layout.art, measure, layout.width);
-    layout.labels = layout.staff.notes.map(({ element, x }, offset) => {
+    layout.labels = layout.staff.notes.map(({ element, x, y }, offset) => {
       const beat = first + offset;
       element.classList.add('backstage-note');
       element.setAttribute('data-note', String(beat + 1));
@@ -155,6 +155,7 @@ export function setupBackstageScore(
       if (pitch) element.setAttribute('data-pitch', pitch.name);
       const label = document.createElement('span');
       label.className = 'backstage-pitch';
+      controls[beat].style.setProperty('--note-y', `${y}px`);
       label.style.left = controls[beat].style.left = `${x}px`;
       label.textContent = pitch ? pitchName(pitch, language) : labels.rest;
       label.setAttribute('aria-hidden', 'true');

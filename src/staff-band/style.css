@@ -1,3 +1,7 @@
+.staff-band {
+  background: var(--surface);
+}
+
 .staff-band-viewport {
   position: relative;
   overflow: clip;
@@ -17,29 +21,16 @@
   position: absolute;
   inset-block: 0;
   left: 25%;
-  width: 1px;
+  width: 2px;
   transform: translateX(-50%);
-  background: currentColor;
-  opacity: 0.35;
+  background: var(--saffron);
   pointer-events: none;
-}
-
-.staff-band-notehead[data-sounding],
-.staff-band-notehead[data-sounding] > * {
-  color: var(--accent);
-  fill: currentColor;
-  stroke: currentColor;
-  stroke-width: 2;
 }
 
 .staff-band-measure svg {
   display: block;
   width: 100%;
   height: auto;
-}
-
-.staff-band-measure :is(.vf-stem, path[stroke='#444']) {
-  stroke: currentColor;
 }
 
 .staff-band-art {
@@ -60,28 +51,36 @@
   background: none;
 }
 
-#tune .staff-band-mark,
-.staff-band-mark {
-  position: absolute;
-  top: 85%;
-  width: 20px;
-  height: 20px;
-  min-width: 0;
-  min-height: 0;
-  padding: 0;
-  transform: translate(-50%, -50%);
-  border: 0;
-  background: none;
+.staff-band-mark-row {
+  position: relative;
+  padding: 5px 2px 2px;
 }
 
-.staff-band-mark::before {
+.staff-band-mark-row::before {
+  position: absolute;
+  top: 0;
+  left: var(--mark-x);
+  width: 1px;
+  height: 5px;
+  background: var(--text-soft);
   content: '';
+}
+
+#tune .staff-band-mark,
+.staff-band-mark {
   display: block;
-  width: 8px;
-  height: 8px;
-  margin: auto;
-  border: 1px solid currentColor;
-  border-radius: 50%;
+  position: relative;
+  left: clamp(0px, calc(var(--mark-x) - 5rem), max(0px, calc(100% - 10rem)));
+  width: min(100%, 10rem);
+  min-width: 0;
+  min-height: 0;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: 0.375rem;
+  color: var(--text-soft);
+  background: var(--recessed);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 .staff-band-explanation,

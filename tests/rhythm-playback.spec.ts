@@ -52,7 +52,7 @@ test('counts all four beats on time despite a delayed scheduler wake', async ({ 
   await play.press('Space');
   for (const [i, expectedPitch] of [261.63, 0, 261.63, 0].entries()) {
     await expect(active).toHaveAttribute('data-beat', String(i + 1));
-    await expect(active).toHaveCSS('border-top-style', 'solid');
+    expect(await active.evaluate(element => getComputedStyle(element, '::after').borderTopColor)).toBe('rgb(200, 35, 110)');
     if (expectedPitch) await expectPianoPitch(page, expectedPitch);
     else await expect.poll(pitch, { intervals: [16, 32], timeout: 750 }).toBe(0);
     await expect(active).toHaveAttribute('data-beat', String(i + 1));
