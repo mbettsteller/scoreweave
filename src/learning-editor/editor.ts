@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap, undo, undoDepth } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { EditorState, MapMode, StateEffect, StateField, type Range } from '@codemirror/state';
+import { EditorState, MapMode, StateEffect, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, WidgetType, drawSelection, keymap, type DecorationSet } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { portableStrudelCode } from '../staff-band/portable-code';
@@ -59,6 +59,7 @@ export function createCodeEditor(
   onChange: (source: string) => void,
   onFocus: (focused: boolean) => void,
   onUndoChanged: (available: boolean) => void,
+  extensions: Extension[] = [],
 ) {
   const sources = new Set<CodeLocations>();
   let highlighted: string | undefined;
@@ -75,6 +76,7 @@ export function createCodeEditor(
         EditorView.lineWrapping,
         decorations(setInlineBands),
         decorations(setPlaying),
+        ...extensions,
         EditorView.contentAttributes.of({ 'aria-label': label }),
         EditorView.clipboardOutputFilter.of(portableStrudelCode),
         EditorView.updateListener.of(update => {
