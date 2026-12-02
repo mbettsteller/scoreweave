@@ -50,10 +50,11 @@ function getOptions(language: string) {
   return { function: methods, sound: sounds };
 }
 
+export const dismissCompletion = StateEffect.define<null>();
+
 export function codeAutocomplete(options: Options) {
   const choices = getOptions(options.language);
   const focus = StateEffect.define<boolean>();
-  const close = StateEffect.define<null>();
   const move = StateEffect.define<number>();
   type Menu = { match: Match; items: readonly Completion[] };
   type MenuState = { focused: boolean; menu?: Menu; selected: number };
@@ -64,7 +65,7 @@ export function codeAutocomplete(options: Options) {
       let focused = value.focused;
       let focusChanged = false;
       for (const effect of transaction.effects) {
-        if (effect.is(close)) return { focused, selected: -1 };
+        if (effect.is(dismissCompletion)) return { focused, selected: -1 };
         if (effect.is(move)) return { ...value, selected: effect.value };
         if (effect.is(focus)) {
           focused = effect.value;
@@ -83,7 +84,7 @@ export function codeAutocomplete(options: Options) {
     view.dispatch({
       changes: { from: match.from, to: match.to, insert: option.name + match.suffix },
       selection: { anchor: match.from + option.name.length + (match.suffix === '()' ? 1 : 0) },
-      effects: close.of(null),
+      effects: dismissCompletion.of(null),
       scrollIntoView: true,
       userEvent: 'input.complete',
     });
@@ -181,7 +182,7 @@ export function codeAutocomplete(options: Options) {
       { key: 'ArrowUp', run: view => navigate(view, -1) },
       { key: 'Escape', run: view => {
         if (!view.state.field(completion).menu) return false;
-        view.dispatch({ effects: close.of(null) });
+        view.dispatch({ effects: dismissCompletion.of(null) });
         return true;
       } },
       { key: 'Alt-Enter', run: view => {

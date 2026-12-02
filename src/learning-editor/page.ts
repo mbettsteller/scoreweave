@@ -7,6 +7,7 @@ import { setupBlocks } from './blocks';
 import { explainLearningError, explainSoundWarnings, type EditorDiagnostic } from './diagnostics';
 import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-strip';
 import { createCodeEditor, type CodeLocations } from './editor';
+import { codeHelp } from './help-card';
 import { createEditorPlayer } from './player';
 import { loadEditorCode, saveEditorCode, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
@@ -178,6 +179,13 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     }));
   }
 
+  function preview(example: string) {
+    const openedEditor = editor;
+    void player.preview(example).catch(() => {
+      if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
+    });
+  }
+
   function open() {
     page.hidden = false;
     document.title = `${labels.heading} · ScoreWeave`;
@@ -192,16 +200,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
         pending = undefined;
         evaluate(code);
       }, 280);
-    }, showSymbols, available => { undo.disabled = !available; }, [codeAutocomplete({
-      language,
-      label: labels.completions,
-      play: copy.instrumentDemo.play,
-      preview: example => {
-        void player.preview(example).catch(() => {
-          if (editor) status.textContent = copy.instrumentDemo.audioError;
-        });
-      },
-    }), blocks.extensions, sliders.extensions]);
+    }, showSymbols, available => { undo.disabled = !available; }, [
+      codeAutocomplete({ language, label: labels.completions, play: copy.instrumentDemo.play, preview }),
+      codeHelp({ language, ...labels.help, play: copy.instrumentDemo.play, preview }),
+      blocks.extensions,
+      sliders.extensions,
+    ]);
     blocks.attach(editor.view);
     evaluate(source);
     status.textContent = '';

@@ -60,6 +60,22 @@ export const en = {
     symbols: 'Code symbols',
     slider: 'Slider',
     completions: 'Completions',
+    help: {
+      help: 'Help', close: 'Close help', tryAlso: 'Try also',
+      note: (name: string) => `This note is called ${name}.`,
+      sounds: {
+        bd: 'This is the low thump of a kick drum.',
+        sd: 'This is the sharp snap of a snare drum.',
+        hh: 'This is the short metallic tick of a hi-hat.',
+        cp: 'This sound is like a handclap.',
+        marimba: 'A marimba makes a warm note when its wooden bars are struck.',
+        piano: 'A piano makes a note when a hammer strikes its strings.',
+        triangle: 'A triangle wave has a soft, rounded sound.',
+        sine: 'A sine wave is a pure tone, free of overtones.',
+        square: 'A square wave has a hollow, buzzy sound.',
+        sawtooth: 'A sawtooth wave has a bright, buzzy sound.',
+      },
+    },
     done: 'Done',
     pianoRoll: 'Piano roll',
     blocks: {

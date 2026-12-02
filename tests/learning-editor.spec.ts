@@ -170,21 +170,36 @@ test('wraps whole tokens on the phone and uses the active Loom scheme', async ({
   const notes = 'c4 d4 e4 f4 g4 a4 b4 c5 '.repeat(5).trim();
   await page.keyboard.insertText(`$: note("${notes}").s("marimba")`);
   await expect(source).toContainText(notes);
-  const layout = await source.evaluate(element => {
-    const text = [...element.querySelectorAll('span')].find(span => span.textContent?.startsWith('"c4'))?.firstChild;
-    if (!(text instanceof Text)) throw new Error('Mini Notation string missing');
+  const layout = await source.locator('.cm-line').first().evaluate(line => {
+    const text = line.textContent ?? '';
+    const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    const fragments: { node: Node; from: number; to: number }[] = [];
+    let offset = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const end = offset + (node.textContent?.length ?? 0);
+      fragments.push({ node, from: offset, to: end });
+      offset = end;
+    }
+
     const rows = new Set<number>();
     let split = 0;
-    for (const match of text.data.matchAll(/[a-g][45]/g)) {
+    const notes = [...text.matchAll(/[a-g][45]/g)];
+    for (const match of notes) {
+      const first = fragments.find(({ from, to }) => from <= match.index && match.index < to)!;
+      const end = match.index + match[0].length;
+      const last = fragments.find(({ from, to }) => from < end && end <= to)!;
       const range = document.createRange();
-      range.setStart(text, match.index);
-      range.setEnd(text, match.index + 2);
-      const rects = range.getClientRects();
-      if (rects.length !== 1) split++;
-      for (const rect of rects) rows.add(rect.top);
+      range.setStart(first.node, match.index - first.from);
+      range.setEnd(last.node, end - last.from);
+      const noteRows = new Set([...range.getClientRects()].filter(rect => rect.width > 0).map(rect => rect.top));
+      if (noteRows.size !== 1) split++;
+      for (const row of noteRows) rows.add(row);
     }
-    return { rows: rows.size, split, pageWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth };
+    return {
+      notes: notes.length, rows: rows.size, split, pageWidth: document.documentElement.scrollWidth, viewportWidth: innerWidth,
+    };
   });
+  expect(layout.notes).toBe(40);
   expect(layout.rows).toBeGreaterThan(1);
   expect(layout.split).toBe(0);
   expect(layout.pageWidth).toBe(layout.viewportWidth);
