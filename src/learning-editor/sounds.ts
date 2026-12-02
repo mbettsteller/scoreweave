@@ -3,11 +3,11 @@ import {
   type SampleBank, type SoundHandle, type SoundTrigger,
 } from '@strudel/webaudio';
 import { editorSampleBanks } from './sound-banks';
+import { canPlayEditorSound, editorSynthNames } from './sound-names';
+
+export { offeredEditorSounds, editorSoundNames, canPlayEditorSound } from './sound-names';
 
 const drumNames = new Set(['bd', 'sd', 'hh', 'cp']);
-const editorSynthNames = ['triangle', 'sine', 'square', 'sawtooth'] as const;
-export const offeredEditorSounds = [...Object.keys(editorSampleBanks), ...editorSynthNames];
-export const editorSoundNames: readonly string[] = [...offeredEditorSounds, 'saw'];
 
 let ready: Promise<void> | undefined;
 let sampleRetry = 0;
@@ -52,10 +52,6 @@ function primeBank(sound: string, bank: SampleBank) {
       throw error;
     }
   }));
-}
-
-export function canPlayEditorSound(sound: string) {
-  return editorSoundNames.includes(sound.toLowerCase());
 }
 
 export function editorSoundExample(sound: string) {

@@ -3,6 +3,7 @@ import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/str
 import { drawStaffBand } from '../staff-band/view';
 import { codeAutocomplete } from './autocomplete';
 import { createCodeEditor, type CodeLocations } from './editor';
+import { codeHelp } from './help-card';
 import { createEditorPlayer } from './player';
 import { loadEditorCode, saveEditorCode, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
@@ -126,6 +127,13 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     }));
   }
 
+  function preview(example: string) {
+    const openedEditor = editor;
+    void player.preview(example).catch(() => {
+      if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
+    });
+  }
+
   function open() {
     page.hidden = false;
     document.title = `${labels.heading} · ScoreWeave`;
@@ -140,16 +148,10 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
         pending = undefined;
         evaluate(code);
       }, 280);
-    }, showSymbols, available => { undo.disabled = !available; }, codeAutocomplete({
-      language,
-      label: labels.completions,
-      play: copy.instrumentDemo.play,
-      preview: example => {
-        void player.preview(example).catch(() => {
-          if (editor) status.textContent = copy.instrumentDemo.audioError;
-        });
-      },
-    }));
+    }, showSymbols, available => { undo.disabled = !available; }, [
+      codeAutocomplete({ language, label: labels.completions, play: copy.instrumentDemo.play, preview }),
+      codeHelp({ language, ...labels.help, play: copy.instrumentDemo.play, preview }),
+    ]);
     evaluate(source);
     status.textContent = '';
     const openedEditor = editor;

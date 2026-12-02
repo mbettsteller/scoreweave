@@ -46,6 +46,7 @@ declare module '@strudel/core' {
     sometimes: PatternFunction, sometimesBy: PatternFunction, struct: PatternFunction, sub: PatternFunction,
     superimpose: PatternFunction, swing: PatternFunction, undegrade: PatternFunction, undegradeBy: PatternFunction,
     when: PatternFunction, within: PatternFunction, zoom: PatternFunction, always: PatternFunction;
+  export function getControlName(alias: string): string;
   export function isControlName(name: string): boolean;
   export function tokenizeNote(note: string): [] | [step: string, accidental: string, octave: number | undefined];
   export function noteToMidi(note: string): number;

@@ -1,4 +1,5 @@
 import type { SampleBank } from '@strudel/webaudio';
+import type { editorSampleNames } from './sound-names';
 import c4 from '../../tools/demo-audio/piano-c4.wav?url';
 import ds4 from '../assets/piano-ds4.wav?url';
 import fs4 from '../assets/piano-fs4.wav?url';
@@ -29,4 +30,4 @@ export const editorSampleBanks = {
   marimba: Object.fromEntries(['B2', 'B4', 'C2', 'C4', 'C6', 'F1', 'F3', 'F5', 'G2', 'G4']
     .map(note => [note, [marimbaFiles[`../assets/learning-editor/marimba/${note}.wav`]]])),
   piano: { C4: [c4], 'D#4': [ds4], 'F#4': [fs4], A4: [a4], C5: [c5] },
-} satisfies Record<string, SampleBank>;
+} satisfies Record<typeof editorSampleNames[number], SampleBank>;

@@ -43,6 +43,12 @@ export function learningMethodNames() {
     || typeof Object.getOwnPropertyDescriptor(Pattern.prototype, name)?.value === 'function');
 }
 
+// Some controls expose methods under names beyond their exported binding names.
+export function isLearningCallable(name: string) {
+  return learningFunctionNames.includes(name) || (isControl(name)
+    && typeof Object.getOwnPropertyDescriptor(Pattern.prototype, name)?.value === 'function');
+}
+
 export class UnknownLearningFunction extends Error {
   constructor(public readonly functionName: string) {
     super(`Unknown function: ${functionName}`);
