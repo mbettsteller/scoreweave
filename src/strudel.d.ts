@@ -33,7 +33,7 @@ declare module '@strudel/core' {
   export const sine: Pattern, saw: Pattern, square: Pattern, tri: Pattern, perlin: Pattern;
   export const controls: Record<string, unknown>;
   type PatternFunction = (...args: unknown[]) => Pattern;
-  export const add: PatternFunction, arp: PatternFunction, chord: PatternFunction, chunk: PatternFunction,
+  export const add: PatternFunction, arp: PatternFunction, beat: PatternFunction, chord: PatternFunction, chunk: PatternFunction,
     compress: PatternFunction, degrade: PatternFunction, degradeBy: PatternFunction, div: PatternFunction,
     early: PatternFunction, echo: PatternFunction, euclid: PatternFunction, euclidRot: PatternFunction,
     fit: PatternFunction, hurry: PatternFunction, inside: PatternFunction, iter: PatternFunction,
@@ -104,22 +104,35 @@ declare module '@strudel/webaudio' {
   export function getAudioContext(): AudioContext;
   export function loadWorklets(): Promise<void>;
   export function registerSynthSounds(): void;
-  export function getSound(name: string): unknown;
-  export function registerSound(
-    name: string,
-    trigger: (time: number, value: Record<string, unknown>, ended: () => void) => {
-      node: AudioNode;
-      nodes: Record<string, AudioNode[]>;
-      stop: (time: number) => void;
-    },
-  ): void;
+  export type SoundHandle = {
+    node: AudioNode;
+    nodes: Record<string, AudioNode[]>;
+    stop: (time: number) => void;
+  };
+  export type SoundTrigger = (
+    time: number,
+    value: Record<string, unknown>,
+    ended: () => void,
+    cyclesPerSecond: number,
+  ) => SoundHandle | undefined | Promise<SoundHandle | undefined>;
+  export function getSound(name: string): { onTrigger: SoundTrigger } | undefined;
+  export function registerSound(name: string, trigger: SoundTrigger, data?: Record<string, unknown>): void;
+  export function onTriggerSample(
+    time: number, value: Record<string, unknown>, ended: () => void, bank: SampleBank,
+  ): Promise<SoundHandle | undefined>;
+  export interface AudioOrbit {
+    output: GainNode;
+    disconnect(): void;
+  }
   export function getSuperdoughAudioController(): {
-    getOrbit(index: number, channels: number[]): { output: GainNode };
+    nodes: Record<number, AudioOrbit>;
+    getOrbit(index: number, channels: number[]): AudioOrbit;
   };
   export function resetGlobalEffects(): void;
-  export function registerSampleSource(sound: string, bank: string[] | Record<string, string[]>): void;
-  export function getSampleInfo(value: unknown, bank: Record<string, string[]>): { url: string };
-  export function getSampleBuffer(value: unknown, bank: Record<string, string[]>): Promise<{ buffer: AudioBuffer; playbackRate: number }>;
+  export type SampleBank = string[] | Record<string, string[]>;
+  export function registerSampleSource(sound: string, bank: SampleBank): void;
+  export function getSampleInfo(value: unknown, bank: SampleBank): { url: string };
+  export function getSampleBuffer(value: unknown, bank: SampleBank): Promise<{ buffer: AudioBuffer; playbackRate: number }>;
   export function webaudioOutput(
     hap: Hap,
     deadline: number,

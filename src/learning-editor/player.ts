@@ -1,16 +1,19 @@
 import type { Hap } from '@strudel/core';
-import { getAudioContext, getSuperdoughAudioController, resetGlobalEffects, webaudioOutput } from '@strudel/webaudio';
+import { getAudioContext } from '@strudel/webaudio';
 import { createOutputClock } from '../output-clock';
-import type { LearningEvaluation } from '../staff-band/strudel';
-import { canPlayEditorSound, prepareEditorSounds } from './sounds';
+import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
+import { createEditorAudioGroup } from './audio-output';
+import { prepareEditorSounds } from './sounds';
 
 const lookAhead = 0.13;
 const scheduleEvery = 25;
 const renderGuard = 0.006;
 const cycleTolerance = 1e-8;
-const editorOrbit = 64;
-const orbitCount = 16;
+const attackLead = 0.055;
+const exampleFade = 0.04;
+const duckLevel = 0.25;
 
+type AudioGroup = ReturnType<typeof createEditorAudioGroup>;
 type Revision = { time: number; cycle: number; result: LearningEvaluation };
 export type EditorOutput = { cycle: number; result: LearningEvaluation; locations: NonNullable<Hap['context']['locations']> };
 
@@ -22,21 +25,57 @@ function timeAt(revision: Revision, cycle: number) {
   return revision.time + (cycle - revision.cycle) / revision.result.cps;
 }
 
-function orbitNumber(value: unknown) {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < orbitCount ? value : 0;
+function scheduleEvents(group: AudioGroup, revision: Revision, from: number, to: number) {
+  const { result } = revision;
+  try {
+    const onsets = result.patterns.flatMap(({ pattern }) => pattern
+      .queryArc(cycleAt(revision, from), cycleAt(revision, to), { _cps: result.cps })
+      .filter(hap => hap.hasOnset()))
+      .sort((a, b) => Number(a.whole.begin) - Number(b.whole.begin));
+    for (const hap of onsets) {
+      const onset = Number(hap.whole.begin);
+      const when = timeAt(revision, onset);
+      if (when < from - cycleTolerance || when >= to - cycleTolerance) continue;
+      const duration = (Number(hap.whole.end) - onset) / result.cps;
+      group.trigger(hap, when, duration, result.cps);
+    }
+  } catch {
+    // A time-varying pattern can fail beyond the initial evaluation window.
+  }
 }
 
 export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
   let generation = 0;
+  let previewRequest = 0;
   let latest: LearningEvaluation | undefined;
   let replaceWhilePlaying: ((result: LearningEvaluation) => number) | undefined;
   let dispose: (() => void) | undefined;
+  let stopExample: (() => void) | undefined;
+  let music: AudioGroup | undefined;
+  let output: GainNode | undefined;
+
+  function mix(context: AudioContext) {
+    if (!output) {
+      output = context.createGain();
+      output.connect(context.destination);
+    }
+    return output;
+  }
+
+  function releaseOutput() {
+    output?.disconnect();
+    output = undefined;
+  }
 
   function stop() {
     generation++;
     const close = dispose;
     dispose = undefined;
     close?.();
+    music = undefined;
+    stopExample?.();
+    stopExample = undefined;
+    releaseOutput();
     replaceWhilePlaying = undefined;
     onOutput();
   }
@@ -51,52 +90,18 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     const current = generation;
     const context = getAudioContext();
     try {
-      await Promise.all([context.resume(), prepareEditorSounds(context)]);
+      await Promise.all([context.resume(), prepareEditorSounds()]);
     } catch (error) {
       if (current === generation) throw error;
       return;
     }
     if (current !== generation || !latest) return;
-    const start = context.currentTime + 0.055;
+    const start = context.currentTime + attackLead;
     const revisions: Revision[] = [{ time: start, cycle: 0, result: latest }];
     let scheduledThrough = start;
     let frame = 0;
-    const output = context.createGain();
-    output.connect(context.destination);
-    const orbits = new Set<number>();
-
-    function onsets(revision: Revision, from: number, to: number) {
-      return revision.result.patterns.flatMap(({ pattern }) => pattern
-        .queryArc(from, to, { _cps: revision.result.cps })
-        .filter(hap => hap.hasOnset()))
-        .sort((a, b) => Number(a.whole.begin) - Number(b.whole.begin));
-    }
-
-    function connectOrbit(index: number) {
-      if (orbits.has(index)) return;
-      const orbit = getSuperdoughAudioController().getOrbit(index, [0, 1]);
-      orbit.output.disconnect();
-      orbit.output.connect(output);
-      orbits.add(index);
-    }
-
-    function trigger(revision: Revision, hap: Hap, when: number, duration: number) {
-      if (typeof hap.value !== 'object' || hap.value === null) return;
-      const value = hap.value as Record<string, unknown>;
-      const sound = typeof value.s === 'string' ? value.s : 'triangle';
-      if (!canPlayEditorSound(typeof value.bank === 'string' ? `${value.bank}_${sound}` : sound)) return;
-      const orbit = editorOrbit + orbitNumber(value.orbit);
-      const duckorbit = value.duckorbit === undefined ? undefined
-        : [value.duckorbit].flat().map(index => editorOrbit + orbitNumber(index));
-      connectOrbit(orbit);
-      duckorbit?.forEach(connectOrbit);
-      const event = hap.withValue(value => ({
-        ...value, s: sound, orbit, duckorbit, source: undefined, bus: undefined, workletSrc: undefined, FX: [],
-      }));
-      void webaudioOutput(event, when - context.currentTime, duration, revision.result.cps, when).catch(() => {
-        // A single event with incompatible audio controls leaves the other lines playing.
-      });
-    }
+    const group = createEditorAudioGroup(context, mix(context), 'music');
+    music = group;
 
     function schedule() {
       const now = context.currentTime;
@@ -106,19 +111,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
         const next = revisions.findIndex(revision => revision.time > scheduledThrough);
         const revision = revisions[next < 0 ? revisions.length - 1 : next - 1];
         const until = Math.min(horizon, revisions[next]?.time ?? Infinity);
-        const from = cycleAt(revision, scheduledThrough);
-        const to = cycleAt(revision, until);
-        try {
-          for (const hap of onsets(revision, from, to)) {
-            const onset = Number(hap.whole.begin);
-            const when = timeAt(revision, onset);
-            if (when < scheduledThrough - cycleTolerance || when >= until - cycleTolerance) continue;
-            const duration = (Number(hap.whole.end) - onset) / revision.result.cps;
-            trigger(revision, hap, when, duration);
-          }
-        } catch {
-          // A time-varying pattern can fail beyond the initial evaluation window.
-        }
+        scheduleEvents(group, revision, scheduledThrough, until);
         scheduledThrough = until;
       }
     }
@@ -160,12 +153,65 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     dispose = () => {
       window.clearInterval(timer);
       cancelAnimationFrame(frame);
-      output.disconnect();
-      resetGlobalEffects();
+      group.stop();
     };
     schedule();
     frame = requestAnimationFrame(followOutput);
   }
 
-  return { play, replace, stop };
+  async function preview(source: string) {
+    const result = evaluateLearningCode(source);
+    if (!result.ok || !result.patterns.length) return;
+    const current = generation;
+    const request = ++previewRequest;
+    const context = getAudioContext();
+    await Promise.all([context.resume(), prepareEditorSounds()]);
+    if (current !== generation || request !== previewRequest) return;
+
+    stopExample?.();
+    const group = createEditorAudioGroup(context, mix(context), 'example');
+    const start = context.currentTime + attackLead;
+    const end = start + Math.min(2 / result.cps, 5);
+    const revision = { time: start, cycle: 0, result };
+    let scheduledThrough = start;
+
+    group.gain.setValueAtTime(1, end - exampleFade);
+    group.gain.linearRampToValueAtTime(0, end);
+    if (music) {
+      const gain = music.gain;
+      const now = context.currentTime;
+      const level = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(level, now);
+      gain.setValueAtTime(level, start);
+      gain.linearRampToValueAtTime(duckLevel, start + exampleFade);
+      gain.setValueAtTime(duckLevel, end);
+      gain.linearRampToValueAtTime(1, end + exampleFade);
+    }
+
+    function tick() {
+      const now = context.currentTime;
+      if (now >= end) {
+        close();
+        stopExample = undefined;
+        if (!music) releaseOutput();
+        return;
+      }
+      const from = Math.max(scheduledThrough, now + renderGuard);
+      const to = Math.min(end, now + lookAhead);
+      if (from >= to) return;
+      scheduleEvents(group, revision, from, to);
+      scheduledThrough = to;
+    }
+
+    const timer = window.setInterval(tick, scheduleEvery);
+    function close() {
+      window.clearInterval(timer);
+      group.stop();
+    }
+    stopExample = close;
+    tick();
+  }
+
+  return { play, preview, replace, stop };
 }
