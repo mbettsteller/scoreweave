@@ -19,6 +19,10 @@ export function createVoiceTrim(
   let sound: VoiceSound | undefined;
   let drag: { boundary: VoiceTrimBoundary; pointer: number; offset: number; before: VoiceSound } | undefined;
 
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (sound) drawWaveform(canvas, sound.samples);
+  });
+
   function refresh(sound: VoiceSound) {
     for (const boundary of Object.keys(handles) as VoiceTrimBoundary[]) {
       const handle = handles[boundary];

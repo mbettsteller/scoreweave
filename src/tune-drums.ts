@@ -27,6 +27,7 @@ export function setupTuneDrums(
 
   function option(text: string, select: () => void) {
     const label = document.createElement('label');
+    label.className = 'loom-choice loom-choice-drums';
     const radio = document.createElement('input');
     radio.type = 'radio';
     radio.name = row.id;

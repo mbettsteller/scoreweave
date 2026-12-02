@@ -10,6 +10,7 @@ export function createVoiceEffectPicker(
   const choices = order.map(effect => {
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'loom-choice loom-choice-voice';
     button.textContent = labels.effects[effect];
     button.addEventListener('click', () => onChange(effect));
     root.append(button);

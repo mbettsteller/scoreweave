@@ -237,6 +237,7 @@ a {
 #reading-completion:empty { margin: 0.75rem 0 0; }
 
 .demo-instruments {
+  min-width: 0;
   width: fit-content;
   padding: 0 0.75rem;
   margin: 0 0 0.75rem;
@@ -244,7 +245,7 @@ a {
   border-radius: 0.4rem;
 }
 
-.demo-instruments label:not([hidden]) {
+.demo-instruments label:not([hidden], .loom-choice) {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -310,11 +311,6 @@ a {
   flex-wrap: wrap;
   gap: 0.35rem;
   margin-bottom: 0.55rem;
-}
-
-#demo-voice-effects button[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--selected);
 }
 
 .demo-voice-art {
@@ -480,14 +476,14 @@ a {
   height: 4rem;
   border: 1px solid var(--line);
   border-radius: 0.4rem;
-  background: var(--selected);
+  background: var(--ground);
 }
 
 .voice-trim-waveform canvas {
   display: block;
   width: 100%;
   height: 100%;
-  color: var(--accent);
+  color: var(--thread-voice);
 }
 
 .voice-trim-selection {
@@ -523,12 +519,12 @@ a {
   content: "";
   width: 24px;
   height: 32px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--thread-voice);
   border-radius: 0.4rem;
   background:
     linear-gradient(var(--surface), var(--surface)) calc(50% - 2px) center / 1px 12px no-repeat,
     linear-gradient(var(--surface), var(--surface)) calc(50% + 2px) center / 1px 12px no-repeat,
-    var(--accent);
+    var(--thread-voice);
 }
 
 #demo-activity-controls:not([hidden]) {

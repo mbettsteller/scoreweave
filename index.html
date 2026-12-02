@@ -16,11 +16,13 @@
 
       <section id="backstage" aria-labelledby="backstage-heading" hidden>
         <div class="backstage-desk">
-          <div class="backstage-panel">
+          <div class="backstage-intro">
             <h1 id="backstage-heading" tabindex="-1"></h1>
             <p id="backstage-invitation"></p>
+          </div>
+          <div class="backstage-actions">
             <div class="backstage-transport">
-              <button id="backstage-primary" class="backstage-primary loom-primary" type="button"></button>
+              <button id="backstage-primary" class="backstage-primary loom-primary" data-entering type="button"></button>
               <div id="backstage-effects" role="group" hidden></div>
               <button id="backstage-retake" class="backstage-secondary" type="button" hidden></button>
             </div>

@@ -85,6 +85,9 @@ export function setupBackstage(locale: typeof en, language: string) {
     invitation.textContent = waiting ? copy.permission : recording ? copy.sing : selection ? melodyInvitation : copy.invitation;
     primary.textContent = waiting ? voiceSound.opening : recording ? copy.capturing : starting ? copy.starting
       : playing ? copy.stop : phase === 'stopped' ? copy.replay : copy.record;
+    primary.classList.toggle('loom-primary', phase === 'idle' || waiting || recording);
+    primary.classList.toggle('loom-play', starting || phase === 'stopped');
+    if (phase !== 'idle') primary.removeAttribute('data-entering');
     primary.setAttribute('aria-disabled', String(waiting || recording || starting));
     const voice = selection?.instrument === 'voice' ? selection.voice : undefined;
     effects.hidden = !playing || !voice;
@@ -161,6 +164,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     }
   }
 
+  primary.addEventListener('animationend', () => primary.removeAttribute('data-entering'), { once: true });
   primary.addEventListener('click', () => {
     if (phase === 'playing') stop();
     else if (phase === 'stopped' && selection) void play(selection);
@@ -187,6 +191,7 @@ export function setupBackstage(locale: typeof en, language: string) {
 
   function close() {
     stop();
+    primary.removeAttribute('data-entering');
     view.hidden = true;
   }
 
