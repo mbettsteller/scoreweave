@@ -43,6 +43,20 @@ export function learningMethodNames() {
     || typeof Object.getOwnPropertyDescriptor(Pattern.prototype, name)?.value === 'function');
 }
 
+export type LiteralControls = { notes?: ReadonlySet<string>; sounds?: ReadonlySet<string>; banked?: boolean };
+
+type PatternMetadata = {
+  estimates: WeakMap<Pattern, number>;
+  values: WeakMap<Pattern, ReadonlySet<string>>;
+  controls: WeakMap<Pattern, LiteralControls>;
+};
+
+// These methods change timing or presentation without introducing note or sound values.
+const timeAndDisplayMethods = new Set([
+  'fast', 'slow', 'hurry', 'early', 'late', 'rev', 'palindrome', 'iter', 'iterBack', 'repeatCycles',
+  'ply', 'swing', 'zoom', 'fit', 'compress', 'euclid', 'euclidRot', 'staff', '_staff', '_pianoroll',
+]);
+
 export class UnknownLearningFunction extends Error {
   constructor(public readonly functionName: string) {
     super(`Unknown function: ${functionName}`);
@@ -55,25 +69,29 @@ export function runLearningExpressions(
   output: string,
   setcpm: (value: unknown) => void,
   statement: (index: number) => void,
+  literalControls: WeakMap<Pattern, LiteralControls>,
 ) {
-  const estimates = new WeakMap<Pattern, number>();
-  const remember = (pattern: Pattern, estimate: number) => {
-    estimates.set(pattern, checkedDensity(estimate));
+  const metadata: PatternMetadata = { estimates: new WeakMap(), values: new WeakMap(), controls: literalControls };
+  const remember = (pattern: Pattern, estimate: number, values?: ReadonlySet<string>) => {
+    metadata.estimates.set(pattern, checkedDensity(estimate));
+    if (values) metadata.values.set(pattern, values);
     return pattern;
   };
   const quoted = (source: string) => `"${source}"`;
   const trackedMini = {
     m(source: string, offset: number) {
-      const estimate = miniEventEstimate(quoted(source));
-      return remember(m(source, offset), estimate);
+      const values = new Set<string>();
+      const estimate = miniEventEstimate(quoted(source), values);
+      return remember(m(source, offset), estimate, values);
     },
     h(source: string) {
       const estimate = miniEventEstimate(source);
       return remember(h(source), estimate);
     },
     mini(...sources: string[]) {
-      const estimate = sources.reduce((count, source) => checkedDensity(count + miniEventEstimate(quoted(source))), 0);
-      return remember(mini(...sources), estimate);
+      const values = new Set<string>();
+      const estimate = sources.reduce((count, source) => checkedDensity(count + miniEventEstimate(quoted(source), values)), 0);
+      return remember(mini(...sources), estimate, values);
     },
     minify(value: unknown) {
       return typeof value === 'string' ? trackedMini.mini(value) : minify(value);
@@ -92,12 +110,12 @@ export function runLearningExpressions(
       case 'EmptyStatement':
         break;
       case 'ExpressionStatement':
-        value = expression(node.expression, scope, estimates, 0);
+        value = expression(node.expression, scope, metadata, 0);
         break;
       case 'VariableDeclaration':
         for (const item of node.declarations) {
           if (item.id.type !== 'Identifier' || !item.init) throw unsupported(item);
-          scope.set(item.id.name, expression(item.init, scope, estimates, 0));
+          scope.set(item.id.name, expression(item.init, scope, metadata, 0));
         }
         value = undefined;
         break;
@@ -112,9 +130,9 @@ function unsupported(node: AnyNode) {
   return new Error(`Unsupported code: ${node.type}`);
 }
 
-function expression(node: AnyNode, scope: ReadonlyMap<string, unknown>, estimates: WeakMap<Pattern, number>, depth: number): unknown {
+function expression(node: AnyNode, scope: ReadonlyMap<string, unknown>, metadata: PatternMetadata, depth: number): unknown {
   if (depth > 100) throw new Error('The expression is nested too deeply.');
-  const read = (child: AnyNode) => expression(child, scope, estimates, depth + 1);
+  const read = (child: AnyNode) => expression(child, scope, metadata, depth + 1);
   switch (node.type) {
     case 'Literal':
       if (node.value !== null && typeof node.value === 'object') throw unsupported(node);
@@ -169,12 +187,12 @@ function expression(node: AnyNode, scope: ReadonlyMap<string, unknown>, estimate
       if (node.optional) throw unsupported(node);
       const args = node.arguments.map(read);
       if (node.callee.type === 'MemberExpression') {
-        return callPatternMethod(node.callee, read, args, estimates);
+        return callPatternMethod(node.callee, read, args, metadata);
       }
       const callable = read(node.callee);
       if (typeof callable !== 'function') throw new Error('Expected a Strudel function.');
       const name = functionNames.get(callable) ?? '';
-      return applyPatternCall(name, callable, undefined, args, estimates);
+      return applyPatternCall(name, callable, undefined, args, metadata);
     }
     case 'ArrowFunctionExpression': {
       if (node.async || node.body.type === 'BlockStatement') throw unsupported(node);
@@ -187,7 +205,7 @@ function expression(node: AnyNode, scope: ReadonlyMap<string, unknown>, estimate
       return (...args: unknown[]) => {
         const local = new Map(captured);
         names.forEach((name, index) => local.set(name, args[index]));
-        return expression(body, local, estimates, depth + 1);
+        return expression(body, local, metadata, depth + 1);
       };
     }
     default:
@@ -199,7 +217,7 @@ function callPatternMethod(
   node: Extract<Expression, { type: 'MemberExpression' }>,
   read: (node: AnyNode) => unknown,
   args: unknown[],
-  estimates: WeakMap<Pattern, number>,
+  metadata: PatternMetadata,
 ) {
   if (node.computed || node.optional || node.property.type !== 'Identifier') throw unsupported(node);
   const name = node.property.name;
@@ -208,12 +226,13 @@ function callPatternMethod(
   if (!(receiver instanceof Pattern)) throw new Error(`Expected a pattern before .${name}()`);
   const method: unknown = Object.getOwnPropertyDescriptor(Pattern.prototype, name)?.value;
   if (typeof method !== 'function') throw new UnknownLearningFunction(name);
-  return applyPatternCall(name, method, receiver, args, estimates);
+  return applyPatternCall(name, method, receiver, args, metadata);
 }
 
 function applyPatternCall(
-  name: string, method: Function, receiver: Pattern | undefined, args: unknown[], estimates: WeakMap<Pattern, number>,
+  name: string, method: Function, receiver: Pattern | undefined, args: unknown[], metadata: PatternMetadata,
 ) {
+  const { estimates } = metadata;
   const estimate = (value: unknown): number => value instanceof Pattern ? estimates.get(value) ?? 1
     : Array.isArray(value) ? value.reduce((count, item) => count + estimate(item), 0) : 0;
   let events = Math.max(1, estimate(receiver) + args.reduce<number>((count, value) => count + estimate(value), 0));
@@ -233,6 +252,21 @@ function applyPatternCall(
   }
   checkedDensity(events);
   const result: unknown = Reflect.apply(method, receiver, args);
-  if (result instanceof Pattern && !estimates.has(result)) estimates.set(result, events);
+  if (result instanceof Pattern) {
+    if (!estimates.has(result)) estimates.set(result, events);
+    const controls = literalControls(name, receiver, args, metadata);
+    if (controls) metadata.controls.set(result, controls);
+  }
   return result;
+}
+
+function literalControls(name: string, receiver: Pattern | undefined, args: unknown[], metadata: PatternMetadata): LiteralControls | undefined {
+  const previous = receiver && metadata.controls.get(receiver);
+  if (!receiver && args.length !== 1) return;
+  if (name === 'bank') return { ...previous, banked: true, sounds: undefined };
+  const argument = args[0];
+  const values = argument instanceof Pattern ? metadata.values.get(argument) : undefined;
+  if (name === 'note') return { ...previous, notes: values };
+  if (name === 's' || name === 'sound') return { ...previous, sounds: previous?.banked ? undefined : values };
+  if (timeAndDisplayMethods.has(name) || isControl(name)) return previous;
 }

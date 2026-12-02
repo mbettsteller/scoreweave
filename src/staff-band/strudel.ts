@@ -5,7 +5,7 @@ import {
 import { h, m, mini, minify } from '@strudel/mini';
 import { getWidgetID, registerWidgetType, transpiler } from '@strudel/transpiler';
 import { parse } from 'acorn';
-import { runLearningExpressions, UnknownLearningFunction } from './learning-expressions';
+import { runLearningExpressions, UnknownLearningFunction, type LiteralControls } from './learning-expressions';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
 type LargeStaffBand = { kind: 'large'; pattern: Pattern };
@@ -119,6 +119,7 @@ export function evaluateLearningCode(source: string): LearningResult {
   let line: number | undefined;
   let kind: LearningError['kind'] = 'syntax';
   const labelled = new Map<string | symbol, Omit<LearningLine, 'sounds'>>();
+  const literalControls = new WeakMap<Pattern, LiteralControls>();
 
   try {
     if (source.length > 32_000) throw new Error('This program is too long to play in the editor.');
@@ -136,7 +137,7 @@ export function evaluateLearningCode(source: string): LearningResult {
       cps = speed;
     }, index => {
       line = body[index]?.loc?.start.line;
-    }), (pattern, label) => {
+    }, literalControls), (pattern, label) => {
       if (line !== undefined) labelled.set(label.includes('$') ? Symbol(label) : label, { line, pattern });
     });
     const lines = [...labelled.values()].sort((a, b) => a.line - b.line);
@@ -147,7 +148,10 @@ export function evaluateLearningCode(source: string): LearningResult {
     const patterns: LearningLine[] = [];
     for (const item of lines) {
       line = item.line;
-      const sounds = new Set<string>();
+      // Check every literal in finite Mini Notation without querying its full playback period.
+      const literals = literalControls.get(item.pattern);
+      for (const note of literals?.notes ?? []) noteToMidi(note);
+      const sounds = new Set(literals?.sounds);
       for (const event of item.pattern.queryArc(0, 2, { _cps: cps })) {
         if (typeof event.value !== 'object' || event.value === null) {
           throw new Error('Expected a note or sound pattern.');
