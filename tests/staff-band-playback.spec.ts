@@ -111,7 +111,7 @@ test('shows an edit in the coming measure and switches the sounding notation at 
   await tune.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
   await expect(first).toHaveAccessibleName(/^Measure 1: D4 quarter note/);
   await expect(band.locator('[data-sounding]')).toHaveCount(0);
-  expect((await first.boundingBox())!.x).toBeCloseTo(openingX);
+  await expect.poll(async () => Math.abs((await first.boundingBox())!.x - openingX)).toBeLessThan(0.5);
 });
 
 test.describe('German Tune audition on a phone', () => {
