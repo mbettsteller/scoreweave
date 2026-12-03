@@ -6,7 +6,7 @@ function outputLevel(page: Page) {
   return page.evaluate(() => window.outputLevel!());
 }
 
-test('plays every offered sound with requests and the network blocked after loading', async ({ baseURL, context, page }) => {
+test('keeps the bundled teaching sounds available with the network blocked after loading', async ({ baseURL, context, page }) => {
   await observeOutput(page);
   const external: string[] = [];
   page.on('request', request => {
@@ -39,7 +39,7 @@ test('plays every offered sound with requests and the network blocked after load
   expect(external).toEqual([]);
 });
 
-test('offers beginner functions and shipped sounds while keeping the editor focused', async ({ page }) => {
+test('offers beginner functions and teaching sounds while keeping the editor focused', async ({ page }) => {
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });

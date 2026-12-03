@@ -40,7 +40,7 @@ const maps: Record<string, unknown> = {
   [`${cdn}/uzu-wavetables.json`]: { wt_test: 'table.wav' },
   [`${cdn}/mridangam.json`]: { mridangam: 'mridangam.wav' },
   [`${github}/tidalcycles/dirt-samples/main/strudel.json`]: {
-    _base: 'https://raw.githubusercontent.com/tidalcycles/dirt-samples/main/',
+    _base: 'https://raw.githubusercontent.com/tidalcycles/Dirt-Samples/master/',
     git_drum: ['drums/test.wav'],
   },
   [`${shabda}/breath.json`]: {
@@ -153,4 +153,49 @@ test('a bank alias can complete the drum Mission', async ({ page, baseURL }) => 
   await drum.click();
   await enterCode(page, editor, 'setcpm(120)\n$: note("c4 e4").s("marimba")\n$: s("bd").bank("tr909")');
   await expect(drum).toHaveAccessibleName(/complete|geschafft/i);
+});
+
+test('loads GitHub and Shabda maps asynchronously through our origin', async ({ page, baseURL }) => {
+  await observeOutput(page);
+  const { requests, external } = await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  for (const [source, sound, map, sample] of [
+    ['github:tidalcycles/dirt-samples', 'git_drum', `${github}/tidalcycles/dirt-samples/main/strudel.json`,
+      `${github}/tidalcycles/Dirt-Samples/master/drums/test.wav`],
+    ['shabda:breath', 'shabda_breath', `${shabda}/breath.json`, `${shabda}/audio/breath.wav`],
+  ] as const) {
+    await enterCode(page, editor, `setcpm(120)\nsamples('${source}')\n$: s("${sound}")`);
+    await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+    await expect.poll(() => requests).toEqual(expect.arrayContaining([map, sample]));
+    await expectOutput(page);
+    await editor.getByRole('button', { name: /^(Stop|Stopp)$/ }).click();
+    await expectSilentOutput(page, 40);
+  }
+  expect(external).toEqual([]);
+});
+
+test('plays a learner-supplied external sample and identifies its host', async ({ page, baseURL }) => {
+  await observeOutput(page);
+  const { external } = await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  await enterCode(page, editor, `setcpm(120)\nsamples('https://example.org/x.json')\n$: s("outside_drum")`);
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expectOutput(page);
+  await expect(editor.getByRole('status').filter({ hasText: /outside address|externen Adresse/ })).toContainText('example.org');
+  expect(external).toEqual([`${exampleOrigin}/x.json`, `${exampleOrigin}/one.wav`]);
+});
+
+test('explains why a never-loaded sample needs a connection', async ({ page, context, baseURL }) => {
+  await observeOutput(page);
+  await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  const play = editor.getByRole('button', { name: /^(Play|Abspielen)$/ });
+  await expect(play).toBeEnabled();
+  await page.route('**/offline.wav', route => route.abort());
+  await context.setOffline(true);
+  await enterCode(page, editor, 'setcpm(120)\n$: s("offline_sample")');
+  await play.click();
+  await expect(editor.getByRole('status').filter({ hasText: /Connect to the internet once|einmal eine Internetverbindung/ }))
+    .toContainText('offline_sample');
+  await expectSilentOutput(page, 200);
 });

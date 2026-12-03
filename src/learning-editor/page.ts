@@ -2,7 +2,10 @@ import { isolateHistory } from '@codemirror/commands';
 import { ChangeSet, Text } from '@codemirror/state';
 import type { Pattern } from '@strudel/core';
 import type { en } from '../locales/en';
-import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
+import {
+  evaluateLearningCode, evaluateLearningCodeAsync, learningCodeNeedsAsync,
+  type LearningEvaluation, type LearningResult,
+} from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
 import { codeAutocomplete } from './autocomplete';
 import { setupBlocks } from './blocks';
@@ -19,7 +22,7 @@ import { drawPunchCard } from './punch-card';
 import { setupNumberSliders } from './sliders';
 import { registeredEditorSoundNames } from './sound-names';
 import { prepareEditorPrebake } from './sound-prebake';
-import type { SoundNotice } from './sound-sources';
+import { createEditorSampleBindings, type SoundNotice } from './sound-sources';
 import { prepareEditorSounds } from './sounds';
 import './style.css';
 
@@ -40,21 +43,22 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   soundStatus.className = 'learning-editor-sound-status';
   soundStatus.setAttribute('role', 'status');
   status.after(soundStatus);
-  const externalSounds = new Map<number, string>();
+  const externalSounds = new Set<string>();
   const soundLoads = new Map<number, { notice: SoundNotice; detail: string }>();
 
   function showSoundStatus() {
-    const messages = [...Array.from(externalSounds, ([line, detail]) => ({ line, notice: 'outside' as const, detail })),
-      ...Array.from(soundLoads, ([line, value]) => ({ line, ...value }))];
-    soundStatus.replaceChildren(...messages.map(({ line, notice, detail }) => {
+    const messages = [...Array.from(externalSounds, host => labels.soundNotices.outside(host)),
+      ...Array.from(soundLoads, ([line, { notice, detail }]) =>
+        labels.diagnostics.line(line, labels.soundNotices[notice](detail)))];
+    soundStatus.replaceChildren(...messages.map(message => {
       const row = document.createElement('div');
-      row.textContent = labels.diagnostics.line(line, labels.soundNotices[notice](detail));
+      row.textContent = message;
       return row;
     }));
   }
 
   function reportSoundStatus(line: number, notice: SoundNotice | undefined, detail: string) {
-    if (notice === 'outside') externalSounds.set(line, detail);
+    if (notice === 'outside') externalSounds.add(detail);
     else if (notice) soundLoads.set(line, { notice, detail });
     else soundLoads.delete(line);
     showSoundStatus();
@@ -88,6 +92,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   let playing = false;
   let transportRequest = 0;
   let mapsReady = false;
+  let evaluationVersion = 0;
+  let asyncEvaluation: Promise<void> | undefined;
   const player = createEditorPlayer(output => {
     const result = output?.result ?? latest;
     const source = result && sourceRevisions.get(result);
@@ -222,7 +228,34 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
 
   function evaluate(source: string) {
     if (!editor) return;
-    const evaluation = evaluateLearningCode(source);
+    const version = ++evaluationVersion;
+    const isCurrent = () => evaluationVersion === version && editor?.view.state.doc.toString() === source;
+    externalSounds.clear();
+    showSoundStatus();
+    const bindings = createEditorSampleBindings((notice, detail) => {
+      if (notice === 'outside' && isCurrent()) {
+        externalSounds.add(detail);
+        showSoundStatus();
+      }
+    }, isCurrent);
+    if (learningCodeNeedsAsync(source)) {
+      evaluated = undefined;
+      const task = prepareEditorPrebake().then(async () => {
+        if (!isCurrent()) return;
+        const result = await evaluateLearningCodeAsync(source, bindings);
+        if (isCurrent()) applyEvaluation(source, result);
+      }).finally(() => {
+        if (task === asyncEvaluation) asyncEvaluation = undefined;
+      });
+      asyncEvaluation = task;
+      return;
+    }
+    asyncEvaluation = undefined;
+    applyEvaluation(source, evaluateLearningCode(source, bindings));
+  }
+
+  function applyEvaluation(source: string, evaluation: LearningResult) {
+    if (!editor) return;
     if (!evaluation.ok) {
       evaluated = undefined;
       updateMissions();
@@ -318,7 +351,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     void Promise.all([prepareEditorSounds(), prepareEditorPrebake()]).then(() => {
       if (editor !== openedEditor) return;
       mapsReady = true;
-      if (pending === undefined) evaluate(editor.view.state.doc.toString());
+      if (pending === undefined && !asyncEvaluation) evaluate(editor.view.state.doc.toString());
     }).catch(() => {
       if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
     }).finally(() => {
@@ -329,6 +362,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
 
   function closeEditor() {
     stop();
+    evaluationVersion++;
+    asyncEvaluation = undefined;
     window.clearTimeout(pending);
     pending = undefined;
     widgets.forEach(widget => widget.view.disconnect?.());
@@ -406,6 +441,11 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     playing = true;
     play.textContent = copy.instrumentDemo.stop;
     try {
+      while (asyncEvaluation) {
+        await asyncEvaluation;
+        if (request !== transportRequest) return;
+        flushEvaluation();
+      }
       await player.play();
     } catch (error) {
       if (request !== transportRequest) return;

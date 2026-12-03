@@ -1,5 +1,5 @@
 import {
-  getSampleBuffer, getSound, loadWorklets, onTriggerSample, registerSound,
+  getSampleBuffer, getSound, loadWorklets, onTriggerSample, registerSound, soundMap,
   type SampleBank, type SoundHandle, type SoundTrigger,
 } from '@strudel/webaudio';
 import { editorSampleBanks } from './sound-banks';
@@ -123,5 +123,6 @@ export function createEditorVoiceScope(context: AudioContext) {
 
 export function editorImpulseResponse(sound: unknown, teaching: boolean) {
   if (typeof sound !== 'string') return undefined;
-  return editorSoundOutputName(sound, teaching);
+  const name = editorSoundOutputName(sound, teaching);
+  if (name && soundMap.get()[name]?.data?.samples) return name;
 }

@@ -36,10 +36,11 @@ export function routeSoundURL(url: URL) {
   return url.href;
 }
 
-function mappedURL(source: string, base: string | URL, report?: ReportSoundNotice) {
+function mappedURL(source: string, base: string | URL, report?: ReportSoundNotice, sameOriginOnly = false) {
   const url = new URL(source, base);
   const target = routeSoundURL(url);
   if (target === url.href && /^https?:/.test(url.protocol) && url.origin !== new URL(originBase()).origin) {
+    if (sameOriginOnly) throw new Error(`The default sound host ${url.hostname} is outside the sound route.`);
     report?.('outside', url.hostname);
   }
   return target;
@@ -51,8 +52,8 @@ async function sourceJson(source: URL, report?: ReportSoundNotice) {
   return await response.json();
 }
 
-function samplesAt(source: string | string[], base: URL, report?: ReportSoundNotice) {
-  return [source].flat().map(file => mappedURL(resolveSpecialSource(file.replaceAll('#', '%23')), base, report));
+function samplesAt(source: string | string[], base: URL, report?: ReportSoundNotice, sameOriginOnly?: boolean) {
+  return [source].flat().map(file => mappedURL(resolveSpecialSource(file.replaceAll('#', '%23')), base, report, sameOriginOnly));
 }
 
 export async function registerEditorSamples(
@@ -60,9 +61,11 @@ export async function registerEditorSamples(
   base?: string,
   options?: SampleOptions,
   report?: ReportSoundNotice,
+  isCurrent = () => true,
 ) {
   const providedURL = typeof source === 'string' ? new URL(resolveSpecialSource(source, 'strudel.json'), originBase()) : undefined;
   const map: SampleMap = providedURL ? await sourceJson(providedURL, report) : source;
+  if (!isCurrent()) return;
   const origin = new URL('.', providedURL ?? originBase());
   let directory = new URL(resolveSpecialSource(base || map._base || ''), origin);
   for (const [sound, files] of Object.entries(map)) {
@@ -71,22 +74,24 @@ export async function registerEditorSamples(
       directory = new URL(resolveSpecialSource(files._base), origin);
     }
     const bank: SampleBank = typeof files === 'string' || Array.isArray(files)
-      ? samplesAt(files, directory, report)
+      ? samplesAt(files, directory, report, options?.prebake)
       : Object.fromEntries(Object.entries(files).filter(([pitch]) => pitch !== '_base')
-        .map(([pitch, variants]) => [pitch, samplesAt(variants, directory, report)]));
+        .map(([pitch, variants]) => [pitch, samplesAt(variants, directory, report, options?.prebake)]));
     registerSampleSource(sound, bank, options ?? {});
   }
 }
 
-export function createEditorSampleBindings(report?: ReportSoundNotice) {
+export function createEditorSampleBindings(report?: ReportSoundNotice, isCurrent = () => true) {
   return {
     samples: (source: string | SampleMap, base?: string, options?: SampleOptions) =>
-      registerEditorSamples(source, base, options, report),
+      registerEditorSamples(source, base, options, report, isCurrent),
     async aliasBank(aliases: string | Record<string, string | string[]>, names?: string | string[]) {
+      if (!isCurrent()) return;
       if (typeof aliases !== 'string') return aliasBank(aliases);
       if (names !== undefined) return aliasBank(aliases, names);
       const url = new URL(resolveSpecialSource(aliases, 'strudel.json'), originBase());
-      return aliasBank(await sourceJson(url, report));
+      const map = await sourceJson(url, report);
+      if (isCurrent()) return aliasBank(map);
     },
   };
 }
