@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { evaluateLearningCode } from '../src/staff-band/strudel';
 import { pcmWav } from '../src/wav';
 import { gotoLearningEditor } from './navigation';
 import { expectSilentOutput, observeOutput } from './web-audio';
@@ -12,6 +13,7 @@ const exampleOrigin = 'https://example.org';
 const sampleRate = 44100;
 const frames = Float32Array.from({ length: 8192 }, (_, index) => 0.18 * Math.sin(2 * Math.PI * 440 * index / sampleRate));
 const fixtureWave = Buffer.from(await pcmWav(frames, sampleRate).arrayBuffer());
+const shortWave = Buffer.from(await pcmWav(frames.subarray(0, 4096), sampleRate).arrayBuffer());
 const maps: Record<string, unknown> = {
   [`${cdn}/piano.json`]: { piano: { A4: 'piano.wav' } },
   [`${cdn}/vcsl.json`]: { bell_vcsl: { A4: 'bell%20A4.wav' }, cold_sample: 'cold.wav', offline_sample: 'offline.wav' },
@@ -22,7 +24,7 @@ const maps: Record<string, unknown> = {
   [`${cdn}/mridangam.json`]: { mridangam: 'mridangam.wav' },
   [`${github}/tidalcycles/dirt-samples/main/strudel.json`]: {
     _base: 'https://raw.githubusercontent.com/tidalcycles/Dirt-Samples/master/',
-    git_drum: ['drums/test.wav'],
+    git_drum: ['drums/test.wav', 'drums/short.wav'],
   },
   [`${shabda}/breath.json`]: {
     shabda_breath: 'https://shabda.ndre.gr/audio/breath.wav',
@@ -56,7 +58,7 @@ async function mockSoundRoute(page: Page, baseURL: string, beforeSample?: (path:
     }
     if (path.endsWith('.wav')) {
       await beforeSample?.(path);
-      return route.fulfill({ body: fixtureWave, contentType: 'audio/wav' });
+      return route.fulfill({ body: path.endsWith('/short.wav') ? shortWave : fixtureWave, contentType: 'audio/wav' });
     }
     return route.fulfill({ status: 404 });
   });
@@ -216,4 +218,31 @@ test('plays a sawtooth bass and the synthesized kick in the same tune', async ({
     const pitch = window.outputPitch!(-50);
     return pitch > 210 && pitch < 230;
   }), { intervals: [20, 40] }).toBe(true);
+});
+
+test('piano applies the website sound, envelope, and pitch-dependent pan', () => {
+  const result = evaluateLearningCode('$: note("c4 c8").pan(0.5).piano()');
+  if (!result.ok) throw new Error(result.error.raw);
+  const values = result.patterns[0].pattern.queryArc(0, 1).map(event => event.value);
+  expect(values).toEqual([
+    expect.objectContaining({ note: 'c4', s: 'piano', clip: 1, release: 0.1, pan: 0.2638888888888889 }),
+    expect.objectContaining({ note: 'c8', s: 'piano', clip: 1, release: 0.1, pan: 0.375 }),
+  ]);
+});
+
+test('getDuration measures the selected variant in an asynchronously loaded sample map', async ({ page, baseURL }) => {
+  await observeOutput(page);
+  const { requests, external } = await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  await enterCode(page, editor, `setcpm(120)
+samples('github:tidalcycles/dirt-samples')
+const duration = await getDuration('GIT_DRUM', 1)
+if (Math.abs(duration - ${4096 / sampleRate}) > 0.001) throw new Error('Wrong sample duration')
+$: s("git_drum:1")`);
+  const sample = `${github}/tidalcycles/Dirt-Samples/master/drums/short.wav`;
+  await expect.poll(() => requests).toContain(sample);
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expectOutput(page);
+  expect(requests.filter(path => path.startsWith(`${github}/tidalcycles/Dirt-Samples/`))).toEqual([sample]);
+  expect(external).toEqual([]);
 });
