@@ -1,3 +1,4 @@
+import { queryLearningEvents } from '../staff-band/learning-query';
 import { readPitch } from '../staff-band/reading';
 import type { LearningEvaluation, LearningLine } from '../staff-band/strudel';
 import { canPlayEditorSound, editorDrumName, editorEventSound } from './sound-names';
@@ -20,7 +21,7 @@ export function playedEvents(result: LearningEvaluation): PlayedEvent[] {
 }
 
 export function playedLineEvents({ line, pattern }: LearningLine, cps: number, cycles: number): PlayedEvent[] {
-  return pattern.queryArc(0, cycles, { _cps: cps }).flatMap(hap => {
+  return queryLearningEvents(pattern, 0, cycles, { cps, onsetsOnly: true }).events.flatMap(hap => {
     if (!hap.whole || !hap.hasOnset() || typeof hap.value !== 'object' || hap.value === null) return [];
     const value = hap.value as Record<string, unknown>;
     const sound = editorEventSound(value).toLowerCase();

@@ -12,6 +12,7 @@ import { learningLiteralControls } from './learning-literal-controls';
 import { createLearningRepl, defaultCps } from './learning-repl';
 import { analyzeLearningNames } from './learning-names';
 import { learningScope } from './learning-scope';
+import { queryLearningEvents } from './learning-query';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
 type LargeStaffBand = { kind: 'large'; pattern: Pattern };
@@ -125,7 +126,7 @@ export type LearningError = {
   line?: number;
   position?: number;
   end?: number;
-  kind: 'syntax' | 'function' | 'pattern' | 'external';
+  kind: 'syntax' | 'function' | 'pattern' | 'external' | 'density';
   raw: string;
   functionName?: string;
 };
@@ -230,19 +231,26 @@ function prepareLearningExecution(
     const lines = repl.resolve(value, location.line, statementIndex).sort((a, b) => a.line - b.line);
     const audibleStatements = new Set(lines.map(line => line.statementIndex));
     const patterns: LearningLine[] = [];
+    const warnings = [...unsupported.values()].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
     for (const item of lines) {
       location.line = item.line;
       // Check every literal in finite Mini Notation without querying its full playback period.
       const literals = learningLiteralControls(item.statementIndex === undefined ? undefined : body[item.statementIndex]);
       for (const note of literals.notes) noteToMidi(note);
       const sounds = new Set(literals.sounds);
-      for (const event of item.pattern.queryArc(0, 2, { _cps: cps })) {
-        if (typeof event.value !== 'object' || event.value === null) continue;
-        const { note, s, bank } = event.value as Record<string, unknown>;
-        if (typeof note === 'string' && Number.isNaN(Number(note))) noteToMidi(note);
-        if (typeof bank === 'string') sounds.add(`${bank}_${typeof s === 'string' ? s : 'triangle'}`);
-        else if (typeof s === 'string') sounds.add(s);
+      let limited = false;
+      for (let cycle = 0; cycle < 2; cycle++) {
+        const sample = queryLearningEvents(item.pattern, cycle, cycle + 1, { cps });
+        limited ||= sample.limited;
+        for (const event of sample.events) {
+          if (typeof event.value !== 'object' || event.value === null) continue;
+          const { note, s, bank } = event.value as Record<string, unknown>;
+          if (typeof note === 'string' && Number.isNaN(Number(note))) noteToMidi(note);
+          if (typeof bank === 'string') sounds.add(`${bank}_${typeof s === 'string' ? s : 'triangle'}`);
+          else if (typeof s === 'string') sounds.add(s);
+        }
       }
+      if (limited) warnings.push({ kind: 'density', line: item.line, raw: 'This pattern is heavy for a phone.' });
       patterns.push({ line: item.line, pattern: item.pattern, sounds: [...sounds] });
     }
     const statementAt = (offset: number) => body.find(node => node.start <= offset && node.end >= offset);
@@ -259,7 +267,7 @@ function prepareLearningExecution(
       punchCards: punchCards.flatMap(visibleWidget),
       visuals: [...visual.visuals.values()].flatMap(visibleWidget), sliders: [...sliders.values()],
       locations: program.miniLocations ?? [], cps,
-      ...(unsupported.size ? { warnings: [...unsupported.values()].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)) } : {}),
+      ...(warnings.length ? { warnings } : {}),
     };
   }
 

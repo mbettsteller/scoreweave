@@ -40,6 +40,7 @@ declare module '@strudel/core' {
   export const sine: Pattern, saw: Pattern, square: Pattern, tri: Pattern, perlin: Pattern;
   export const controls: Record<string, unknown>;
   export const strudelScope: Record<string, unknown>;
+  export function hash2code(hash: string): string;
   export function setDefaultJoin(alignment: string): void;
   type PatternFunction = (...args: unknown[]) => Pattern;
   export const add: PatternFunction, arp: PatternFunction, beat: PatternFunction, chord: PatternFunction, chunk: PatternFunction,

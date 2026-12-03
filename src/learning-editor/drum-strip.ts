@@ -1,3 +1,4 @@
+import { queryLearningEvents } from '../staff-band/learning-query';
 import type { Text } from '@codemirror/state';
 import type { Pattern } from '@strudel/core';
 import type { LearningEvaluation } from '../staff-band/strudel';
@@ -40,7 +41,7 @@ const tolerance = 1e-6;
 function readGrid(pattern: Pattern, cycle: number, cps: number) {
   const boundaries: { from: number; to: number }[] = [];
   try {
-    for (const event of pattern.queryArc(cycle, cycle + 1, { _cps: cps })) {
+    for (const event of queryLearningEvents(pattern, cycle, cycle + 1, { cps }).events) {
       if (!event.whole) return;
       const from = Math.max(0, Number(event.whole.begin) - cycle);
       const to = Math.min(1, Number(event.whole.end) - cycle);

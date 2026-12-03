@@ -143,25 +143,28 @@ test('keeps the previous revision when a late note in an alternation is invalid'
   await expect.poll(() => page.evaluate(() => window.outputLevelNear!(493.88))).toBeGreaterThan(-52);
 });
 
-test('rejects dense callback branches before replacing the music', async ({ page }) => {
-  await observeOutput(page);
-  const { editor, source } = await openCode(page);
-  await writeCode(page, source, 'setcpm(112/4)\n$: note("a4").s("sine")');
-  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
-  await expect.poll(() => page.evaluate(() => window.outputLevelNear!(440))).toBeGreaterThan(-52);
+const denseShapes = [
+  'note("c4*48").layer(x => x.fast(16), x => x.fast(16))',
+  'note("c4*48").layer(fast(16), fast(16))',
+  'note("c4").layer(x => "[c4*48]*16", x => "[c4*48]*16").note()',
+  'note("c4*24").layer(x => x.fast("<32 16>"), x => x.fast("<32 16>"))',
+  'note("c4").inside(64, x => note("c4*32"))',
+  'note("c4*24").fast(32).superimpose(x => x)',
+  'note("c4*24").fast(32).off(1/8, x => x)',
+];
 
-  for (const oversized of [
-    'note("c4*48").layer(x => x.fast(16), x => x.fast(16))',
-    'note("c4*48").layer(fast(16), fast(16))',
-    "note('c4').layer(x => '[c4*48]*16', x => '[c4*48]*16').note()",
-    'note("c4*24").layer(x => x.fast("<32 16>"), x => x.fast("<32 16>"))',
-    'note("c4").inside(64, x => note("c4*32"))',
-    'note("c4*24").fast(32).superimpose(x => x)',
-    'note("c4*24").fast(32).off(1/8, x => x)',
-  ]) {
-    await writeCode(page, source, `setcpm(112/4)\n$: ${oversized}`);
-    await expect(editor.getByRole('status').filter({ hasText: 'This pattern asks for too many events per cycle.' })).toBeVisible();
-    await expect(source.locator('.learning-code-error')).toContainText(oversized);
-    await expect.poll(() => page.evaluate(() => window.outputLevelNear!(440))).toBeGreaterThan(-52);
-  }
-});
+for (const shape of denseShapes) {
+  test(`warns about a dense pattern and plays it (${shape})`, async ({ page }) => {
+    await observeOutput(page);
+    const { editor, source, german } = await openCode(page);
+    const line = `$: ${shape}.s("sine").gain(0.35)`;
+    await writeCode(page, source, `setcps(0.25)\n${line}`);
+    const warning = german ? /für ein handy zu aufwendig/i : /heavy for a phone/i;
+    await expect(editor.getByRole('status').filter({ hasText: warning })).toBeVisible();
+    await expect(source.locator('.learning-code-warning')).toHaveText(line);
+    await expect(source.locator('.learning-code-error')).toHaveCount(0);
+
+    await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+    await expect.poll(() => page.evaluate(() => window.outputLevel!()), { intervals: [20, 40, 100] }).toBeGreaterThan(0.005);
+  });
+}

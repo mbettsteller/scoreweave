@@ -1,3 +1,4 @@
+import { queryLearningEvents } from './learning-query';
 import { freqToMidi, noteToMidi, tokenizeNote, type Pattern } from '@strudel/core';
 import type { WrittenPitch } from '../naming';
 
@@ -79,7 +80,7 @@ function writeSpan(from: number, to: number, pitch?: WrittenPitch): StaffBandIte
 }
 
 function queryMeasure(pattern: Pattern, cycle: number, widgetId?: string) {
-  return pattern.queryArc(cycle, cycle + 1)
+  return queryLearningEvents(pattern, cycle, cycle + 1).events
     .flatMap(hap => {
       const { whole } = hap;
       if (!whole || (widgetId !== undefined && !hap.hasTag(widgetId))) return [];
