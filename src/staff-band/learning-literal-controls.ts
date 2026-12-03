@@ -1,7 +1,13 @@
 import type { AnyNode, Expression, Super } from 'acorn';
+import { isControlName } from '@strudel/core';
 import { mini2ast } from '@strudel/mini';
 
 type MiniNode = { source_: string | MiniNode | MiniNode[] };
+const timingAndViews = new Set([
+  'fast', 'slow', 'hurry', 'early', 'late', 'rev', 'palindrome', 'iter', 'iterBack', 'repeatCycles',
+  'ply', 'swing', 'zoom', 'fit', 'compress', 'euclid', 'euclidRot', 'ribbon', 'rib', 'staff', '_staff',
+  '_pianoroll', '_punchcard',
+]);
 
 function atomValues(node: MiniNode): string[] {
   const { source_ } = node;
@@ -27,6 +33,7 @@ export function learningLiteralControls(node: AnyNode | undefined) {
     const name = callee.type === 'Identifier' ? callee.name
       : callee.type === 'MemberExpression' && receiver && callee.property.type === 'Identifier' ? callee.property.name
         : undefined;
+    if (!name || !(isControlName(name) || timingAndViews.has(name))) break;
     const argument = node.arguments[0] ?? receiver;
     const note = name === 'note' && !noteFound;
     const sound = (name === 's' || name === 'sound') && !soundFound;

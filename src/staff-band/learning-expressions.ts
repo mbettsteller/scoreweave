@@ -1,6 +1,12 @@
 import { Pattern } from '@strudel/core';
 import { registerTranspilerPlugin, transpiler } from '@strudel/transpiler';
-import { learningScope } from './learning-scope';
+import type { AnyNode } from 'acorn';
+import { bindLearningTidal, learningScope } from './learning-scope';
+
+const localPatternMethods = new Set(['p', 'staff', '_staff', '_pianoroll']);
+const isFunction = (node: AnyNode) => node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression'
+  || node.type === 'ArrowFunctionExpression';
+export type LearningPatternMethods = Record<string, (pattern: Pattern, argument: unknown) => Pattern>;
 
 const tempoNames = ['setcpm', 'setCpm', 'setcps', 'setCps'];
 const methodNames = () => Object.entries(Object.getOwnPropertyDescriptors(Pattern.prototype))
@@ -28,14 +34,36 @@ export function isLearningCallable(name: string) {
 // statement lines are still known. The transpiler adds the final return itself.
 registerTranspilerPlugin({
   walk({ options }) {
-    const marker = options.statementMarker;
-    if (!marker) return;
+    const learning = options.learning;
+    if (!learning) return;
     let lines: number[] = [];
+    let functionDepth = 0;
     return {
       enter(node) {
         if (node.type === 'Program') lines = node.body.map(statement => statement.loc?.start.line ?? 1);
+        if (isFunction(node)) functionDepth++;
       },
       leave(node) {
+        if (isFunction(node)) functionDepth--;
+        if (functionDepth === 0 && (node.type === 'AwaitExpression' || node.type === 'ForOfStatement' && node.await)) {
+          learning.markAsync();
+        }
+        if (node.type === 'CallExpression' && !node.optional && node.callee.type === 'MemberExpression') {
+          const access = node.callee;
+          const property = access.property;
+          const name = !access.computed && property.type === 'Identifier' ? property.name
+            : access.computed && property.type === 'Literal' && typeof property.value === 'string' ? property.value
+              : undefined;
+          if (name && localPatternMethods.has(name) && !access.optional && access.object.type !== 'Super') {
+            const position = { start: access.start, end: access.end };
+            // Resolve the method before evaluating its arguments, like a normal member call.
+            node.callee = {
+              ...position, type: 'CallExpression', optional: false,
+              callee: { ...position, type: 'Identifier', name: learning.method },
+              arguments: [access.object, { ...position, type: 'Literal', value: name }],
+            };
+          }
+        }
         if (node.type !== 'Program') return;
         node.body = node.body.flatMap((statement, index) => {
           const position = { start: statement.start, end: statement.start };
@@ -45,7 +73,7 @@ registerTranspilerPlugin({
             expression: {
               ...position,
               type: 'CallExpression',
-              callee: { ...position, type: 'Identifier', name: marker },
+              callee: { ...position, type: 'Identifier', name: learning.statement },
               arguments: [
                 { ...position, type: 'Literal', value: lines[index] },
                 { ...position, type: 'Literal', value: index },
@@ -60,17 +88,34 @@ registerTranspilerPlugin({
 });
 
 export function transpileLearningExpressions(source: string) {
-  let statementMarker = '__scoreweaveStatement';
-  while (source.includes(statementMarker)) statementMarker += '_';
-  return { ...transpiler(source, { statementMarker }), statementMarker };
+  let prefix = '__scoreweave';
+  while (source.includes(prefix)) prefix += '_';
+  const statement = prefix + 'Statement';
+  const method = prefix + 'Method';
+  let needsAsync = false;
+  const program = transpiler(source, { learning: { statement, method, markAsync: () => { needsAsync = true; } } });
+  return { ...program, statement, method, needsAsync };
 }
 
+const AsyncFunction: FunctionConstructor = Object.getPrototypeOf(async () => {}).constructor;
+
 export function runLearningExpressions(
-  { output, statementMarker }: ReturnType<typeof transpileLearningExpressions>,
+  program: ReturnType<typeof transpileLearningExpressions>,
   bindings: Record<string, unknown>,
   statement: (line: number, index: number) => void,
+  methods: LearningPatternMethods,
+  allowAsync: boolean,
 ): unknown {
-  const scope = { ...learningScope(), ...bindings, [statementMarker]: statement };
-  const evaluate = Function(...Object.keys(scope), `"use strict"; {\n${output}\n}`);
+  const lookup = (receiver: unknown, name: string) => {
+    const handler = methods[name];
+    if (receiver instanceof Pattern && handler) return (argument: unknown) => handler(receiver, argument);
+    if (receiver === null || receiver === undefined) throw new TypeError(`Cannot read ${name} of ${receiver}.`);
+    const value: unknown = Reflect.get(Object(receiver), name);
+    return typeof value === 'function' ? value.bind(receiver) : value;
+  };
+  const scope = { ...learningScope(), ...bindings, [program.statement]: statement, [program.method]: lookup };
+  bindLearningTidal(scope);
+  const compile = allowAsync && program.needsAsync ? AsyncFunction : Function;
+  const evaluate = compile(...Object.keys(scope), `"use strict"; {\n${program.output}\n}`);
   return evaluate(...Object.values(scope));
 }
