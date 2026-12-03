@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    printf '%s\n' 'Usage: tools/release-matrix [--list-only]' \
+        'Run from a release checkout with npm dependencies installed and a cached Playwright Noble image.' \
+        'SCOREWEAVE_PORT selects the preview port (default 4403). Evidence is written to a fresh directory under /tmp.' \
+        'Run npm run test:release separately through the silent wrapper for the required corpus gate.'
+}
+
+list_only=false
+case "${1:-}" in
+    '') ;;
+    --list-only) list_only=true ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+esac
+if (( $# > 1 )); then usage >&2; exit 2; fi
+
+cd "$(dirname "$0")/.."
+repo=$(pwd -P)
+wrapper=/home/markus/projects/tech/scoreweave/.scratch/first-milestone/silent-host-browser
+if [[ ! -x $wrapper ]]; then
+    printf 'Missing silent browser wrapper at %s\n' "$wrapper" >&2
+    exit 1
+fi
+
+export SCOREWEAVE_PORT=${SCOREWEAVE_PORT:-4403}
+unset SCOREWEAVE_BASE_URL SCOREWEAVE_REQUIRE_CORPUS
+umask 077
+revision=$(git rev-parse HEAD)
+evidence=$(mktemp -d "/tmp/scoreweave-release-matrix-${revision:0:7}.XXXXXX")
+printf 'Matrix evidence: %s\n' "$evidence"
+printf '%s\n' "$revision" > "$evidence/revision.log"
+git status --porcelain > "$evidence/source-status.log"
+
+check_sinks() {
+    local label=$1 sinks silent_sink
+    sinks=$(pactl list short sinks)
+    silent_sink=$(awk '$2 == "scoreweave_tests" { print $1 }' <<<"$sinks")
+    if [[ -z $silent_sink ]]; then
+        printf 'The silent ScoreWeave sink is missing.\n' >&2
+        return 1
+    fi
+    printf 'Expected sink %s (scoreweave_tests).\n' "$silent_sink" > "$evidence/$label-audio.log"
+    pactl list sink-inputs | awk -v sink="$silent_sink" '
+        /^[[:space:]]*Sink: / { print; if ($2 != sink) wrong = 1 }
+        END { if (NR == 0) print "No active sink inputs."; exit wrong }
+    ' | tee -a "$evidence/$label-audio.log"
+}
+
+run_browser() {
+    local label=$1 status=0
+    shift
+    "$wrapper" timeout --kill-after=10s 1200s "$@" 2>&1 | tee "$evidence/$label.log" || status=$?
+    printf '%s\n' "$status" > "$evidence/$label-status.log"
+    if ! check_sinks "$label"; then
+        printf 'Unexpected host audio routing. See %s/%s-audio.log.\n' "$evidence" "$label" >&2
+        exit 1
+    fi
+    return "$status"
+}
+
+run_browser matrix-test-list npm test -- --browser=all --list
+browsers=(chromium firefox webkit)
+for browser in "${browsers[@]}"; do
+    for device in 'German phone' 'English desktop'; do
+        for scheme in light dark; do
+            if ! awk -v project="[$browser] " -v group="Intro piece on the $device in $scheme " '
+                index($0, project) && index($0, "tests/intro-whole-piece.spec.ts:") && index($0, group) { found = 1 }
+                END { exit !found }
+            ' "$evidence/matrix-test-list.log"; then
+                printf 'Missing matrix row for %s / %s / %s.\n' "$browser" "$device" "$scheme" >&2
+                exit 1
+            fi
+            printf '%s\t%s\t%s\n' "$browser" "$device" "$scheme"
+        done
+    done
+done | tee "$evidence/matrix-combinations.tsv"
+if "$list_only"; then exit 0; fi
+
+playwright_version=$(node -p 'require("./node_modules/@playwright/test/package.json").version')
+webkit_image="mcr.microsoft.com/playwright:v$playwright_version-noble"
+podman image exists "$webkit_image"
+status=0
+for browser in chromium firefox; do
+    PLAYWRIGHT_JSON_OUTPUT_NAME="$evidence/$browser.json" \
+        run_browser "$browser" npm test -- --browser="$browser" --workers=2 --retries=0 --reporter=list,json \
+        --output="$evidence/$browser-artifacts" || status=1
+done
+
+run_browser webkit podman run \
+    --rm --pull=never --network=none --userns=keep-id --security-opt label=disable \
+    -e SCOREWEAVE_PORT -e WEBKIT_GST_MAX_NUMBER_OF_AUDIO_OUTPUT_CHANNELS=2 \
+    -e PLAYWRIGHT_JSON_OUTPUT_NAME=/evidence/webkit.json \
+    -v "$repo:/work" -v "$evidence:/evidence" -w /work "$webkit_image" \
+    node_modules/.bin/playwright test --browser=webkit --workers=2 --retries=0 --reporter=list,json \
+    --output=/evidence/webkit-artifacts || status=1
+exit "$status"
