@@ -425,6 +425,7 @@ function drawTimeScope(
     scale = 0.25,
     pos = 0.75,
     trigger = 0,
+    analysisData,
     ctx = getDrawContext(),
     id = 1,
   } = {},
@@ -432,8 +433,9 @@ function drawTimeScope(
   ctx.lineWidth = thickness;
   ctx.strokeStyle = color;
   let canvas = ctx.canvas;
+  const dataArray = analysisData ? analysisData() : analyser && getAnalyzerData('time', id);
 
-  if (!analyser) {
+  if (!dataArray) {
     // if analyser is undefined, draw straight line
     // it may be undefined when no sound has been played yet
     ctx.beginPath();
@@ -443,11 +445,10 @@ function drawTimeScope(
     ctx.stroke();
     return;
   }
-  const dataArray = getAnalyzerData('time', id);
 
   ctx.beginPath();
 
-  const bufferSize = analyser.frequencyBinCount;
+  const bufferSize = dataArray.length;
   let triggerIndex = align
     ? Array.from(dataArray).findIndex((v, i, arr) => i && arr[i - 1] > -trigger && v <= -trigger)
     : 0;
@@ -471,9 +472,10 @@ function drawTimeScope(
 
 function drawFrequencyScope(
   analyser,
-  { color = 'white', scale = 0.25, pos = 0.75, lean = 0.5, min = -150, max = 0, ctx = getDrawContext(), id = 1 } = {},
+  { color = 'white', scale = 0.25, pos = 0.75, lean = 0.5, min = -150, max = 0, ctx = getDrawContext(), id = 1, analysisData } = {},
 ) {
-  if (!analyser) {
+  const dataArray = analysisData ? analysisData() : analyser && getAnalyzerData('frequency', id);
+  if (!dataArray) {
     ctx.beginPath();
     let y = pos * canvas.height;
     ctx.moveTo(0, y);
@@ -481,11 +483,10 @@ function drawFrequencyScope(
     ctx.stroke();
     return;
   }
-  const dataArray = getAnalyzerData('frequency', id);
   const canvas = ctx.canvas;
 
   ctx.fillStyle = color;
-  const bufferSize = analyser.frequencyBinCount;
+  const bufferSize = dataArray.length;
   const sliceWidth = (canvas.width * 1.0) / bufferSize;
 
   let x = 0;
@@ -529,7 +530,7 @@ Pattern.prototype.fscope = function (config = {}) {
   return this.analyze(id).draw(
     () => {
       clearScreen(config.smear, '0,0,0', config.ctx);
-      analysers[id] && drawFrequencyScope(analysers[id], config);
+      if (analysers[id] || config.analysisData) drawFrequencyScope(analysers[id], config);
     },
     { id },
   );
@@ -586,21 +587,21 @@ const lastFrames = new Map();
 
 function drawSpectrum(
   analyser,
-  { thickness = 3, speed = 1, min = -80, max = 0, ctx = getDrawContext(), id = 1, color } = {},
+  { thickness = 3, speed = 1, min = -80, max = 0, ctx = getDrawContext(), id = 1, color, analysisData } = {},
 ) {
   ctx.lineWidth = thickness;
   ctx.strokeStyle = color;
 
-  if (!analyser) {
+  const dataArray = analysisData ? analysisData() : analyser && getAnalyzerData('frequency', id);
+  if (!dataArray) {
     // if analyser is undefined, draw straight line
     // it may be undefined when no sound has been played yet
     return;
   }
   const scrollSize = speed;
-  const dataArray = getAnalyzerData('frequency', id);
   const canvas = ctx.canvas;
   ctx.fillStyle = color;
-  const bufferSize = analyser.frequencyBinCount;
+  const bufferSize = dataArray.length;
   let imageData = lastFrames.get(id) || ctx.getImageData(0, 0, canvas.width, canvas.height);
   lastFrames.set(id, imageData);
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);

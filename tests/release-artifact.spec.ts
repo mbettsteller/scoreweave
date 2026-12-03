@@ -106,6 +106,21 @@ test('the credits link serves the Loom font licenses', async ({ page, request })
   await expect(page.getByText('Backstage microphone artwork', { exact: false })).toHaveCount(0);
 });
 
+test('the credits page serves the bundled music dependency notices', async ({ page, request }) => {
+  await page.goto('/notices/index.html');
+  const link = page.getByRole('link', { name: 'Bundled music dependency notices' });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', 'bundled-music-dependencies.txt');
+  const response = await request.get(new URL('bundled-music-dependencies.txt', page.url()).href);
+  await expect(response).toBeOK();
+  const notices = await response.text();
+  for (const credit of ['web-tree-sitter', 'tree-sitter-haskell', 'SoundFont2', 'Peggy', 'sfumato', 'chord-voicings']) {
+    expect(notices).toContain(credit);
+  }
+  expect(notices).toContain('Permission is hereby granted');
+  expect(notices).toContain('Permission to use, copy, modify, and/or distribute');
+});
+
 test('the release passes a fresh pinned upstream conformance run', async ({}, testInfo) => {
   test.skip(process.env.SCOREWEAVE_REQUIRE_CORPUS !== '1', 'Enabled for release verification.');
   test.setTimeout(420_000);

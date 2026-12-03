@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { pasteCode, shareLink } from './learning-editor-clipboard';
 import { gotoLearningEditor, openLearningEditor } from './navigation';
 
+const codeKey = 'scoreweave.learning-editor.code';
 const evaluatingKey = 'scoreweave.learning-editor.evaluating';
 const recoveryNotice = /code stopped the page last time|code hat die seite beim letzten mal angehalten/i;
 
@@ -45,15 +46,66 @@ $: note("a4").s("sine")`;
 
 test('opens a saved endless loop in recovery without running it', async ({ page }) => {
   const interrupted = 'while(true){}';
-  await page.addInitScript(({ evaluatingKey, interrupted }) => {
-    localStorage.setItem('scoreweave.learning-editor.code', interrupted);
+  await page.addInitScript(({ codeKey, evaluatingKey, interrupted }) => {
+    localStorage.setItem(codeKey, interrupted);
     sessionStorage.setItem(evaluatingKey, 'interrupted');
-  }, { evaluatingKey, interrupted });
+  }, { codeKey, evaluatingKey, interrupted });
 
   const editor = await gotoLearningEditor(page);
   await expect(editor.getByRole('textbox').locator('.cm-line')).toHaveText(interrupted);
   await expect(editor.getByRole('status').filter({ hasText: recoveryNotice })).toBeVisible();
   await expect(editor.getByRole('button', { name: /^(Play|Abspielen)$/ })).toBeEnabled();
+});
+
+test('opens an interrupted share link without running its code until Play', async ({ page }) => {
+  const loop = 'while(true){}';
+  type Invocation = { code: string | null; mark: string | null };
+  await page.addInitScript(({ codeKey, evaluatingKey }) => {
+    const invocations: Invocation[] = [];
+    Reflect.set(globalThis, '__scoreweaveLoopInvocations', invocations);
+
+    const abort = () => {
+      invocations.push({ code: localStorage.getItem(codeKey), mark: sessionStorage.getItem(evaluatingKey) });
+      throw new Error('Loop execution intercepted by the test.');
+    };
+    // Replace the compiled loop so the test observes invocation without running it.
+    const intercept = (args: unknown[]) =>
+      /\bwhile\s*\(\s*true\s*\)\s*\{\s*\}/.test(String(args.at(-1))) ? abort : undefined;
+    globalThis.Function = new Proxy(Function, {
+      apply: (compile, receiver, args) => intercept(args) ?? Reflect.apply(compile, receiver, args),
+      construct: (compile, args, newTarget) => intercept(args) ?? Reflect.construct(compile, args, newTarget),
+    });
+  }, { codeKey, evaluatingKey });
+
+  const invocations = (): Promise<Invocation[]> =>
+    page.evaluate(() => Reflect.get(globalThis, '__scoreweaveLoopInvocations'));
+  const editor = await gotoLearningEditor(page);
+  const textbox = editor.getByRole('textbox');
+  await pasteCode(textbox, shareLink(loop));
+  await expect(textbox.locator('.cm-line')).toHaveText(loop);
+  await expect.poll(async () => (await invocations())[0]).toEqual({ code: loop, mark: expect.any(String) });
+
+  // Simulate the tab retaining a mark after a freeze. The controlled throw cleared the real mark.
+  const interruptedMark = 'interrupted';
+  await page.evaluate(({ evaluatingKey, interruptedMark }) => {
+    sessionStorage.setItem(evaluatingKey, interruptedMark);
+  }, { evaluatingKey, interruptedMark });
+  await page.reload();
+
+  const recovered = await openLearningEditor(page);
+  const notice = recovered.getByRole('status').filter({ hasText: recoveryNotice });
+  const play = recovered.getByRole('button', { name: /^(Play|Abspielen)$/ });
+  await expect(recovered.getByRole('textbox').locator('.cm-line')).toHaveText(loop);
+  await expect(notice).toBeVisible();
+  await expect(play).toBeEnabled();
+  expect(await invocations()).toEqual([]);
+  expect(await page.evaluate(key => sessionStorage.getItem(key), evaluatingKey)).toBe(interruptedMark);
+
+  await play.click();
+  await expect.poll(async () => (await invocations())[0]).toEqual({ code: loop, mark: expect.any(String) });
+  expect((await invocations())[0].mark).not.toBe(interruptedMark);
+  await expect(notice).toBeHidden();
+  expect(await page.evaluate(key => sessionStorage.getItem(key), evaluatingKey)).toBeNull();
 });
 
 test('reloads normally during sample loading and guards the learner continuation', async ({ page }) => {

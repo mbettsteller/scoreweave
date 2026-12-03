@@ -1,4 +1,5 @@
 import { Pattern, type Hap } from '@strudel/core';
+import { readAudibleVisualAnalysis } from './visual-analysis';
 import type { VisualSource } from './visual-sources';
 import './visual-view.css';
 
@@ -30,7 +31,10 @@ function size(value: unknown, fallback: number, limit: number) {
 
 // The pinned renderers normally register their own animation loops. Capture their paint
 // callbacks here so only the editor's output clock advances them.
-function preparePainter(source: VisualSource, ctx: CanvasRenderingContext2D | undefined, log: HTMLElement | undefined, diameter: number) {
+function preparePainter(
+  source: VisualSource, ctx: CanvasRenderingContext2D | undefined, log: HTMLElement | undefined, diameter: number,
+  analysisData?: () => Float32Array | undefined,
+) {
   let paint: Paint | undefined;
   let lookbehind = 2;
   let lookahead = 2;
@@ -52,7 +56,7 @@ function preparePainter(source: VisualSource, ctx: CanvasRenderingContext2D | un
       return receiver;
     },
   };
-  const options: Record<string, unknown> = { ...source.options, ctx, el: log, id: source.analysisId ?? source.id };
+  const options: Record<string, unknown> = { ...source.options, ctx, el: log, id: source.analysisId ?? source.id, analysisData };
   if (source.kind === 'scope' || source.kind === 'tscope') {
     Object.assign(options, { pos: source.options.pos ?? 0.5, scale: source.options.scale ?? 1 });
   }
@@ -88,7 +92,11 @@ export function drawLearningVisual(element: HTMLElement, source: VisualSource, l
 
   const canvas = surface instanceof HTMLCanvasElement ? surface : undefined;
   const ctx = canvas?.getContext('2d', { willReadFrequently: source.kind === 'spectrum' }) ?? undefined;
-  const { paint, lookbehind, lookahead } = preparePainter(source, ctx, isPrint ? surface : undefined, Math.min(width, height));
+  let analysisFrame: Float32Array | undefined;
+  const { paint, lookbehind, lookahead } = preparePainter(
+    source, ctx, isPrint ? surface : undefined, Math.min(width, height),
+    source.analysisId ? () => analysisFrame : undefined,
+  );
   // Upstream event painters filter haps by their drawing ID.
   const pattern = source.pattern.tag(source.analysisId ?? source.id);
   let lastCycle: number | undefined;
@@ -118,6 +126,11 @@ export function drawLearningVisual(element: HTMLElement, source: VisualSource, l
         canvas.width = availableWidth;
         canvas.height = height;
         force = true;
+      }
+      if (source.analysisId) {
+        const nextFrame = cycle === undefined ? undefined : readAudibleVisualAnalysis(source);
+        if (!force && nextFrame === analysisFrame) return;
+        analysisFrame = nextFrame;
       }
       if (cycle === undefined && previous === undefined && !force && windowStart >= 0) return;
       const time = cycle ?? 0;

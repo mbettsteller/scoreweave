@@ -1,5 +1,5 @@
 import '../core/index.mjs';
-import '../chunks/spectrum-D8W_xYL4.mjs';
+import '../chunks/spectrum-DbcS84fs.mjs';
 import { r as registerSound, a5 as getADSRValues, ax as getAudioContext, a1 as getParamADSR, ab as getVibratoOscillator, aa as getPitchEnvelope, aj as onceEnded, ak as releaseAudioNode } from '../chunks/dspworklet-CtS_rPTl.mjs';
 import { noteToMidi, getSoundIndex, freqToMidi, Pattern, getPlayableNoteValue } from '../pattern/index.mjs';
 

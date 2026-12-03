@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import { createServer } from 'node:http';
+import { basename, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { pcmWav } from '../src/wav';
+import { firstVisitKey } from './first-visit';
 import { openLearningEditor } from './navigation';
+import { observeOutput } from './web-audio';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -37,20 +41,6 @@ function sampleFixture() {
     },
     async remove() { await rm(file, { force: true }); },
   };
-}
-
-async function renderSound(page: Page, path: string) {
-  return page.evaluate(async path => {
-    const response = await fetch(path, { headers: { Accept: 'audio/wav' } });
-    if (!response.ok) return { status: response.status, peak: 0 };
-    const audio = new OfflineAudioContext(1, 256, 8000);
-    const source = audio.createBufferSource();
-    source.buffer = await audio.decodeAudioData(await response.arrayBuffer());
-    source.connect(audio.destination);
-    source.start();
-    const output = await audio.startRendering();
-    return { status: response.status, peak: Math.max(...output.getChannelData(0)) };
-  }, path);
 }
 
 async function fetchSound(page: Page, path: string, { range, cutNetwork = false }: { range?: string; cutNetwork?: boolean } = {}) {
@@ -100,34 +90,95 @@ ${worker}`);
   },
 });
 
+async function serveOfflineSound() {
+  const dist = fileURLToPath(new URL('../dist/', import.meta.url));
+  const soundMap = '/sounds/raw.githubusercontent.com/scoreweave-test/offline-fixture/main';
+  const mapPath = `${soundMap}/strudel.json`;
+  const samplePath = `${soundMap}/probe.wav`;
+  const frequency = 660;
+  const sampleRate = 44_100;
+  const frames = Float32Array.from({ length: sampleRate / 4 }, (_, index) =>
+    0.3 * Math.sin(2 * Math.PI * frequency * index / sampleRate));
+  const wav = Buffer.from(await pcmWav(frames, sampleRate).arrayBuffer());
+  const contentTypes: Record<string, string> = {
+    '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json',
+    '.wav': 'audio/wav', '.woff2': 'font/woff2',
+  };
+  const server = createServer(async (request, response) => {
+    const path = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
+    response.setHeader('Cache-Control', 'no-store');
+    const file = path === '/' ? 'index.html' : path.slice(1);
+    response.setHeader('Content-Type', contentTypes[extname(file)] ?? 'application/octet-stream');
+    try {
+      if (path === mapPath) response.end(JSON.stringify({ offline_probe: 'probe.wav' }));
+      else if (path === samplePath) response.end(wav);
+      else response.end(await readFile(join(dist, file)));
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await once(server.listen(0, '127.0.0.1'), 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('Expected a loopback HTTP listener.');
+
+  function disconnect() {
+    return new Promise<void>(resolve => {
+      if (!server.listening) return resolve();
+      server.close(() => resolve());
+      server.closeAllConnections();
+    });
+  }
+  return { origin: `http://127.0.0.1:${address.port}`, frequency, mapPath, samplePath, disconnect };
+}
+
 test.describe('same-origin sound route', () => {
   test.skip(Boolean(process.env.SCOREWEAVE_BASE_URL), 'Uses temporary sound fixtures served by local Vite preview.');
 
-  test('renders a sound played online after a reload with the network cut', async ({ context, page, baseURL }) => {
-    const fixture = sampleFixture();
+  test('plays a routed sound from the service worker through the editor after an offline reload', async ({ context, page }) => {
+    await observeOutput(page);
+    await page.addInitScript(key => localStorage.setItem(key, '1'), firstVisitKey);
     const outsideRequests: string[] = [];
-    context.on('request', request => {
-      const url = new URL(request.url());
-      if (/^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL!).origin) outsideRequests.push(url.href);
+    await context.route(/^https:\/\//, route => {
+      outsideRequests.push(route.request().url());
+      return route.abort();
     });
-    try {
-      await fixture.write();
-      await page.goto('/');
-      await waitForController(page);
-      const online = await renderSound(page, `${fixture.path}?variant=played`);
-      expect(online.status).toBe(200);
-      expect(online.peak).toBeGreaterThan(0.20);
+    const { origin, frequency, mapPath, samplePath, disconnect } = await serveOfflineSound();
+    const code = ['setcpm(120)', "await samples('github:scoreweave-test/offline-fixture')", '$: s("offline_probe*2")'];
+    const play = /^(Play|Abspielen)$/;
+    const expectTone = () => expect.poll(() => page.evaluate(() => window.outputPitch!(-50)), {
+      intervals: [20, 40], timeout: 8000,
+    }).toBeCloseTo(frequency, -1);
 
-      await fixture.remove();
-      expect(await renderSound(page, `${fixture.path}?variant=played`)).toEqual(online);
-      await context.setOffline(true);
+    try {
+      await page.goto(origin);
+      await waitForController(page);
+      const onlineEditor = await openLearningEditor(page);
+      await onlineEditor.getByRole('textbox').press('Control+a');
+      await page.keyboard.insertText(code.join('\n'));
+      await onlineEditor.getByRole('button', { name: play }).click();
+      await expectTone();
+      await onlineEditor.getByRole('button', { name: /^(Stop|Stopp)$/ }).click();
+      await expect.poll(() => page.evaluate(async paths => {
+        const responses = await Promise.all(paths.map(path => caches.match(path)));
+        return responses.every(response => response?.ok);
+      }, [mapPath, samplePath])).toBe(true);
+
+      // Stop the actual listener so navigation and worker fetches lose the network on every engine.
+      await disconnect();
       await page.reload();
-      const offlineReply = page.waitForResponse(response => response.url().endsWith(`${fixture.path}?variant=played`));
-      expect(await renderSound(page, `${fixture.path}?variant=played`)).toEqual(online);
-      expect((await offlineReply).fromServiceWorker()).toBe(true);
+      await waitForController(page);
+      const offlineEditor = await openLearningEditor(page);
+      await expect(offlineEditor.locator('.cm-line')).toHaveText(code);
+      const [offlineReply] = await Promise.all([
+        page.waitForResponse(response => response.url() === new URL(samplePath, origin).href),
+        offlineEditor.getByRole('button', { name: play }).click(),
+      ]);
+      expect(offlineReply.status()).toBe(200);
+      expect(offlineReply.fromServiceWorker()).toBe(true);
+      await expectTone();
       expect(outsideRequests).toEqual([]);
     } finally {
-      await fixture.remove();
+      await disconnect();
     }
   });
 

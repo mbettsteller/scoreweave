@@ -68,6 +68,30 @@ try {
   if (scheduledTime !== undefined) {
     return superdough(hap2value(hap), scheduledTime, cps, scheduledCps, hap.whole?.begin.valueOf());
   }`);
+  // The editor can supply a historical analyser frame selected by its output clock.
+  const scopeFile = 'packages/webaudio/scope.mjs';
+  replace(scopeFile, '    trigger = 0,', '    trigger = 0,\n    analysisData,');
+  replace(scopeFile, '  let canvas = ctx.canvas;\n\n  if (!analyser) {', `  let canvas = ctx.canvas;
+  const dataArray = analysisData ? analysisData() : analyser && getAnalyzerData('time', id);
+
+  if (!dataArray) {`);
+  replace(scopeFile, "  const dataArray = getAnalyzerData('time', id);\n", '');
+  replace(scopeFile, '  const bufferSize = analyser.frequencyBinCount;\n  let triggerIndex',
+    '  const bufferSize = dataArray.length;\n  let triggerIndex');
+  replace(scopeFile, "max = 0, ctx = getDrawContext(), id = 1 } = {},", 'max = 0, ctx = getDrawContext(), id = 1, analysisData } = {},');
+  replace(scopeFile, '  if (!analyser) {\n    ctx.beginPath();', `  const dataArray = analysisData ? analysisData() : analyser && getAnalyzerData('frequency', id);
+  if (!dataArray) {
+    ctx.beginPath();`);
+  replace(scopeFile, "  const dataArray = getAnalyzerData('frequency', id);\n", '');
+  replace(scopeFile, '  const bufferSize = analyser.frequencyBinCount;', '  const bufferSize = dataArray.length;');
+  replace(scopeFile, '      analysers[id] && drawFrequencyScope(analysers[id], config);',
+    '      if (analysers[id] || config.analysisData) drawFrequencyScope(analysers[id], config);');
+  const spectrumFile = 'packages/webaudio/spectrum.mjs';
+  replace(spectrumFile, 'ctx = getDrawContext(), id = 1, color } = {},', 'ctx = getDrawContext(), id = 1, color, analysisData } = {},');
+  replace(spectrumFile, '  if (!analyser) {', `  const dataArray = analysisData ? analysisData() : analyser && getAnalyzerData('frequency', id);
+  if (!dataArray) {`);
+  replace(spectrumFile, "  const dataArray = getAnalyzerData('frequency', id);\n", '');
+  replace(spectrumFile, '  const bufferSize = analyser.frequencyBinCount;', '  const bufferSize = dataArray.length;');
   // WebKit can decode a padded soundfont WAV to an empty buffer. Pass the exact decoded bytes.
   replace('packages/soundfonts/fontloader.mjs', `const datalen = zone.file.length;
       const arraybuffer = new ArrayBuffer(datalen);

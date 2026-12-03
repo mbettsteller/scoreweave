@@ -1,24 +1,25 @@
 # Third-party notices
 
-ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The ScoreWeave lockfile records npm dependencies and the local Strudel package paths. Bundled Strudel dependencies are resolved by the pinned upstream lockfile.
+ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The [ScoreWeave lockfile](package-lock.json) records packages installed by ScoreWeave and the local paths to its Strudel bundles. The [pinned Strudel lockfile](https://codeberg.org/uzu/strudel/src/commit/1686ff877c4090b93497c9cef9c0a639e2035bf7/pnpm-lock.yaml) records the registry versions used to rebuild those bundles. The rebuild's rendered modules identify the packages that contribute code and WebAssembly. Both lockfiles also include packages used during development and build time.
 
 | Runtime dependency | License and upstream notices |
 | --- | --- |
 | Vendored Strudel music packages and SuperDough | AGPL-3.0-or-later, © Strudel contributors. [Pin and rebuild instructions](vendor/strudel/README.md), [license](vendor/strudel/LICENSE), [pinned corresponding source](https://codeberg.org/uzu/strudel/src/commit/1686ff877c4090b93497c9cef9c0a639e2035bf7) |
-| `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`, `@tonaljs/*` | MIT. Exact versions are in the lockfile. [Distributed learning editor dependency notices](public/notices/learning-editor-dependencies.txt) |
-| `chord-voicings` 0.0.1, `webmidi` | ISC and Apache-2.0 respectively. [Distributed learning editor dependency notices](public/notices/learning-editor-dependencies.txt) |
+| `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `style-mod`, `w3c-keyname`, vendored `@tonaljs/*` | MIT. [Distributed learning editor dependency notices](public/notices/learning-editor-dependencies.txt) |
 | `vexflow` 5.11.0 | MIT, © 2023–2026 VexFlow contributors and © 2010–2022 Mohit Muthanna Cheppudira. See `LICENSE` and `AUTHORS.md`. [VexFlow source](https://github.com/vexflow/vexflow) |
-| `fraction.js` 5.3.4 and 5.2.1, `nanostores` 0.11.3 | MIT. See each package's `LICENSE`. |
-| `web-tree-sitter` 0.24.7, `tree-sitter-haskell` 0.23.1, `soundfont2` 0.4.0 and 0.5.0 | MIT. See each package's `LICENSE`. |
-| `sfumato` 0.1.2 | ISC. [Source](https://github.com/felixroos/sfumato) |
+| `fraction.js` 5.2.1, `nanostores` 0.11.3 | MIT. [Distributed Fraction.js notices](public/notices/Fraction.txt), [distributed Nano Stores notice](public/notices/Nanostores.txt) |
+| `web-tree-sitter` 0.24.7, `tree-sitter-haskell` 0.23.1, `soundfont2` 0.4.0, Peggy 4.2.0 parser runtime | MIT. [Distributed bundled music dependency notices](public/notices/bundled-music-dependencies.txt) |
+| `sfumato` 0.1.2, `chord-voicings` 0.0.1 | ISC, as declared by the respective packages. The distributed notice includes their author attribution and the standard ISC text. [Distributed bundled music dependency notices](public/notices/bundled-music-dependencies.txt) |
 | `@kabelsalat/core` 0.4.0, `@kabelsalat/lib` 0.4.1, `dough-synth` 0.4.1 | AGPL-3.0-or-later. See each package's `LICENSE`. [Kabelsalat source](https://github.com/felixroos/kabelsalat), [Dough source](https://www.npmjs.com/package/dough-synth/v/0.4.1) |
 | `structured-clone-es` 1.0.0 | ISC. See `LICENSE.md` and VexFlow's `licenses/structured-clone-es.md`. |
-| `acorn` 8.19.0, `estree-walker` 3.0.3 | MIT. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
-| `escodegen` 2.1.0, `esprima` 4.0.1, `estraverse` 5.3.0, `esutils` 2.0.3 | BSD-2-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
+| `acorn` 8.19.0 (ScoreWeave) and 8.14.0 (Strudel), `estree-walker` 3.0.3 | MIT. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
+| `escodegen` 2.1.0, `estraverse` 5.3.0, `esutils` 2.0.3 | BSD-2-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `source-map` 0.6.1 | BSD-3-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `eslint-scope` 8.4.0, `esrecurse` 4.3.0 | BSD-2-Clause. [Distributed learning-code analysis notices](public/notices/learning-code-analysis.txt) |
 
 The build uses Kabelsalat's graph compiler with Strudel's generic audio worklet. ScoreWeave supplies its own player and scheduling.
+
+Strudel's SoundFont playback bundles `soundfont2` 0.4.0 through `sfumato`. The upstream SoundFont package also declares 0.5.0, which has the same MIT notice. ScoreWeave installs Fraction.js 5.3.4 for TypeScript declarations. The browser uses the 5.2.1 implementation bundled by Strudel.
 
 ## Learning Editor reference
 

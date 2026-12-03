@@ -70,8 +70,14 @@ const take = /^(Take it|Übernehmen)$/;
 const preview = /^Play | abspielen$/;
 const transpose = /^(Transposition|Transponieren)$/;
 
-test('learning-editor transposition temporarily replaces the melody, marks its changed number and undoes in one step', async ({ context, page }) => {
+test('learning-editor transposition temporarily replaces the melody, marks its changed number and undoes in one step', async ({ baseURL, context, page }) => {
   await observeOutput(page);
+  const origin = new URL(baseURL!).origin;
+  const outsideRequests: string[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (/^https?:$/.test(url.protocol) && url.origin !== origin) outsideRequests.push(url.href);
+  });
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const melody = '$: note("b4").s("sine").gain(0.35).transpose(-2)._staff()';
@@ -79,8 +85,6 @@ test('learning-editor transposition temporarily replaces the melody, marks its c
   await page.keyboard.insertText(['setcpm(120)', melody, '$: note("a3").s("sine").gain(0.15)'].join('\n'));
   const playButton = editor.getByRole('button', { name: play, exact: true });
   await expect(playButton).toBeEnabled();
-  const requests: string[] = [];
-  page.on('request', request => requests.push(request.url()));
   await context.route('**/*', route => route.abort());
   await context.setOffline(true);
   await playButton.click();
@@ -111,7 +115,7 @@ test('learning-editor transposition temporarily replaces the melody, marks its c
   await expect(source.locator('.learning-suggestion-change')).toHaveCount(0);
   await expect.poll(() => level(440), { intervals: [20, 40] }).toBeGreaterThan(-40);
   await editor.getByRole('button', { name: stop }).click();
-  expect(requests).toEqual([]);
+  expect(outsideRequests).toEqual([]);
 });
 
 const hats = /^Hi-Hats$/;

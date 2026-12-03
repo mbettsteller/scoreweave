@@ -5,6 +5,7 @@ import { queryLearningEvents } from '../staff-band/learning-query';
 import { evaluateLearningCode, type LearningEvaluation, type LearningLine } from '../staff-band/strudel';
 import { createEditorAudioGroup, type EditorSoundStatus } from './audio-output';
 import { prepareEditorSounds } from './sounds';
+import { createVisualAnalysis } from './visual-analysis';
 import { highlightedLocations, type HighlightedLocation } from './visual-sources';
 
 const lookAhead = 0.13;
@@ -212,6 +213,7 @@ export function createEditorPlayer(
     }
 
     const readOutputTime = createOutputClock(context);
+    const visualAnalysis = createVisualAnalysis(context);
     readCycle = () => {
       const now = readOutputTime();
       if (now === undefined) return opening.cycle;
@@ -223,6 +225,11 @@ export function createEditorPlayer(
       return cycleAt(revision, now);
     };
     function followOutput() {
+      const renderTime = context.currentTime;
+      if (renderTime >= start) {
+        const { result, audition } = revisions[revisionIndexAt(renderTime)];
+        visualAnalysis.sample((audition ?? result).visuals, renderTime);
+      }
       const now = readOutputTime();
       if (timed && now !== undefined && now >= handoverTime) {
         if (now >= end) {
@@ -244,6 +251,7 @@ export function createEditorPlayer(
         while (revisions[1]?.time <= now) revisions.shift();
         const revision = revisions[0];
         const cycle = cycleAt(revision, now);
+        visualAnalysis.publish(revision.result.visuals, now);
         let locations: EditorOutput['locations'] = [];
         try {
           locations = revision.result.patterns.flatMap(({ pattern }) =>
