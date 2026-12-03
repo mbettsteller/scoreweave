@@ -2,13 +2,16 @@ import { ensureSyntaxTree, syntaxTree } from '@codemirror/language';
 import { type EditorState, StateEffect, StateField } from '@codemirror/state';
 import { EditorView, keymap, showTooltip, tooltips, type Tooltip } from '@codemirror/view';
 import { learningMethodNames } from '../staff-band/learning-expressions';
-import { beginnerFunctions, beginnerHelp } from './beginner-help';
+import { learningReplNames } from '../staff-band/learning-repl';
+import { learningScope } from '../staff-band/learning-scope';
+import { beginnerFunctions } from './beginner-help';
+import { functionHelpSources } from './help-content';
 import { offeredEditorSounds, registeredEditorSoundNames } from './sound-names';
 import { editorSoundExample } from './sounds';
 import './autocomplete.css';
 
-type Completion = { name: string; description?: string; example?: string };
-type Match = { from: number; to: number; suffix: string; prefix: string; kind: 'function' | 'sound' };
+type Completion = { name: string; description?: string; example?: string; language?: 'en' };
+type Match = { from: number; to: number; suffix: string; prefix: string; kind: 'standalone' | 'method' | 'sound' };
 type Options = { language: string; label: string; play: string; preview: (example: string) => void };
 
 function matchCompletion(state: EditorState): Match | undefined {
@@ -33,20 +36,30 @@ function matchCompletion(state: EditorState): Match | undefined {
     const suffix = needsQuote ? args.getChild(')') ? '"' : '")' : '';
     return { kind: 'sound', from: pos - prefix.length, to, suffix, prefix };
   }
-  if (token.parent?.name !== 'MemberExpression') return;
-  if (token.name !== '.' && token.name !== 'PropertyName') return;
-  const from = token.name === '.' ? token.to : token.from;
-  const next = token.nextSibling;
-  const to = token.name === '.' && next?.name === 'PropertyName' && next.from === from ? next.to : token.to;
+  const kind = token.name === 'VariableName' ? 'standalone' : 'method';
+  let { from, to } = token;
+  if (kind === 'method') {
+    if (token.parent?.name !== 'MemberExpression') return;
+    if (token.name !== '.' && token.name !== 'PropertyName') return;
+    if (token.name === '.') {
+      from = token.to;
+      const property = token.nextSibling;
+      if (property?.name === 'PropertyName' && property.from === from) to = property.to;
+    }
+  }
   const suffix = /^\s*\(/.test(state.sliceDoc(to)) ? '' : '()';
-  return { kind: 'function', from, to, prefix: state.sliceDoc(from, pos), suffix };
+  return { kind, from, to, prefix: state.sliceDoc(from, pos), suffix };
 }
 
-function getOptions(language: string) {
-  const available = learningMethodNames();
-  const beginner = Object.keys(beginnerFunctions).filter(name => available.includes(name));
-  const order = [...beginner, ...available.filter(name => !beginner.includes(name)).sort()];
-  return order.map(name => ({ name, ...beginnerHelp(name, language) }));
+function functionOptions(names: readonly string[], language: string): Completion[] {
+  const available = new Set(names);
+  const preferred = Object.keys(beginnerFunctions).filter(name => available.delete(name));
+  const order = [...preferred, ...[...available].sort()];
+  return order.map(name => {
+    const { beginner, reference } = functionHelpSources(name, language);
+    if (beginner) return { name, description: beginner.description, example: beginner.example };
+    return { name, description: reference?.description, language: 'en' };
+  });
 }
 
 function matchingSounds(prefix: string): Completion[] {
@@ -58,7 +71,11 @@ function matchingSounds(prefix: string): Completion[] {
 export const dismissCompletion = StateEffect.define<null>();
 
 export function codeAutocomplete(options: Options) {
-  const choices = getOptions(options.language);
+  const scopedFunctions = Object.entries(learningScope()).filter(([, value]) => typeof value === 'function').map(([name]) => name);
+  const choices = {
+    standalone: functionOptions([...scopedFunctions, ...learningReplNames, 'slider'], options.language),
+    method: functionOptions(learningMethodNames(), options.language),
+  };
   const focus = StateEffect.define<boolean>();
   const move = StateEffect.define<number>();
   type Menu = { match: Match; items: readonly Completion[] };
@@ -83,7 +100,7 @@ export function codeAutocomplete(options: Options) {
       const prefix = match?.prefix.toLowerCase() ?? '';
       const items = match && (match.kind === 'sound'
         ? matchingSounds(prefix)
-        : choices.filter(option => option.name.toLowerCase().startsWith(prefix)));
+        : choices[match.kind].filter(option => option.name.toLowerCase().startsWith(prefix)));
       return { focused, selected: -1, menu: match && items?.length ? { match, items } : undefined };
     },
   });
@@ -146,6 +163,7 @@ export function codeAutocomplete(options: Options) {
             apply.append(name);
             if (option.description) {
               const explanation = document.createElement('span');
+              if (option.language) explanation.lang = option.language;
               explanation.textContent = option.description.replaceAll('`', '');
               apply.append(explanation);
             }

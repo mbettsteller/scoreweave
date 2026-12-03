@@ -4,6 +4,7 @@ import type { en } from '../locales/en';
 import { readPitch } from '../staff-band/reading';
 import { beginnerFunctions, beginnerHelp } from './beginner-help';
 import { editorSoundExample } from './sounds';
+import { visualMethodNames } from './visual-sources';
 
 type HelpKind = 'function' | 'sound' | 'note';
 export type HelpWord = { kind: HelpKind; name: string };
@@ -26,6 +27,10 @@ const relatedSounds = {
 } satisfies Record<keyof HelpLabels['sounds'], readonly HelpWord[]>;
 
 const referenceByName = new Map(reference.flatMap(entry => entry.names.map(name => [name, entry] as const)));
+const referenceAliases = new Map([
+  ['setCpm', 'setcpm'],
+  ...visualMethodNames.filter(name => name.startsWith('_')).map(name => [name, name.slice(1)] as const),
+]);
 
 const referenceAlternatives = new Map(reference.map(entry => {
   const category = entry.categories.find(category => category !== 'superdough') ?? entry.categories[0];
@@ -35,11 +40,16 @@ const referenceAlternatives = new Map(reference.map(entry => {
   return [entry, functions(...(names.length ? names : ['s', 'note'].filter(name => name !== entry.name)))] as const;
 }));
 
+export function functionHelpSources(name: string, language: string) {
+  const reference = referenceByName.get(name) ?? referenceByName.get(referenceAliases.get(name) ?? '');
+  const beginner = beginnerHelp(name, language) ?? beginnerHelp(reference?.name ?? '', language);
+  return { beginner, reference };
+}
+
 export function helpForWord(word: HelpWord, language: string, labels: HelpLabels): HelpEntry | undefined {
   if (word.kind === 'function') {
-    const reference = referenceByName.get(word.name);
-    const entry = beginnerHelp(word.name, language) ?? beginnerHelp(reference?.name ?? '', language);
-    if (entry) return { ...word, ...entry, example: reference?.preview ?? entry.example, alternatives: functions(...entry.alternatives) };
+    const { beginner, reference } = functionHelpSources(word.name, language);
+    if (beginner) return { ...word, ...beginner, example: reference?.preview ?? beginner.example, alternatives: functions(...beginner.alternatives) };
     if (reference) return {
       ...word,
       description: reference.description,

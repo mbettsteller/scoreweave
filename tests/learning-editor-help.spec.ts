@@ -33,11 +33,55 @@ test('completes smooth and shows its pinned reference help', async ({ page }) =>
   await source.press('Control+a');
   await page.keyboard.insertText('$: "0 2".smoot');
   const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
-  await menu.getByRole('button', { name: 'smooth', exact: true }).click();
+  const choice = menu.getByRole('button', { name: /^smooth\b/ });
+  await expect(choice).toContainText(/continuous signal/i);
+  await choice.click();
   await expect(source).toContainText('.smooth()');
   await editor.getByRole('heading', { name: 'Code', exact: true }).click();
   await openWord(page, source.getByText('smooth', { exact: true }));
   await expect(editor.getByRole('region', { name: /^(Help|Hilfe) smooth$/ })).toContainText(/continuous signal/i);
+});
+
+test('completes standalone samples and shows its Strudel reference help', async ({ page }) => {
+  const editor = await gotoLearningEditor(page);
+  const source = editor.getByRole('textbox');
+  const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
+  await source.press('Control+a');
+  await page.keyboard.insertText('await samp');
+
+  const choice = menu.getByRole('button', { name: /^samples\b/ });
+  await expect(choice).toContainText('Loads a collection of samples');
+  await choice.click();
+  await page.keyboard.insertText('{}');
+  await expect(source).toHaveText('await samples({})');
+
+  await editor.getByRole('heading', { name: 'Code', exact: true }).click();
+  await openWord(page, source.getByText('samples', { exact: true }));
+  const card = editor.getByRole('region', { name: /^(Help|Hilfe) samples$/ });
+  await expect(card).toContainText('Loads a collection of samples');
+  await expect(card.locator('p')).toHaveAttribute('lang', 'en');
+});
+
+test('leaves standalone functions out of method completion', async ({ page }) => {
+  const editor = await gotoLearningEditor(page);
+  const source = editor.getByRole('textbox');
+  const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
+  await source.press('Control+a');
+  await page.keyboard.insertText('s("bd").sam');
+
+  await expect(menu.getByRole('button', { name: /^samples\b/ })).toHaveCount(0);
+});
+
+test('shows reference help for the inline print function', async ({ page }) => {
+  const editor = await gotoLearningEditor(page);
+  const source = editor.getByRole('textbox');
+  await source.press('Control+a');
+  await page.keyboard.insertText('$: s("bd")._print()');
+  await editor.getByRole('heading', { name: 'Code', exact: true }).click();
+  await openWord(page, source.getByText('_print', { exact: true }));
+
+  const card = editor.getByRole('region', { name: /^(Help|Hilfe) _print$/ });
+  await expect(card).toContainText('scrollable widget inside the code');
 });
 
 test('explains a note with its localized name and an installed sound with its own preview', async ({ page }) => {
