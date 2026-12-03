@@ -212,6 +212,7 @@ export const en = {
     after: 'After',
     code: 'Strudel code',
     copyCode: 'Copy code',
+    openInCode: 'Open in code',
     codeCopied: 'Code copied.',
     copyCodeFailed: 'Select the code to copy it.',
     changedBeat: (beat: string) => `Changed beat: ${beat}`,
