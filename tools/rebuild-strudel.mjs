@@ -67,6 +67,13 @@ try {
   if (scheduledTime !== undefined) {
     return superdough(hap2value(hap), scheduledTime, cps, scheduledCps, hap.whole?.begin.valueOf());
   }`);
+  // WebKit can decode a padded soundfont WAV to an empty buffer. Pass the exact decoded bytes.
+  replace('packages/soundfonts/fontloader.mjs', `const datalen = zone.file.length;
+      const arraybuffer = new ArrayBuffer(datalen);
+      const view = new Uint8Array(arraybuffer);
+      const decoded = atob(zone.file);`, `const decoded = atob(zone.file);
+      const arraybuffer = new ArrayBuffer(decoded.length);
+      const view = new Uint8Array(arraybuffer);`);
   // Tidal needs a context for identifier lookup. Pass the same bindings as the
   // JavaScript evaluator and leave the REPL's global d1–d9 registration out.
   const tidalFile = 'packages/tidal/tidal.mjs';

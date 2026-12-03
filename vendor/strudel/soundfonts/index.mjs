@@ -1900,10 +1900,9 @@ async function getBuffer(zone, audioContext) {
     }
   } else {
     if (zone.file) {
-      const datalen = zone.file.length;
-      const arraybuffer = new ArrayBuffer(datalen);
-      const view = new Uint8Array(arraybuffer);
       const decoded = atob(zone.file);
+      const arraybuffer = new ArrayBuffer(decoded.length);
+      const view = new Uint8Array(arraybuffer);
       let b;
       for (let i = 0; i < decoded.length; i++) {
         b = decoded.charCodeAt(i);
