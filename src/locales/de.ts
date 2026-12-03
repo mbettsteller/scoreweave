@@ -244,6 +244,7 @@ export const de = {
     sounds: { bd: 'Bassdrum', sd: 'Snaredrum', hh: 'Hi-Hat', cp: 'Klatschen', '~': 'Pause' },
     melody: 'Melodie',
     exportCode: 'Code exportieren',
+    openInCode: 'In Code öffnen',
     exportSound: 'Klang exportieren',
     exportFailed: 'Der Klang konnte nicht exportiert werden. Versuche es erneut.',
     lines: [
