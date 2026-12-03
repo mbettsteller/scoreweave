@@ -14,3 +14,6 @@
 !tools/learning-editor/compile-reference.ts
 !tools/learning-editor/offline-examples.ts
 !tools/learning-editor/strudel-reference.json
+!vendor/
+!vendor/strudel/
+!vendor/strudel/**

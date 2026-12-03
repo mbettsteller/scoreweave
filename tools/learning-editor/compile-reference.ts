@@ -1,4 +1,4 @@
-import { getControlName } from '@strudel/core';
+import { getControlName, setDefaultJoin } from '@strudel/core';
 import { beginnerFunctions } from '../../src/learning-editor/beginner-help';
 import type { ReferenceEntry } from '../../src/learning-editor/reference-types';
 import { canPlayEditorSound, editorEventSound } from '../../src/learning-editor/sound-names';
@@ -29,6 +29,8 @@ function plainText(html: string) {
 }
 
 function canPreview(source: string) {
+  // Each reference example starts at the upstream default alignment.
+  setDefaultJoin('in');
   const result = evaluateLearningCode(source);
   if (!result.ok || !result.patterns.length) return false;
   try {

@@ -2,6 +2,7 @@ FROM docker.io/library/node:26-alpine AS build
 WORKDIR /app
 RUN npm install --global npm@12.2.3
 COPY package.json package-lock.json ./
+COPY vendor/strudel/ vendor/strudel/
 RUN npm ci
 COPY . .
 RUN npm run build

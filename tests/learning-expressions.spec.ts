@@ -56,21 +56,18 @@ test('offers getter-backed operators in method completion', () => {
   expect(learningMethodNames()).toEqual(expect.arrayContaining(['add', 'sub', 'mul', 'div', 'mod', 'pow', 'eq']));
 });
 
-test('keeps operator joins inside the pattern method allowlist', () => {
-  for (const source of [
-    'n("0 2".add.call(null, 3))',
-    'n("0 2".add.constructor(3))',
-    'n("0 2".add["out"](3))',
-    'n("0 2".firstCycleValues())',
-  ]) {
-    expect(evaluate(source), source).toMatchObject({ ok: false });
-  }
+test('supports normal JavaScript member access on an operator', () => {
+  const result = evaluate(`n("0 2".add['out'](3))`);
+  if (!result.ok) throw new Error(result.error.raw);
+  expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value)).toEqual([
+    { n: 3 }, { n: 5 },
+  ]);
 });
 
-test('bounds the number of events created by squeezing a pattern into each event', () => {
-  expect(evaluate('n("0*48".add.squeeze("3*48"))')).toMatchObject({
-    ok: false, error: { raw: 'This pattern asks for too many events per cycle.' },
-  });
+test('evaluates a squeeze above the former event density limit', () => {
+  const result = evaluate('n("0*48".add.squeeze("3*48"))');
+  if (!result.ok) throw new Error(result.error.raw);
+  expect(result.patterns[0].pattern.queryArc(0, 1)).toHaveLength(48 * 48);
 });
 
 test('plays the registered segment and ribbon aliases as methods and functions', () => {
@@ -83,16 +80,13 @@ test('plays the registered segment and ribbon aliases as methods and functions',
   }
 });
 
-test('applies timing limits through registered aliases', () => {
+test('evaluates registered aliases above the former timing limit', () => {
   for (const source of [
     'n(irand(6).seg(65))',
     'n(seg(65, irand(6)))',
     'note("c4").density(65)',
-    'note("c4").rib(0, 0)',
   ]) {
-    expect(evaluate(source), source).toMatchObject({ ok: false, error: {
-      raw: 'The timing or repetition factor is too large for the learning editor.',
-    } });
+    expect(evaluate(source), source).toMatchObject({ ok: true });
   }
 });
 

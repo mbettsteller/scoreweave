@@ -32,6 +32,8 @@ declare module '@strudel/core' {
   export const silence: Pattern;
   export const sine: Pattern, saw: Pattern, square: Pattern, tri: Pattern, perlin: Pattern;
   export const controls: Record<string, unknown>;
+  export const strudelScope: Record<string, unknown>;
+  export function setDefaultJoin(alignment: string): void;
   type PatternFunction = (...args: unknown[]) => Pattern;
   export const add: PatternFunction, arp: PatternFunction, beat: PatternFunction, chord: PatternFunction, chunk: PatternFunction,
     compress: PatternFunction, degrade: PatternFunction, degradeBy: PatternFunction, div: PatternFunction,
@@ -84,6 +86,8 @@ declare module '@strudel/mini' {
 }
 
 declare module '@strudel/transpiler' {
+  import type { AnyNode } from 'acorn';
+
   export interface Widget {
     to: number;
     index: number;
@@ -93,12 +97,33 @@ declare module '@strudel/transpiler' {
 
   export function getWidgetID(widget: Widget): string;
   export function registerWidgetType(type: string): void;
-  export function transpiler(source: string, options?: { id?: string; emitMiniLocations?: boolean; addReturn?: boolean }): {
+  interface Options {
+    id?: string;
+    emitMiniLocations?: boolean;
+    addReturn?: boolean;
+    statementMarker?: string;
+  }
+  export function registerTranspilerPlugin(plugin: {
+    walk(context: { options: Options }): {
+      enter(node: AnyNode): void;
+      leave(node: AnyNode): void;
+    } | undefined;
+  }): void;
+  export function transpiler(source: string, options?: Options): {
     output: string;
-    widgets: Widget[];
-    miniLocations: [number, number][];
+    widgets?: Widget[];
+    miniLocations?: [number, number][];
   };
 }
+
+declare module '@strudel/draw';
+declare module '@strudel/dough';
+declare module '@strudel/edo';
+declare module '@strudel/kabelsalat';
+declare module '@strudel/mondo';
+declare module '@strudel/soundfonts';
+declare module '@strudel/tidal';
+declare module '@strudel/xen';
 
 declare module '@strudel/webaudio' {
   import type { Hap } from '@strudel/core';

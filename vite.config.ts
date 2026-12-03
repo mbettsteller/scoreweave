@@ -5,36 +5,6 @@ import { build, defineConfig, type Plugin } from 'vite';
 
 import type { compileReference as CompileReference } from './tools/learning-editor/compile-reference';
 
-const kabelsalatSideEffects = {
-  test: /\/node_modules\/@kabelsalat\/web\/dist\/index\.mjs$/,
-  sideEffects: false,
-  external: false,
-};
-
-function namedWebAudioImports(): Plugin {
-  const webAudioEntry = /\/node_modules\/@strudel\/webaudio\/dist\/index\.mjs$/;
-  const namespaceImport = 'import * as Q from "@strudel/core";';
-  const bindings = 'const { Pattern: $e, logger: k, repl: je } = Q;';
-  const namedImport = 'import { Pattern as $e, logger as k, repl as je } from "@strudel/core";';
-
-  return {
-    name: 'strudel-webaudio-named-imports',
-    apply: 'build',
-    transform(code, id) {
-      if (!webAudioEntry.test(id)) return;
-      if (code.split(namespaceImport).length !== 2 || code.split(bindings).length !== 2) {
-        this.error('Expected the pinned Strudel WebAudio namespace import and destructuring exactly once.');
-      }
-      return { code: code.replace(namespaceImport, namedImport).replace(bindings, ''), map: null };
-    },
-    generateBundle() {
-      if (!Array.from(this.getModuleIds()).some(id => webAudioEntry.test(id))) {
-        this.error('The pinned Strudel WebAudio entry is missing from the build.');
-      }
-    },
-  };
-}
-
 function releaseJavaScriptInventory(): Plugin {
   return {
     name: 'release-javascript-inventory',
@@ -64,14 +34,13 @@ function learningEditorReference(): Plugin {
       if (id !== resolvedId) return;
       this.addWatchFile(source);
       this.addWatchFile(compiler);
-      // Bundle the same Strudel interpreter as the browser. The Node package entry for
-      // Kabelsalat is CommonJS, so the probe also uses the browser's ESM resolution.
+      // The reference runs in Node with the same pinned packages as the browser.
       const result = await build({
         configFile: false, publicDir: false, logLevel: 'silent',
         build: {
           write: false,
           lib: { entry: compiler, formats: ['es'] },
-          rolldownOptions: { treeshake: { moduleSideEffects: [kabelsalatSideEffects] } },
+          rolldownOptions: { output: { codeSplitting: false } },
         },
       });
       const output = Array.isArray(result) && result.length === 1 ? result[0] : result;
@@ -80,19 +49,17 @@ function learningEditorReference(): Plugin {
       if (!chunk) this.error('The reference compiler bundle is missing.');
       const url = `data:text/javascript;base64,${Buffer.from(chunk.code).toString('base64')}`;
       const { compileReference } = await import(url) as { compileReference: typeof CompileReference };
-      const reference = compileReference(JSON.parse(await readFile(source, 'utf8')));
+      let reference: ReturnType<typeof CompileReference>;
+      try {
+        reference = compileReference(JSON.parse(await readFile(source, 'utf8')));
+      } catch (error) {
+        this.error(error instanceof Error ? error.message : String(error));
+      }
       return `export const reference = ${JSON.stringify(reference)};`;
     },
   };
 }
 
 export default defineConfig({
-  plugins: [namedWebAudioImports(), releaseJavaScriptInventory(), learningEditorReference()],
-  build: {
-    rolldownOptions: {
-      treeshake: {
-        moduleSideEffects: [kabelsalatSideEffects],
-      },
-    },
-  },
+  plugins: [releaseJavaScriptInventory(), learningEditorReference()],
 });

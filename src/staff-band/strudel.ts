@@ -5,7 +5,8 @@ import {
 import { h, m, mini, minify } from '@strudel/mini';
 import { getWidgetID, registerWidgetType, transpiler } from '@strudel/transpiler';
 import { parse } from 'acorn';
-import { runLearningExpressions, UnknownLearningFunction, type LiteralControls } from './learning-expressions';
+import { runLearningExpressions, transpileLearningExpressions } from './learning-expressions';
+import { learningLiteralControls } from './learning-literal-controls';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
 type LargeStaffBand = { kind: 'large'; pattern: Pattern };
@@ -37,7 +38,7 @@ const scopeNames = Object.keys(scope);
 const scopeValues = Object.values(scope);
 
 function collectStaffBands(
-  { output, widgets }: ReturnType<typeof transpiler>,
+  { output, widgets = [] }: ReturnType<typeof transpiler>,
   run: (output: string) => unknown,
   collectLine: (pattern: Pattern, label: string) => void = () => {},
 ) {
@@ -117,51 +118,54 @@ export function evaluateLearningCode(source: string): LearningResult {
   let cps = 112 / 4 / 60;
   if (!source.trim()) return { ok: true, patterns: [], bands: [], punchCards: [], locations: [], cps };
   let line: number | undefined;
+  let statementIndex: number | undefined;
   let kind: LearningError['kind'] = 'syntax';
-  const labelled = new Map<string | symbol, Omit<LearningLine, 'sounds'>>();
-  const literalControls = new WeakMap<Pattern, LiteralControls>();
+  const labelled = new Map<string | symbol, Omit<LearningLine, 'sounds'> & { statementIndex?: number }>();
 
   try {
     if (source.length > 32_000) throw new Error('This program is too long to play in the editor.');
-    const { body } = parse(source, { ecmaVersion: 2022, locations: true });
+    const { body } = parse(source, { ecmaVersion: 2022, locations: true, allowAwaitOutsideFunction: true });
     if (!body.length) return { ok: true, patterns: [], bands: [], punchCards: [], locations: [], cps };
-    const last = body.at(-1);
-    const program = transpiler(last?.type === 'VariableDeclaration' || last?.type === 'EmptyStatement'
-      ? `${source}\nsilence` : source, { addReturn: false });
+    const program = transpileLearningExpressions(source);
     kind = 'pattern';
-    const { bands, pattern, punchCards } = collectStaffBands(program, output => runLearningExpressions(output, value => {
+    const setcpm = (value: unknown) => {
       const speed = typeof value === 'number' ? value / 60 : NaN;
       if (!Number.isFinite(speed) || speed < 1 / 60 || speed > 2) {
         throw new Error('Tempo must be between 1 and 120 cycles per minute.');
       }
       cps = speed;
-    }, index => {
-      line = body[index]?.loc?.start.line;
-    }, literalControls), (pattern, label) => {
-      if (line !== undefined) labelled.set(label.includes('$') ? Symbol(label) : label, { line, pattern });
+    };
+    const setcps = (value: unknown) => setcpm(Number(value) * 60);
+    const bindings = { setcpm, setCpm: setcpm, setcps, setCps: setcps };
+    const { bands, pattern, punchCards } = collectStaffBands(program, () =>
+      runLearningExpressions(program, bindings, (sourceLine, index) => {
+        line = sourceLine;
+        statementIndex = index;
+      }), (pattern, label) => {
+      if (line !== undefined) labelled.set(label.includes('$') ? Symbol(label) : label, { line, pattern, statementIndex });
     });
     const lines = [...labelled.values()].sort((a, b) => a.line - b.line);
     const hasLabels = body.some(node => node.type === 'LabeledStatement');
     if (!hasLabels && !lines.length && pattern !== silence && line !== undefined) {
-      lines.push({ line, pattern });
+      lines.push({ line, pattern, statementIndex });
     }
     const patterns: LearningLine[] = [];
     for (const item of lines) {
       line = item.line;
       // Check every literal in finite Mini Notation without querying its full playback period.
-      const literals = literalControls.get(item.pattern);
-      for (const note of literals?.notes ?? []) noteToMidi(note);
-      const sounds = new Set(literals?.sounds);
+      const literals = learningLiteralControls(item.statementIndex === undefined ? undefined : body[item.statementIndex]);
+      for (const note of literals.notes) noteToMidi(note);
+      const sounds = new Set(literals.sounds);
       for (const event of item.pattern.queryArc(0, 2, { _cps: cps })) {
         if (typeof event.value !== 'object' || event.value === null) {
           throw new Error('Expected a note or sound pattern.');
         }
         const { note, s, bank } = event.value as Record<string, unknown>;
-        if (typeof note === 'string') noteToMidi(note);
+        if (typeof note === 'string' && Number.isNaN(Number(note))) noteToMidi(note);
         if (typeof bank === 'string') sounds.add(`${bank}_${typeof s === 'string' ? s : 'triangle'}`);
         else if (typeof s === 'string') sounds.add(s);
       }
-      patterns.push({ ...item, sounds: [...sounds] });
+      patterns.push({ line: item.line, pattern: item.pattern, sounds: [...sounds] });
     }
     const statementAt = (offset: number) => body.find(node => node.start <= offset && node.end >= offset);
     const lineAt = (offset: number) => statementAt(offset)?.loc?.start.line ?? source.slice(0, offset).split('\n').length;
@@ -173,13 +177,13 @@ export function evaluateLearningCode(source: string): LearningResult {
     return {
       ok: true, patterns, bands: inline,
       punchCards: punchCards.filter(card => !muted(card.to)).map(card => ({ ...card, line: lineAt(card.to) })),
-      locations: program.miniLocations, cps,
+      locations: program.miniLocations ?? [], cps,
     };
   } catch (error) {
     const raw = error instanceof Error ? error.message : String(error);
-    if (error instanceof UnknownLearningFunction) {
-      return { ok: false, error: { line, kind: 'function', raw, functionName: error.functionName } };
-    }
+    const functionName = error instanceof ReferenceError ? raw.match(/^([\w$]+) is not defined$/)?.[1]
+      : error instanceof TypeError ? raw.match(/\.([\w$]+) is not a function$/)?.[1] : undefined;
+    if (functionName) return { ok: false, error: { line, kind: 'function', raw, functionName } };
     if (error instanceof SyntaxError && 'loc' in error) line = (error.loc as { line: number }).line;
     const position = error instanceof SyntaxError && 'pos' in error ? Number(error.pos) : undefined;
     const miniLine = raw.match(/^\[mini\] parse error at line (\d+)/);
