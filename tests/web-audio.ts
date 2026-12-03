@@ -10,6 +10,8 @@ declare global {
     outputLevelNear?: (frequency: number) => number;
     drumOutputSteps?: (from: number, count: number, windowMs?: number, search?: StepSearch) => DrumStepOutput[] | undefined;
     drumOutputStepTone?: (step: number, frequency: number, search?: StepSearch) => number | undefined;
+    outputPcm?: (fromSeconds: number, durationSeconds: number) => Float32Array | undefined;
+    outputPcmDuration?: () => number;
   }
 }
 
@@ -27,6 +29,8 @@ export async function observeOutput(page: Page, captureDrumOutput: boolean | 'au
       hasOutput: () => boolean;
       steps: NonNullable<Window['drumOutputSteps']>;
       tone: NonNullable<Window['drumOutputStepTone']>;
+      pcm: NonNullable<Window['outputPcm']>;
+      duration: NonNullable<Window['outputPcmDuration']>;
     }[] = [];
     if (captureDrumOutput) {
       // The audio engine can also connect an unused default output. Read
@@ -36,6 +40,8 @@ export async function observeOutput(page: Page, captureDrumOutput: boolean | 'au
         : drumProbes[0];
       window.drumOutputSteps = (...args) => activeProbe()?.steps(...args);
       window.drumOutputStepTone = (...args) => activeProbe()?.tone(...args);
+      window.outputPcm = (...args) => activeProbe()?.pcm(...args);
+      window.outputPcmDuration = () => activeProbe()?.duration() ?? 0;
     }
     window.outputLevel = () => {
       let level = 0;
@@ -150,7 +156,15 @@ export async function observeOutput(page: Page, captureDrumOutput: boolean | 'au
         if (starts.at(-1)! + length > blocks.length * size) return;
         return Math.max(...starts.map(start => stepToneAt(start, frequency)));
       };
-      drumProbes.unshift({ hasOutput: () => firstAttack !== undefined, steps, tone });
+      const duration = () => firstAttack === undefined ? 0 : (blocks.length * size - firstAttack) / sampleRate;
+      const pcm: NonNullable<Window['outputPcm']> = (fromSeconds, durationSeconds) => {
+        if (firstAttack === undefined) return;
+        const from = firstAttack + Math.round(fromSeconds * sampleRate);
+        const count = Math.round(durationSeconds * sampleRate);
+        if (from + count > blocks.length * size) return;
+        return Float32Array.from({ length: count }, (_, frame) => sampleAt(from + frame));
+      };
+      drumProbes.unshift({ hasOutput: () => firstAttack !== undefined, steps, tone, pcm, duration });
     }
 
     AudioNode.prototype.connect = function (

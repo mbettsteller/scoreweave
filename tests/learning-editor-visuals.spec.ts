@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { evaluateLearningCode } from '../src/staff-band/strudel';
 import { gotoLearningEditor } from './navigation';
 import { observeOutput } from './web-audio';
@@ -9,6 +9,82 @@ async function enterCode(page: Page, source: string) {
   await input.press('Control+a');
   await page.keyboard.insertText(source);
   return { editor, input };
+}
+
+declare global {
+  interface Window {
+    inlineVisualClock: { onsets: number[]; cycle: number; renderCycle: number };
+  }
+}
+
+async function controlInlineVisualClock(page: Page, frequencies: number[]) {
+  await page.addInitScript(frequencies => {
+    window.inlineVisualClock = { onsets: [], cycle: -0.1, renderCycle: 0 };
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when = 0) {
+      if (when > 0 && frequencies.some(frequency => Math.abs(this.frequency.value - frequency) < 0.1)) {
+        window.inlineVisualClock.onsets.push(when);
+      }
+      start.call(this, when);
+    };
+    AudioContext.prototype.getOutputTimestamp = function () {
+      // The fixture uses one cycle per second. Anchor the test's audible position
+      // to the real scheduled oscillator while leaving Web Audio rendering live.
+      const { onsets: [first], cycle } = window.inlineVisualClock;
+      const limit = first === undefined ? 0 : first + cycle;
+      window.inlineVisualClock.renderCycle = first === undefined ? 0 : this.currentTime - first;
+      return { contextTime: Math.max(0, Math.min(this.currentTime - 0.1, limit)), performanceTime: performance.now() };
+    };
+  }, frequencies);
+}
+
+function activeCanvasColor(canvas: Locator) {
+  return canvas.evaluate(element => {
+    const canvas = element as HTMLCanvasElement;
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+    let red = 0;
+    let lime = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 3] < 32 || pixels[i + 2] > 64) continue;
+      if (pixels[i] > 180 && pixels[i + 1] < 64) red++;
+      if (pixels[i + 1] > 180 && pixels[i] < 64) lime++;
+    }
+    return { red: red > 8, lime: lime > 8 };
+  });
+}
+
+function waveformHeight(canvas: Locator) {
+  return canvas.evaluate(element => {
+    const canvas = element as HTMLCanvasElement;
+    const { width, height } = canvas;
+    const pixels = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+    let top = height;
+    let bottom = -1;
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] < 64) continue;
+      const row = Math.floor(i / (width * 4));
+      top = Math.min(row, top);
+      bottom = Math.max(row, bottom);
+    }
+    return Math.max(0, bottom - top + 1);
+  });
+}
+
+function newestSpectrumPeak(canvas: Locator) {
+  return canvas.evaluate(element => {
+    const canvas = element as HTMLCanvasElement;
+    const { width, height } = canvas;
+    const column = canvas.getContext('2d')!.getImageData(width - 1, 0, 1, height).data;
+    let peak = 0;
+    let alpha = 0;
+    for (let row = 0; row < height; row++) {
+      const opacity = column[row * 4 + 3];
+      if (opacity <= alpha) continue;
+      peak = row / height;
+      alpha = opacity;
+    }
+    return { peak, alpha };
+  });
 }
 
 test('shows each inline visual under its code on a phone', async ({ page }) => {
@@ -103,19 +179,74 @@ test('changing a live slider changes the sound and preserves the call in the cop
 });
 
 
-test('scope, spectrum, spiral and pitch wheel change as the editor plays', async ({ page }) => {
-  const { editor } = await enterCode(page,
-    'setcpm(120)\n$: note("c4 e4 g4 b4").s("sine").gain(.2)._scope()._spectrum()._spiral()._pitchwheel()');
-  const canvases = editor.locator('.learning-visual canvas');
-  await expect(canvases).toHaveCount(4);
-  const pixels = () => canvases.evaluateAll(canvases => canvases.map(canvas => (canvas as HTMLCanvasElement).toDataURL()));
-  const before = await pixels();
-  const changed = new Set<number>();
+test('inline piano rolls, spiral, pitch wheel and print follow audible events', async ({ page }) => {
+  await controlInlineVisualClock(page, [261.63, 329.63]);
+  const { editor } = await enterCode(page, [
+    'setcpm(60)',
+    '$: note("c4 e4").s("sine").gain(.5).color("red lime")._pianoroll()._punchcard()._spiral()._pitchwheel({ edo: 0 })._print()',
+  ].join('\n'));
+  const cards = editor.getByRole('img', { name: 'Piano roll' });
+  const spiral = editor.getByRole('img', { name: 'Spiral' }).locator('canvas');
+  const wheel = editor.getByRole('img', { name: 'Pitch wheel' }).locator('canvas');
+  const log = editor.getByRole('log', { name: 'Event values' });
+  const check = expect.configure({ soft: true, timeout: 1500 });
+
+  await expect(cards).toHaveCount(2);
+  await page.evaluate(() => { window.inlineVisualClock.onsets.length = 0; });
   await editor.getByRole('button', { name: 'Play', exact: true }).click();
-  await expect.poll(async () => {
-    (await pixels()).forEach((frame, i) => { if (frame !== before[i]) changed.add(i); });
-    return changed.size;
-  }).toBe(4);
+  await expect.poll(() => page.evaluate(() => window.inlineVisualClock.renderCycle)).toBeGreaterThan(0.65);
+  const [first, second] = await page.evaluate(() => window.inlineVisualClock.onsets);
+  expect(second - first).toBeCloseTo(0.5, 3);
+  await check(cards.locator('[data-sounding]')).toHaveCount(0);
+  await check(log).toBeEmpty();
+
+  for (const { cycle, left, note, color } of [
+    { cycle: 0.06, left: '0%', note: 'c4', color: { red: true, lime: false } },
+    { cycle: 0.56, left: '25%', note: 'e4', color: { red: false, lime: true } },
+  ]) {
+    await page.evaluate(cycle => { window.inlineVisualClock.cycle = cycle; }, cycle);
+    for (const [index, call] of ['_pianoroll', '_punchcard'].entries()) {
+      const sounding = cards.nth(index).locator('[data-sounding]');
+      await check(sounding, `${call} highlights ${note}`).toHaveCount(1);
+      await check(sounding, `${call} highlights the correct hole`).toHaveAttribute('style', new RegExp(`left: ${left};`));
+    }
+    await check.poll(() => activeCanvasColor(spiral), { message: `Spiral shows ${note}'s color` }).toEqual(color);
+    await check.poll(() => activeCanvasColor(wheel), { message: `Pitch wheel shows ${note}'s color` }).toEqual(color);
+    await check(log, `Print logs ${note}`).toContainText(`note:${note}`);
+    if (note === 'c4') await check(log, 'Print leaves the next event pending').not.toContainText('note:e4');
+  }
+  await editor.getByRole('button', { name: 'Stop', exact: true }).click();
+});
+
+test('inline scope and spectrum show the live signal after the output clock reaches playback', async ({ page }) => {
+  await observeOutput(page);
+  await controlInlineVisualClock(page, [440]);
+  const { editor } = await enterCode(page,
+    'setcpm(60)\n$: note("a4").s("sine").gain(.5).fft(6)._scope({ scale: 4 })._spectrum()');
+  const scope = editor.getByRole('img', { name: 'Oscilloscope' }).locator('canvas');
+  const spectrum = editor.getByRole('img', { name: 'Spectrum' }).locator('canvas');
+  const check = expect.configure({ soft: true, timeout: 1500 });
+  await expect.poll(() => waveformHeight(scope)).toBeGreaterThan(0);
+  const idleHeight = await waveformHeight(scope);
+  expect(idleHeight).toBeLessThan(6);
+  await page.evaluate(() => { window.inlineVisualClock.onsets.length = 0; });
+  await editor.getByRole('button', { name: 'Play', exact: true }).click();
+
+  // The graph is already rendering, but painters cannot show it before the output has started.
+  await expect.poll(() => page.evaluate(() => window.outputLevelNear!(440))).toBeGreaterThan(-45);
+  check(await waveformHeight(scope), 'Scope waits for the output clock').toBe(idleHeight);
+  check(await newestSpectrumPeak(spectrum), 'Spectrum waits for the output clock').toEqual({ alpha: 0, peak: 0 });
+  await page.evaluate(() => { window.inlineVisualClock.cycle = 0.06; });
+
+  await check.poll(() => waveformHeight(scope), { message: 'Scope shows the live waveform' }).toBeGreaterThan(idleHeight + 8);
+  let reading = { alpha: 0, peak: 0 };
+  await check.poll(async () => {
+    reading = await newestSpectrumPeak(spectrum);
+    return reading.alpha;
+  }, { message: 'Spectrum shows live signal energy' }).toBeGreaterThan(64);
+  // The 440 Hz band in a 2048-point FFT is around 55% down the logarithmic display.
+  check(reading.peak, 'Spectrum energy is in the 440 Hz band').toBeGreaterThan(0.48);
+  check(reading.peak, 'Spectrum energy is in the 440 Hz band').toBeLessThan(0.65);
   await editor.getByRole('button', { name: 'Stop', exact: true }).click();
 });
 
