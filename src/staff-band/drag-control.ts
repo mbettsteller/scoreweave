@@ -1,9 +1,9 @@
 import type { Pattern } from '@strudel/core';
-import { snapDraggedPitch } from '../intro/drag-pitch';
-import { rewriteDraggedNote } from '../intro/drag-source';
 import { pitchName, writtenPitchToken, type WrittenPitch } from '../naming';
 import { beatsPerMeasure, cMajorPitches } from '../phrase';
 import type { RhythmPitch } from '../rhythm';
+import { snapDraggedPitch } from './drag-pitch';
+import { rewriteDraggedNote } from './drag-source';
 import { readPitch } from './reading';
 
 export interface StaffBandDragOptions {

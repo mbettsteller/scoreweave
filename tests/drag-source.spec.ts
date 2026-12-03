@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { rewriteDraggedNote } from '../src/intro/drag-source';
+import { rewriteDraggedNote } from '../src/staff-band/drag-source';
 
 const source = 'setcpm(112/4)\n$: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba").room(0.5)._staff()\n$: s("bd ~ sd ~, hh*8")';
 const secondC4 = [48, 50] as const;

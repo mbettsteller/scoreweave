@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { snapDraggedPitch } from '../src/intro/drag-pitch';
+import { snapDraggedPitch } from '../src/staff-band/drag-pitch';
 import { pitchName } from '../src/naming';
 
 const e4 = { step: 'E', octave: 4 };

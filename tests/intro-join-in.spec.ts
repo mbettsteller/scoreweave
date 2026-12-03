@@ -133,6 +133,71 @@ test('holds the Staff Band in place while growth begins during a drag', async ({
   }
 });
 
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`Loom in ${colorScheme}`, () => {
+    test.use({ colorScheme });
+
+    test('distinguishes the dragged preview from the playing note', async ({ page }) => {
+      const intro = await openJoinIn(page);
+      await intro.getByRole('button', { name: 'Go', exact: true }).click();
+      const band = intro.getByRole('group', { name: 'Staff Band', exact: true });
+      const note = band.getByRole('button', { name: 'Measure 1, beat 4, A4', exact: true });
+      await note.scrollIntoViewIfNeeded();
+      const bounds = (await note.boundingBox())!;
+      const x = bounds.x + bounds.width / 2;
+      const y = bounds.y + bounds.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      try {
+        await page.mouse.move(x, y - 5);
+        await expect(band.getByRole('status')).toHaveText('B4');
+        await expect.poll(() => band.evaluate(element => {
+          const preview = element.querySelector('.staff-band-drag-preview ellipse');
+          const sounding = element.querySelector('.loom-staff-knot:has(+ .staff-band-notehead[data-sounding])');
+          if (!preview || !sounding) return;
+          const draggedStyle = getComputedStyle(preview);
+          const playingStyle = getComputedStyle(sounding);
+          return {
+            previewHasOutline: draggedStyle.stroke !== 'none' && parseFloat(draggedStyle.strokeWidth) > 0,
+            previewIsDashed: draggedStyle.strokeDasharray !== 'none',
+            playingHasFill: playingStyle.display !== 'none' && playingStyle.fill !== 'none',
+            playingIsDashed: playingStyle.strokeDasharray !== 'none',
+          };
+        })).toEqual({
+          previewHasOutline: true,
+          previewIsDashed: true,
+          playingHasFill: true,
+          playingIsDashed: false,
+        });
+      } finally {
+        await page.mouse.move(x, y);
+        await page.mouse.up();
+      }
+    });
+  });
+}
+
+test('still sounds the learner’s pitch on a later pass after adding reverb', async ({ page }) => {
+  await observeOutput(page, 'audible');
+  const intro = await openJoinIn(page);
+  await intro.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(intro.getByText(promptText, { exact: true })).toBeVisible();
+  await intro.getByRole('button', { name: 'Measure 1, beat 1, C4', exact: true }).press('ArrowUp');
+  await expect.poll(() => sourceText(page), { timeout: 12_000 }).toContain(
+    '<[d4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba").room(0.5)._staff()',
+  );
+
+  // Join-in starts with Measure 2. Seven measures later, Measure 1 returns
+  // with reverb already applied and the full melody still playing.
+  const downbeat = 7 * stepsPerMeasure;
+  const attack = { fromMs: 16, toMs: 96 };
+  const [edited, original] = await Promise.all([
+    drumOutputStepTone(page, downbeat, 293.66, 12_000, attack),
+    drumOutputStepTone(page, downbeat, 261.63, 12_000, attack),
+  ]);
+  expect(edited).toBeGreaterThan(Math.max(0.03, original));
+});
+
 test('advances the fade and hand-over when the learner joins early', async ({ page }) => {
   test.setTimeout(45_000);
   await observeOutput(page, 'audible');
@@ -173,6 +238,31 @@ for (const colorScheme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test.describe('Phone', () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+  test('tapping the code and Staff Band keeps focus out of editable fields', async ({ page }) => {
+    const intro = await openJoinIn(page);
+    const editableFocus = await intro.evaluateHandle(element => {
+      const seen: string[] = [];
+      element.addEventListener('focusin', ({ target }) => {
+        if (target instanceof HTMLElement && (target.isContentEditable
+          || target.matches('input:enabled:not([readonly]), textarea:enabled:not([readonly])'))) {
+          seen.push(target.tagName);
+        }
+      });
+      return seen;
+    });
+
+    await intro.getByRole('button', { name: 'Go', exact: true }).tap();
+    await intro.getByRole('textbox').locator('.cm-line').filter({ hasText: 'setcpm' }).tap();
+    const band = intro.getByRole('group', { name: 'Staff Band', exact: true });
+    await band.getByRole('button', { name: 'Measure 1, beat 1, C4', exact: true }).tap();
+    expect(await editableFocus.jsonValue()).toEqual([]);
+    await editableFocus.dispose();
+  });
+});
 
 test.describe('German phone', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Native touch drag input uses Chromium CDP');

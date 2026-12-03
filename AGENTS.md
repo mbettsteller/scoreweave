@@ -36,4 +36,4 @@ Use the local Markdown tracker described in `docs/agents/issue-tracker.md` and t
 
 ## Silent host tests
 
-Every host Playwright test, probe, capture and preview-driven browser run goes through `/home/markus/projects/tech/scoreweave/.scratch/first-milestone/silent-host-browser` (it is gitignored, so use that absolute path from any worktree): `silent-host-browser npx playwright test ...`. It sets `PULSE_SINK=scoreweave_tests` and silences speech. Never run a browser without it. Real sound only after asking Markus. Verify with `pactl list sink-inputs`: every input must sit on sink `scoreweave_tests`.
+Run every host Playwright test, browser probe, capture and preview-driven browser run through `.scratch/first-milestone/silent-host-browser` in the main checkout. The wrapper is gitignored, so use the main checkout's absolute path from a worktree. It sets `PULSE_SINK=scoreweave_tests` and silences speech. Get the owner's approval before using real sound. Use `pactl list sink-inputs` to verify that every test input uses `scoreweave_tests`.
