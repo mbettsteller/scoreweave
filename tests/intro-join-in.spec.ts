@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectPianoPitch, observeOutput } from './web-audio';
+import { drumOutputStepTone, observeOutput } from './web-audio';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -16,8 +16,8 @@ async function sourceText(page: Page) {
   return (await page.locator('#intro .cm-line').allTextContents()).join('\n');
 }
 
-test('plays the edited pitch on the next measure and brings in growth around it', async ({ page }) => {
-  await observeOutput(page);
+test('plays the edited note when its measure next comes around and brings in growth', async ({ page }) => {
+  await observeOutput(page, 'audible');
   const intro = await openJoinIn(page);
   const prompt = intro.getByText(promptText, { exact: true });
   await expect(prompt).toBeHidden();
@@ -33,7 +33,10 @@ test('plays the edited pitch on the next measure and brings in growth around it'
   await expect(prompt).toBeVisible();
   const updatedMeasure = band.getByRole('group', { name: /^Measure 1: D4 quarter note/ });
   await expect(updatedMeasure.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '', { timeout: 3500 });
-  await expectPianoPitch(page, 293.66);
+  // The Intro starts on the second measure. The edited first note sounds
+  // when measure 1 returns, sixteen sixteenths later.
+  const before = await drumOutputStepTone(page, 0.25, 293.66);
+  expect(await drumOutputStepTone(page, 16.25, 293.66)).toBeGreaterThan(before + 0.005);
   await expect(prompt).toBeHidden({ timeout: 5000 });
 
   await expect.poll(() => sourceText(page)).toMatch(/\.r(?:oo?m?)?\._staff/);

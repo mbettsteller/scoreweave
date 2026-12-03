@@ -104,6 +104,11 @@ const chainWrapping = ViewPlugin.fromClass(class {
   }
 }, { decorations: plugin => plugin.decorations });
 
+export function createReadOnlyCodeEditor(parent: HTMLElement, doc: string, label: string) {
+  const none = () => { /* A read-only editor reports nothing. */ };
+  return createCodeEditor(parent, doc, label, none, none, none, [EditorState.readOnly.of(true), EditorView.editable.of(false)]);
+}
+
 export function createCodeEditor(
   parent: HTMLElement,
   doc: string,
