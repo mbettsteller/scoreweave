@@ -43,7 +43,7 @@ test('offers beginner functions and teaching sounds while keeping the editor foc
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
-  await source.focus();
+  await source.click();
 
   async function type(code: string) {
     await source.press('Control+a');
@@ -73,6 +73,9 @@ test('offers beginner functions and teaching sounds while keeping the editor foc
   await expect(source).toBeFocused();
   await expect(source).toContainText('note("c4").s("piano")');
   await expect(menu).toBeHidden();
+
+  await type('$: note("c4").s("gm_pia');
+  await expect(menu.getByRole('button', { name: 'gm_piano', exact: true })).toBeVisible();
 });
 
 test('plays a sound preview over the music, lowers its level and restores it afterwards', async ({ page }) => {
