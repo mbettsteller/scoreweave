@@ -54,8 +54,9 @@ function scheduleEvents(
   try {
     const start = cycleAt(revision, from);
     const end = cycleAt(revision, to);
+    const playbackDeadline = performance.now() + scheduleEvery / 2;
     const onsets = result.patterns.flatMap(line => queryLearningEvents(line.pattern, start, end, {
-      cps: result.cps, onsetsOnly: true,
+      cps: result.cps, onsetsOnly: true, playbackDeadline,
     }).events
       .filter(hap => hap.hasOnset())
       .map(hap => ({ hap, line })))

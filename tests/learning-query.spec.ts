@@ -42,3 +42,27 @@ test('bounds query work for an enormous playback window even with no events', ()
   expect(result).toEqual({ events: [], limited: true });
   expect(slices).toBeLessThan(600);
 });
+
+test('covers a fast playback window past 32 cycles without querying a wide arc', () => {
+  const pattern = s(mini('hh'));
+  const arcs: [number, number][] = [];
+  const observed = {
+    queryArc(from: number, to: number) {
+      arcs.push([from, to]);
+      return pattern.queryArc(from, to);
+    },
+  };
+  const result = queryLearningEvents(observed, 0, 96, { cps: 800, onsetsOnly: true });
+
+  expect(result.limited).toBe(false);
+  expect(result.events).toHaveLength(96);
+  expect(result.events.at(-1)?.whole?.begin.valueOf()).toBe(95);
+  expect(arcs.every(([from, to]) => to - from < 1)).toBe(true);
+});
+
+test('continues past the inspection budget in a fast playback tick', () => {
+  const pattern = s(mini('hh'));
+  const result = queryLearningEvents(pattern, 0, 600, { cps: 5000, onsetsOnly: true, playbackDeadline: Infinity });
+  expect(result.limited).toBe(false);
+  expect(result.events.at(-1)?.whole?.begin.valueOf()).toBe(599);
+});
