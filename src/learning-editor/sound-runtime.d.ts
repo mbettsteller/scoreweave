@@ -1,6 +1,14 @@
 declare module '@strudel/webaudio' {
   export const analysers: Record<string, AnalyserNode | undefined>;
   export function registerZZFXSounds(): void;
+  export function getADSRValues(values: unknown[]): [number, number, number, number];
+  export function getFrequencyFromValue(value: Record<string, unknown>): number;
+  export function getParamADSR(
+    param: AudioParam, attack: number, decay: number, sustain: number, release: number,
+    min: number, max: number, begin: number, end: number, curve?: string,
+  ): void;
+  export function onceEnded(node: AudioNode, callback: () => void): void;
+  export function releaseAudioNode(node: AudioNode): void;
   export function soundAlias(original: string, alias: string): void;
   export function aliasBank(aliases: Record<string, string | string[]>): Promise<void>;
   export function aliasBank(bank: string, aliases: string | string[]): Promise<void>;

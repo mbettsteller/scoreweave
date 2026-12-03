@@ -3,6 +3,7 @@ import {
   type SampleBank, type SoundHandle, type SoundTrigger,
 } from '@strudel/webaudio';
 import { editorSampleBanks } from './sound-banks';
+import './my-voice';
 import { bundledSoundName, canPlayEditorSound, editorDrumName } from './sound-names';
 
 let ready: Promise<void> | undefined;
