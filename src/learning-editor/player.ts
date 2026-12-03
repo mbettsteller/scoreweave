@@ -79,6 +79,7 @@ export function createEditorPlayer(
   let stopFeedback: (() => void) | undefined;
   let music: AudioGroup | undefined;
   let output: GainNode | undefined;
+  let readCycle: (() => number) | undefined;
 
   function mix(context: AudioContext) {
     if (!output) {
@@ -109,6 +110,7 @@ export function createEditorPlayer(
     releaseOutput();
     replaceWhilePlaying = undefined;
     rescheduleWhilePlaying = undefined;
+    readCycle = undefined;
     onOutput();
   }
 
@@ -202,6 +204,16 @@ export function createEditorPlayer(
     }
 
     const readOutputTime = createOutputClock(context);
+    readCycle = () => {
+      const now = readOutputTime();
+      if (now === undefined) return opening.cycle;
+      let revision = revisions[0];
+      for (const candidate of revisions) {
+        if (candidate.time > now) break;
+        revision = candidate;
+      }
+      return cycleAt(revision, now);
+    };
     function followOutput() {
       const now = readOutputTime();
       if (timed && now !== undefined && now >= handoverTime) {
@@ -365,5 +377,6 @@ export function createEditorPlayer(
     play: (timed?: TimedPlayback) => startPlayback(undefined, timed),
     rescheduleEnding: (endCycle: number, fadeFromCycle: number) => rescheduleWhilePlaying?.(endCycle, fadeFromCycle),
     preview, previewSuggestion, replace, stop, enableMissionFeedback, playMissionSuccess,
+    getTime: () => readCycle?.() ?? 0,
   };
 }

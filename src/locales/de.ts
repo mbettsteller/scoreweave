@@ -75,6 +75,7 @@ export const de = {
       missingDot: (word: string) => `Setze einen Punkt vor ${word}().`,
       miniCharacter: (character: string) => `In Mini Notation ist das Zeichen „${character}“ hier nicht erlaubt.`,
       unknownFunction: (word: string) => `Strudel kennt „${word}“ nicht.`,
+      externalFunction: (word: string) => `„${word}“ funktioniert nur auf strudel.cc.`,
       suggestion: (word: string) => `Meintest du ${word}?`,
       invalidNote: (word: string) => `„${word}“ ist keine Note.`,
       germanNote: (note: string) => `Meintest du ${note}? In Strudel heißt H b.`,
@@ -106,6 +107,10 @@ export const de = {
     },
     done: 'Fertig',
     pianoRoll: 'Klavierrolle',
+    visuals: {
+      full: 'Musteransicht', scope: 'Oszilloskop', spiral: 'Spirale',
+      pitchwheel: 'Tonhöhenkreis', spectrum: 'Spektrum', print: 'Ereigniswerte',
+    },
     blocks: {
       palette: 'Blöcke',
       melody: 'Melodie',

@@ -27,6 +27,11 @@ export function canPlayEditorSound(sound: string) {
   return teachingSounds.has(name) || !!getSound(name);
 }
 
+export function canPlayEditorSoundOffline(sound: string) {
+  const name = sound.toLowerCase();
+  return teachingSounds.has(name) || soundMap.get()[name]?.data?.type === 'synth';
+}
+
 export function editorEventSound(value: Record<string, unknown>) {
   const sound = typeof value.s === 'string' ? value.s : 'triangle';
   return typeof value.bank === 'string' ? `${value.bank}_${sound}` : sound;

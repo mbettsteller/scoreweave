@@ -1,7 +1,7 @@
 import { getControlName, setDefaultJoin } from '@strudel/core';
 import { beginnerFunctions } from '../../src/learning-editor/beginner-help';
 import type { ReferenceEntry } from '../../src/learning-editor/reference-types';
-import { canPlayEditorSound, editorEventSound } from '../../src/learning-editor/sound-names';
+import { canPlayEditorSoundOffline, editorEventSound } from '../../src/learning-editor/sound-names';
 import { isLearningCallable, learningFunctionNames } from '../../src/staff-band/learning-expressions';
 import { evaluateLearningCode } from '../../src/staff-band/strudel';
 import { offlineExamples } from './offline-examples';
@@ -38,7 +38,7 @@ function canPreview(source: string) {
     const events = result.patterns.flatMap(({ pattern }) => pattern.queryArc(0, end, { _cps: result.cps }))
       .filter(event => event.hasOnset()).map(event => event.value as Record<string, unknown>);
     return events.some(value => value.gain !== 0 && value.velocity !== 0)
-      && events.every(value => canPlayEditorSound(editorEventSound(value)));
+      && events.every(value => canPlayEditorSoundOffline(editorEventSound(value)));
   } catch {
     return false;
   }
@@ -85,9 +85,11 @@ export function compileReference(doclets: readonly Doclet[]): ReferenceEntry[] {
 
   return Array.from(selected, ([doclet, names]) => {
     const examples = doclet.examples ?? [];
-    const alternate = Object.hasOwn(offlineExamples, doclet.name) ? offlineExamples[doclet.name] : filterExample(doclet.name);
-    const upstreamPreview = examples.find(canPreview);
-    if (!upstreamPreview && alternate && !canPreview(alternate)) {
+    const authored = Object.hasOwn(offlineExamples, doclet.name) ? offlineExamples[doclet.name] : undefined;
+    // Keep an authored demonstration when the wider registry makes other examples playable.
+    const preview = authored && canPreview(authored) ? authored : examples.find(canPreview);
+    const alternate = authored ?? filterExample(doclet.name);
+    if (!preview && alternate && !canPreview(alternate)) {
       throw new Error(`The offline reference example for ${doclet.name} could not play.`);
     }
     return {
@@ -96,7 +98,7 @@ export function compileReference(doclets: readonly Doclet[]): ReferenceEntry[] {
       description: plainText(doclet.description ?? ''),
       categories: doclet.tags?.filter(tag => typeof tag === 'string') ?? [],
       examples,
-      preview: upstreamPreview ?? alternate,
+      preview: preview ?? alternate,
     };
   });
 }

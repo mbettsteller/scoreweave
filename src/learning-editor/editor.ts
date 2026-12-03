@@ -6,6 +6,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType, drawSelection, keymap, 
 import { tags } from '@lezer/highlight';
 import { portableStrudelCode } from '../staff-band/portable-code';
 import type { EditorDiagnostic } from './diagnostics';
+import { liveSliderEdit } from './live-sliders';
 
 type Location = { start: number; end: number };
 export type CodeLocations = Map<string, Location>;
@@ -115,7 +116,7 @@ export function createCodeEditor(
   parent: HTMLElement,
   doc: string,
   label: string,
-  onChange: (source: string) => void,
+  onChange: (source: string, fromLiveSlider: boolean) => void,
   onFocus: (focused: boolean) => void,
   onUndoChanged: (available: boolean) => void,
   extensions: Extension = [],
@@ -147,7 +148,9 @@ export function createCodeEditor(
           if (update.docChanged) {
             highlighted = undefined;
             for (const locations of sources) mapLocations(locations, update.changes);
-            onChange(update.state.doc.toString());
+            const fromLiveSlider = update.transactions.every(transaction =>
+              !transaction.docChanged || transaction.annotation(liveSliderEdit) !== undefined);
+            onChange(update.state.doc.toString(), fromLiveSlider);
             onUndoChanged(undoDepth(update.state) > 0);
           }
           if (update.focusChanged) onFocus(update.view.hasFocus);
@@ -193,9 +196,14 @@ export function createCodeEditor(
   }
 
   function showDiagnostics(issues: readonly EditorDiagnostic[]) {
-    const marks = issues.flatMap(({ line, severity }) => line && line <= view.state.doc.lines
-      ? [Decoration.line({ class: `learning-code-${severity}` }).range(view.state.doc.line(line).from)]
-      : []);
+    const marks = issues.flatMap(({ line, severity, position, end }) => {
+      if (!line || line > view.state.doc.lines) return [];
+      const ranges = [Decoration.line({ class: `learning-code-${severity}` }).range(view.state.doc.line(line).from)];
+      if (position !== undefined && end !== undefined && position < end && end <= view.state.doc.length) {
+        ranges.push(Decoration.mark({ class: 'learning-code-diagnostic-word' }).range(position, end));
+      }
+      return ranges;
+    });
     view.dispatch({ effects: setDiagnostic.of(Decoration.set(marks, true)) });
   }
 

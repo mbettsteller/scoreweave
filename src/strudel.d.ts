@@ -11,21 +11,28 @@ declare module '@strudel/core' {
     readonly context: { locations?: readonly { start: number; end: number }[] };
     withValue(transform: (value: Record<string, unknown>) => Record<string, unknown>): Hap;
     hasOnset(): this is Hap & { readonly whole: TimeSpan };
-    hasTag(tag: string): boolean | undefined;
+    hasTag(tag: string | symbol): boolean | undefined;
     readonly whole: TimeSpan | undefined;
   }
 
   export class Pattern {
+    readonly __pure?: unknown;
     fmap(transform: (value: unknown) => unknown): Pattern;
+    filterHaps(predicate: (event: Hap) => boolean): Pattern;
+    withState(transform: (state: PatternState) => PatternState): Pattern;
     note(): Pattern;
     s(sound: string): Pattern;
     gain(level: number): Pattern;
     queryArc(begin: number, end: number, state?: { _cps: number }): Hap[];
-    tag(id: string): Pattern;
+    tag(id: string | symbol): Pattern;
+    analyze(id: string): Pattern;
     staff(): Pattern;
     _staff(id: string): Pattern;
     _pianoroll?: (id: string) => Pattern;
     p?: (label: string) => Pattern;
+  }
+  interface PatternState {
+    setControls(controls: Record<string, unknown>): PatternState;
   }
 
   export const rand: Pattern;
@@ -67,6 +74,8 @@ declare module '@strudel/core' {
   export function fastcat(...patterns: unknown[]): Pattern;
   export function irand(max: unknown): Pattern;
   export function pure(value: unknown): Pattern;
+  export function ref(accessor: () => number): Pattern;
+  export function reify(value: unknown): Pattern;
   export function rev(pattern: unknown): Pattern;
   export function seq(...patterns: unknown[]): Pattern;
   export function sequence(...patterns: unknown[]): Pattern;
@@ -104,13 +113,14 @@ declare module '@strudel/transpiler' {
     learning?: {
       statement: string;
       method: string;
+      omit: ReadonlySet<number>;
       markAsync(): void;
     };
   }
   export function registerTranspilerPlugin(plugin: {
     walk(context: { options: Options }): {
       enter(node: AnyNode): void;
-      leave(node: AnyNode): void;
+      leave(this: { replace(node: AnyNode): void }, node: AnyNode, parent: AnyNode | null): void;
     } | undefined;
   }): void;
   export function transpiler(source: string, options?: Options): {

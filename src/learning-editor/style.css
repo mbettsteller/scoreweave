@@ -92,6 +92,11 @@
   background: color-mix(in srgb, var(--plum-on-ink) 15%, transparent);
 }
 
+.learning-editor-frame .cm-content .learning-code-diagnostic-word {
+  text-decoration: underline wavy;
+  text-underline-offset: 0.18em;
+}
+
 .learning-editor-frame .cm-content .learning-code-warning {
   border-inline-start-style: dashed;
   border-inline-start-color: var(--saffron-on-ink);
