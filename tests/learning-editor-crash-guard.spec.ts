@@ -2,19 +2,15 @@ import { expect, test } from '@playwright/test';
 import { pasteCode, shareLink } from './learning-editor-clipboard';
 import { gotoLearningEditor, openLearningEditor } from './navigation';
 
-const tabKey = 'scoreweave.learning-editor.tab';
-const markPrefix = 'scoreweave.learning-editor.evaluating.';
-const testTab = 'crash-test-tab';
-const evaluatingKey = markPrefix + testTab;
+const evaluatingKey = 'scoreweave.learning-editor.evaluating';
 const recoveryNotice = /code stopped the page last time|code hat die seite beim letzten mal angehalten/i;
 
 test('leaves interrupted code unrun until Play, including while editing', async ({ page }) => {
   const interrupted = 'globalThis.__scoreweaveTestRan = true\n$: note("a4").s("sine")';
-  await page.addInitScript(({ tabKey, testTab, evaluatingKey, interrupted }) => {
-    sessionStorage.setItem(tabKey, testTab);
+  await page.addInitScript(({ evaluatingKey, interrupted }) => {
     localStorage.setItem('scoreweave.learning-editor.code', interrupted);
-    localStorage.setItem(evaluatingKey, 'interrupted');
-  }, { tabKey, testTab, evaluatingKey, interrupted });
+    sessionStorage.setItem(evaluatingKey, 'interrupted');
+  }, { evaluatingKey, interrupted });
 
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
@@ -23,38 +19,36 @@ test('leaves interrupted code unrun until Play, including while editing', async 
   await expect(notice).toBeVisible();
 
   await source.press('Control+a');
-  await page.keyboard.insertText(`globalThis.__scoreweaveTestRan = localStorage.getItem('${evaluatingKey}')
+  await page.keyboard.insertText(`globalThis.__scoreweaveTestRan = sessionStorage.getItem('${evaluatingKey}')
 $: note("a4").s("sine")`);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('scoreweave.learning-editor.code'))).toContain('localStorage.getItem');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('scoreweave.learning-editor.code'))).toContain('sessionStorage.getItem');
   await expect(notice).toBeVisible();
   expect(await page.evaluate(() => Reflect.get(globalThis, '__scoreweaveTestRan'))).toBeUndefined();
 
   await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
   await expect.poll(() => page.evaluate(() => Reflect.get(globalThis, '__scoreweaveTestRan'))).toEqual(expect.any(String));
   await expect(notice).toBeHidden();
-  expect(await page.evaluate(key => localStorage.getItem(key), evaluatingKey)).toBeNull();
+  expect(await page.evaluate(key => sessionStorage.getItem(key), evaluatingKey)).toBeNull();
 });
 
 test('saves imported source and sets the mark before evaluating it', async ({ page }) => {
-  await page.addInitScript(({ tabKey, testTab }) => sessionStorage.setItem(tabKey, testTab), { tabKey, testTab });
   const editor = await gotoLearningEditor(page);
-  const source = `globalThis.__scoreweaveLinkMark = localStorage.getItem('${evaluatingKey}')
+  const source = `globalThis.__scoreweaveLinkMark = sessionStorage.getItem('${evaluatingKey}')
 globalThis.__scoreweaveLinkCode = localStorage.getItem('scoreweave.learning-editor.code')
 $: note("a4").s("sine")`;
   await pasteCode(editor.getByRole('textbox'), shareLink(source));
 
   await expect.poll(() => page.evaluate(() => Reflect.get(globalThis, '__scoreweaveLinkCode'))).toBe(source);
   expect(await page.evaluate(() => Reflect.get(globalThis, '__scoreweaveLinkMark'))).toEqual(expect.any(String));
-  expect(await page.evaluate(key => localStorage.getItem(key), evaluatingKey)).toBeNull();
+  expect(await page.evaluate(key => sessionStorage.getItem(key), evaluatingKey)).toBeNull();
 });
 
 test('opens a saved endless loop in recovery without running it', async ({ page }) => {
   const interrupted = 'while(true){}';
-  await page.addInitScript(({ tabKey, testTab, evaluatingKey, interrupted }) => {
-    sessionStorage.setItem(tabKey, testTab);
+  await page.addInitScript(({ evaluatingKey, interrupted }) => {
     localStorage.setItem('scoreweave.learning-editor.code', interrupted);
-    localStorage.setItem(evaluatingKey, 'interrupted');
-  }, { tabKey, testTab, evaluatingKey, interrupted });
+    sessionStorage.setItem(evaluatingKey, 'interrupted');
+  }, { evaluatingKey, interrupted });
 
   const editor = await gotoLearningEditor(page);
   await expect(editor.getByRole('textbox').locator('.cm-line')).toHaveText(interrupted);
@@ -63,7 +57,6 @@ test('opens a saved endless loop in recovery without running it', async ({ page 
 });
 
 test('reloads normally during sample loading and guards the learner continuation', async ({ page }) => {
-  await page.addInitScript(({ tabKey, testTab }) => sessionStorage.setItem(tabKey, testTab), { tabKey, testTab });
   let releaseMap!: () => void;
   const held = new Promise<void>(resolve => { releaseMap = resolve; });
   await page.route(/\/sounds\/[^?#]+\.json(?:\?|$)/, route => route.fulfill({ json: {} }));
@@ -73,10 +66,10 @@ test('reloads normally during sample loading and guards the learner continuation
   });
 
   const editor = await gotoLearningEditor(page);
-  const mark = () => page.evaluate(key => localStorage.getItem(key), evaluatingKey);
+  const mark = () => page.evaluate(key => sessionStorage.getItem(key), evaluatingKey);
   const source = `{
   await samples('/crash-guard-map.json')
-  globalThis.__asyncCodeMark = localStorage.getItem('${evaluatingKey}')
+  globalThis.__asyncCodeMark = sessionStorage.getItem('${evaluatingKey}')
 }
 $: note("a4").s("sine")`;
   try {
@@ -99,29 +92,43 @@ $: note("a4").s("sine")`;
 });
 
 test('one tab keeps its recovery mark while another tab evaluates normally', async ({ page, context }) => {
-  await page.addInitScript(({ tabKey, testTab, evaluatingKey }) => {
-    sessionStorage.setItem(tabKey, testTab);
-    localStorage.setItem(evaluatingKey, 'interrupted');
-  }, { tabKey, testTab, evaluatingKey });
-
-  const first = await gotoLearningEditor(page);
+  await page.goto('/');
+  await page.evaluate(key => sessionStorage.setItem(key, 'interrupted'), evaluatingKey);
+  await page.reload();
+  const first = await openLearningEditor(page);
   await expect(first.getByRole('status').filter({ hasText: recoveryNotice })).toBeVisible();
   const secondPage = await context.newPage();
   const second = await gotoLearningEditor(secondPage);
   await expect(second.getByRole('status').filter({ hasText: recoveryNotice })).toBeHidden();
   await expect(second.getByRole('group', { name: /Measure 1|Takt 1/ })).toBeVisible();
-  expect(await page.evaluate(key => localStorage.getItem(key), evaluatingKey)).toBe('interrupted');
+  expect(await page.evaluate(key => sessionStorage.getItem(key), evaluatingKey)).toBe('interrupted');
+});
+
+test('opening a new tab from the interrupted tab clears its inherited copy', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(key => sessionStorage.setItem(key, 'interrupted'), evaluatingKey);
+  const popupOpened = page.waitForEvent('popup');
+  await page.evaluate(() => { window.open(location.href); });
+  const popup = await popupOpened;
+  await popup.waitForLoadState();
+  const mark = (tab: typeof page) => tab.evaluate(key => sessionStorage.getItem(key), evaluatingKey);
+  expect(await mark(popup)).toBe('interrupted');
+
+  const editor = await openLearningEditor(popup);
+  await expect(editor.getByRole('status').filter({ hasText: recoveryNotice })).toBeHidden();
+  await expect(editor.getByRole('group', { name: /Measure 1|Takt 1/ })).toBeVisible();
+  expect(await mark(popup)).toBeNull();
+  expect(await mark(page)).toBe('interrupted');
 });
 
 test('block suggestions preserve recovery and guard their own evaluations', async ({ page }) => {
-  const marker = `localStorage.getItem('${evaluatingKey}')`;
+  const marker = `sessionStorage.getItem('${evaluatingKey}')`;
   const source = `globalThis.__blockEvaluationMarks = [...(globalThis.__blockEvaluationMarks ?? []), ${marker}]
 $: note("a4").s("sine")`;
-  await page.addInitScript(({ tabKey, testTab, evaluatingKey, source }) => {
-    sessionStorage.setItem(tabKey, testTab);
-    localStorage.setItem(evaluatingKey, 'interrupted');
+  await page.addInitScript(({ evaluatingKey, source }) => {
+    sessionStorage.setItem(evaluatingKey, 'interrupted');
     localStorage.setItem('scoreweave.learning-editor.code', source);
-  }, { tabKey, testTab, evaluatingKey, source });
+  }, { evaluatingKey, source });
 
   const editor = await gotoLearningEditor(page);
   const chip = editor.getByRole('button', { name: /^(Melody, line|Melodie, Zeile) 2$/ });

@@ -1,23 +1,21 @@
-const tabKey = 'scoreweave.learning-editor.tab';
-const markPrefix = 'scoreweave.learning-editor.evaluating.';
-let markKey: string | undefined;
+const evaluatingKey = 'scoreweave.learning-editor.evaluating';
+let checkedOpener = false;
 let evaluating = false;
 
-function tabMarkKey() {
-  if (markKey) return markKey;
-  // A new window with an opener can inherit a copy of the opener's session storage.
-  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-  let tab = window.opener && navigation?.type === 'navigate' ? null : sessionStorage.getItem(tabKey);
-  if (!tab) {
-    tab = crypto.getRandomValues(new Uint32Array(2)).join('-');
-    sessionStorage.setItem(tabKey, tab);
+function tabMarks() {
+  // Session storage is keyed by the browser tab and survives reloading it.
+  if (!checkedOpener) {
+    checkedOpener = true;
+    // A fresh tab with an opener can inherit a copy of its session storage.
+    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (window.opener && navigation?.type === 'navigate') sessionStorage.removeItem(evaluatingKey);
   }
-  return markKey = markPrefix + tab;
+  return sessionStorage;
 }
 
 export function interruptedEvaluation() {
   try {
-    return !evaluating && localStorage.getItem(tabMarkKey()) !== null;
+    return !evaluating && tabMarks().getItem(evaluatingKey) !== null;
   } catch {
     return false;
   }
@@ -25,7 +23,7 @@ export function interruptedEvaluation() {
 
 export function clearInterruptedEvaluation() {
   try {
-    localStorage.removeItem(tabMarkKey());
+    tabMarks().removeItem(evaluatingKey);
   } catch {
     // Evaluation still works without device storage.
   }
@@ -34,7 +32,7 @@ export function clearInterruptedEvaluation() {
 function startEvaluation() {
   evaluating = true;
   try {
-    localStorage.setItem(tabMarkKey(), 'evaluating');
+    tabMarks().setItem(evaluatingKey, 'evaluating');
   } catch {
     // Evaluation still works without device storage.
   }
