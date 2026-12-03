@@ -5,6 +5,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 const melody = '$: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba")._staff()';
 const promptText = 'Drag a note up or down.';
+const stepsPerMeasure = 16;
+const twoMeasuresMs = 8 * 60_000 / 112;
 
 async function openJoinIn(page: Page) {
   await page.addInitScript(() => { Object.assign(window, { __introStart: 'join-in' }); });
@@ -16,7 +18,7 @@ async function sourceText(page: Page) {
   return (await page.locator('#intro .cm-line').allTextContents()).join('\n');
 }
 
-test('plays the edited note when its measure next comes around and brings in growth', async ({ page }) => {
+test('plays the edited pitch at its next occurrence without jumping the melody', async ({ page }) => {
   await observeOutput(page, 'audible');
   const intro = await openJoinIn(page);
   const prompt = intro.getByText(promptText, { exact: true });
@@ -27,16 +29,33 @@ test('plays the edited note when its measure next comes around and brings in gro
   await expect(prompt).toBeVisible();
 
   const band = intro.getByRole('group', { name: 'Staff Band', exact: true });
+  const firstMeasure = band.getByRole('group', { name: /^Measure 1: C4 quarter note/ });
+  await expect(firstMeasure.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '', { timeout: 5000 });
   await band.getByRole('button', { name: 'Measure 1, beat 1, C4', exact: true }).press('ArrowUp');
   const edited = original.replace('<[c4 e4', '<[d4 e4');
   await expect.poll(() => sourceText(page)).toBe(edited);
   await expect(prompt).toBeVisible();
+
+  // Join-in starts on measure 2. Edit after the next C4 has begun, so measure 2
+  // must play once more before the D4. Read the recorded downbeats of those bars.
+  const downbeats = [
+    { step: stepsPerMeasure, pitch: 261.63, otherPitch: 293.66, note: 'original C4' },
+    { step: 2 * stepsPerMeasure, pitch: 392, otherPitch: 293.66, note: 'intervening G4' },
+    { step: 3 * stepsPerMeasure, pitch: 293.66, otherPitch: 261.63, note: 'edited D4' },
+  ];
+  // The extra time lets the probe deliver the block. The PCM windows stay on the exact beats.
+  const captureTimeout = Math.ceil(twoMeasuresMs) + 500;
   const updatedMeasure = band.getByRole('group', { name: /^Measure 1: D4 quarter note/ });
-  await expect(updatedMeasure.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '', { timeout: 3500 });
-  // The Intro starts on the second measure. The edited first note sounds
-  // when measure 1 returns, sixteen sixteenths later.
-  const before = await drumOutputStepTone(page, 0.25, 293.66);
-  expect(await drumOutputStepTone(page, 16.25, 293.66)).toBeGreaterThan(before + 0.005);
+  await Promise.all([
+    expect(updatedMeasure.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '', { timeout: captureTimeout }),
+    ...downbeats.map(async ({ step, pitch, otherPitch, note }) => {
+      const [heard, alternative] = await Promise.all([
+        drumOutputStepTone(page, step, pitch, captureTimeout),
+        drumOutputStepTone(page, step, otherPitch, captureTimeout),
+      ]);
+      expect(heard, note).toBeGreaterThan(Math.max(0.03, alternative));
+    }),
+  ]);
   await expect(prompt).toBeHidden({ timeout: 5000 });
 
   await expect.poll(() => sourceText(page)).toMatch(/\.r(?:oo?m?)?\._staff/);
