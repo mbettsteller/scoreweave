@@ -23,6 +23,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   const effects = view.querySelector<HTMLElement>('#backstage-effects')!;
   const drumChoices = view.querySelector<HTMLFieldSetElement>('#backstage-drums')!;
   const retake = view.querySelector<HTMLButtonElement>('#backstage-retake')!;
+  const keepVoice = view.querySelector<HTMLButtonElement>('#backstage-keep')!;
   const marimba = view.querySelector<HTMLButtonElement>('#backstage-marimba')!;
   const beats = Array.from(view.querySelectorAll('.backstage-beats i'));
   const stopIntro = document.createElement('button');
@@ -75,6 +76,7 @@ export function setupBackstage(locale: typeof en, language: string) {
 
   view.lang = language;
   retake.textContent = copy.retake;
+  keepVoice.textContent = copy.keepVoice;
   view.querySelector('#backstage-score-heading')!.textContent = copy.score;
 
   function render(next: Phase) {
@@ -104,6 +106,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     effects.hidden = !playing || !voice;
     if (playing && voice) effectPicker.show(voice.effect);
     retake.hidden = !voice || (!playing && phase !== 'stopped');
+    keepVoice.hidden = retake.hidden;
     marimba.hidden = phase !== 'idle' && !marimbaSelected;
     marimba.textContent = marimbaSelected ? copy.record : copy.playMarimba;
     marimba.setAttribute('aria-disabled', String(waiting || recording || starting));

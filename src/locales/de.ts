@@ -32,6 +32,7 @@ export const de = {
     stop: 'Stopp',
     original: 'Original',
     retake: 'Nochmal aufnehmen',
+    keepVoice: 'Meine Stimme behalten',
     replay: 'Erneut abspielen',
     openingDrums: 'Schlagzeug vom Anfang',
     makeRest: 'Pause setzen',

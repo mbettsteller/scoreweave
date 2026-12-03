@@ -471,5 +471,5 @@ export function setupInstrumentDemo() {
     demo.hidden = true;
   }
 
-  return { open, close, useVoiceSound, voiceSound: () => currentVoice };
+  return { open, close, useVoiceSound, revealKeep, voiceSound: () => currentVoice };
 }

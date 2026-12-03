@@ -193,6 +193,12 @@ function openDemoFromBackstage() {
   demo.open();
 }
 
+document.querySelector<HTMLButtonElement>('#backstage-keep')!.addEventListener('click', () => {
+  backstage.close();
+  openDemoFromBackstage();
+  demo.revealKeep();
+});
+
 const activities = [
   ['#backstage-open-demo', copy.instrumentDemo.heading, openDemoFromBackstage],
   ['#backstage-open-drums', copy.drumLoop.open, drumLoop.open],

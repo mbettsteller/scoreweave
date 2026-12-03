@@ -31,6 +31,7 @@ export const en = {
     stop: 'Stop',
     original: 'Original',
     retake: 'Another take',
+    keepVoice: 'Keep my voice',
     replay: 'Play again',
     openingDrums: 'Opening drums',
     makeRest: 'Make a rest',
