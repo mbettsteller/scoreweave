@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { dragPitchName, snapDraggedPitch } from '../src/intro/drag-pitch';
+import { snapDraggedPitch } from '../src/intro/drag-pitch';
+import { pitchName } from '../src/naming';
 
 const e4 = { step: 'E', octave: 4 };
 
@@ -24,7 +25,7 @@ test('ignores a drag without valid staff geometry or a diatonic starting pitch',
 
 test('names a snapped B natural for the learner while keeping its Strudel token', () => {
   const pitch = snapDraggedPitch({ step: 'A', octave: 4 }, -5, 5)!;
-  expect(dragPitchName(pitch, 'de-AT')).toBe('H4');
-  expect(dragPitchName(pitch, 'en-US')).toBe('B4');
+  expect(pitchName(pitch, 'de-AT')).toBe('H4');
+  expect(pitchName(pitch, 'en-US')).toBe('B4');
   expect(pitch.token).toBe('b4');
 });

@@ -1,7 +1,7 @@
 import type { Pattern } from '@strudel/core';
-import { dragPitchName, snapDraggedPitch } from '../intro/drag-pitch';
+import { snapDraggedPitch } from '../intro/drag-pitch';
 import { rewriteDraggedNote } from '../intro/drag-source';
-import { writtenPitchToken, type WrittenPitch } from '../naming';
+import { pitchName, writtenPitchToken, type WrittenPitch } from '../naming';
 import { beatsPerMeasure, cMajorPitches } from '../phrase';
 import type { RhythmPitch } from '../rhythm';
 import { readPitch } from './reading';
@@ -12,9 +12,15 @@ export interface StaffBandDragOptions {
     source: string;
     pattern: Pattern;
     locations: ReadonlyArray<readonly [number, number]>;
-  };
+  } | undefined;
   noteLabel: (measure: number, beat: number, pitch: string) => string;
-  onChange: (source: string) => void;
+  onChange: (source: string, edit: StaffBandNoteEdit) => void;
+}
+
+export interface StaffBandNoteEdit {
+  measure: number;
+  onset: number;
+  range: readonly [number, number];
 }
 
 interface DragMeasure {
@@ -45,7 +51,9 @@ interface Gesture {
 }
 
 function readEdit(options: StaffBandDragOptions, measure: number, onset: number) {
-  const { source, pattern, locations } = options.getSource();
+  const snapshot = options.getSource();
+  if (!snapshot) return;
+  const { source, pattern, locations } = snapshot;
   const event = pattern.queryArc(measure, measure + 1).find(hap =>
     hap.hasOnset() && Math.abs(Number(hap.whole.begin) - measure - onset) < 1e-8,
   );
@@ -54,7 +62,7 @@ function readEdit(options: StaffBandDragOptions, measure: number, onset: number)
   const token = writtenPitchToken(pitch);
   const ranges = locations.filter(([from, to]) => source.slice(from, to) === token
     && event?.context.locations?.some(({ start, end }) => start === from && end === to));
-  if (ranges.length === 1) return { source, pitch, range: ranges[0] };
+  if (ranges.length === 1) return { source, pitch, note: { measure, onset, range: ranges[0] } };
 }
 
 function ghostHead({ x, y, element }: DragNote['heads'][number]) {
@@ -102,8 +110,8 @@ export function createStaffBandDrag(
   }
 
   function commit(edit: NonNullable<ReturnType<typeof readEdit>>, pitch: RhythmPitch) {
-    const changed = rewriteDraggedNote(edit.source, edit.range, edit.pitch, pitch);
-    if (changed !== edit.source) options.onChange(changed);
+    const changed = rewriteDraggedNote(edit.source, edit.note.range, edit.pitch, pitch);
+    if (changed !== edit.source) options.onChange(changed, edit.note);
   }
 
   function active(event: PointerEvent) {
@@ -117,7 +125,7 @@ export function createStaffBandDrag(
   function showPitch(current: Gesture, pitch: RhythmPitch) {
     const steps = cMajorPitches.indexOf(current.engravedPitch) - cMajorPitches.indexOf(pitch);
     current.preview.setAttribute('transform', `translate(0 ${steps * current.stepHeightInSvg})`);
-    const name = dragPitchName(pitch, language);
+    const name = pitchName(pitch, language);
     if (feedback.textContent !== name) feedback.textContent = name;
   }
 
@@ -159,7 +167,7 @@ export function createStaffBandDrag(
     button.dataset.notePosition = `${measure}:${note.onset}`;
     button.style.setProperty('--drag-note-x', `${head.x / geometry.width * 100}%`);
     button.style.setProperty('--drag-note-y', `${head.y / geometry.height * 100}%`);
-    button.setAttribute('aria-label', options.noteLabel(measure + 1, note.onset * beatsPerMeasure + 1, dragPitchName(engravedPitch, language)));
+    button.setAttribute('aria-label', options.noteLabel(measure + 1, note.onset * beatsPerMeasure + 1, pitchName(engravedPitch, language)));
     button.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
 
     if (gesture?.measure === measure && gesture.onset === note.onset) {
@@ -196,7 +204,7 @@ export function createStaffBandDrag(
       const pitch = snapDraggedPitch(edit.pitch, event.key === 'ArrowUp' ? -1 : 1, 1);
       if (pitch) {
         commit(edit, pitch);
-        feedback.textContent = dragPitchName(pitch, language);
+        feedback.textContent = pitchName(pitch, language);
       }
     });
     geometry.art.append(button);
