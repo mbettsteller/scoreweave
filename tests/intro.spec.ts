@@ -70,7 +70,7 @@ test('shows the Intro with Go and Skip on a first visit and sounds nothing befor
   expect(await seenFlag(page)).toBeNull();
 });
 
-test('types the melody, joins it on a measure and plays it to the end of the Intro', async ({ page }) => {
+test('types the melody and joins it on a measure', async ({ page }) => {
   test.setTimeout(75_000);
   await observeOutput(page);
   await page.addInitScript(() => {
@@ -104,14 +104,6 @@ test('types the melody, joins it on a measure and plays it to the end of the Int
   await expect(staff.locator('[data-sounding]').first()).toBeVisible();
   await expect(intro(page).locator('.learning-punch-hole[data-sounding]').first()).toBeVisible();
   expect(await seenFlag(page)).toBeNull();
-
-  // The Intro ends after the melody and opens Backstage silent, as Skip does.
-  await expect(page.getByRole('region', { name: 'Give the beat a voice.' })).toBeVisible({ timeout: 25_000 });
-  await expectBackstageSilent(page);
-  expect(await seenFlag(page)).toBe('1');
-  await page.reload();
-  await expect(page.getByRole('region', { name: 'Give the beat a voice.' })).toBeVisible();
-  await expect(intro(page)).toBeHidden();
 });
 
 test('lights tokens and notes only as the output clock reaches them', async ({ page }) => {

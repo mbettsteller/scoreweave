@@ -1,7 +1,11 @@
 export const editorSampleNames = ['bd', 'sd', 'hh', 'cp', 'marimba', 'piano'] as const;
 export const editorSynthNames = ['triangle', 'sine', 'square', 'sawtooth'] as const;
 export const offeredEditorSounds = [...editorSampleNames, ...editorSynthNames];
-export const editorSoundNames: readonly string[] = [...offeredEditorSounds, 'saw'];
+export const editorSoundAliases = new Map([
+  ['saw', 'sawtooth'],
+  ['bass', 'triangle'],
+]);
+export const editorSoundNames: readonly string[] = [...offeredEditorSounds, ...editorSoundAliases.keys()];
 
 export function canPlayEditorSound(sound: string) {
   return editorSoundNames.includes(sound.toLowerCase());

@@ -47,7 +47,7 @@ export const de = {
     again: 'Intro nochmal',
     source: 'Strudel-Code des Intros',
     pianoRoll: 'Klavierrolle des Intros',
-    lines: { melody: 'Die Melodie' },
+    lines: { melody: 'Die Melodie', drum: 'Die Trommeln', bass: 'Der Bass', effect: 'Hall hinzufügen' },
   },
   learningEditor: {
     missions: {
