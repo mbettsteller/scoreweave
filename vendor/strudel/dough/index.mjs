@@ -1,5 +1,5 @@
 import { registerControl } from '../core/index.mjs';
-import '../chunks/spectrum-D8W_xYL4.mjs';
+import '../chunks/spectrum-DbcS84fs.mjs';
 import { _ as ensureMinimalOutput, ax as getAudioContext } from '../chunks/dspworklet-CtS_rPTl.mjs';
 import { register, stack, Pattern, noteToMidi } from '../pattern/index.mjs';
 

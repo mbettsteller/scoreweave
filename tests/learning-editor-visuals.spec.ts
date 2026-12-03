@@ -87,6 +87,21 @@ function newestSpectrumPeak(canvas: Locator) {
   });
 }
 
+function scopeCrossings(canvas: Locator) {
+  return canvas.evaluate(element => {
+    const canvas = element as HTMLCanvasElement;
+    const pixels = canvas.getContext('2d')!.getImageData(0, Math.round(canvas.height / 2), canvas.width, 1).data;
+    let runs = 0;
+    let previous = false;
+    for (let x = 0; x < canvas.width; x++) {
+      const current = pixels[x * 4 + 3] > 64;
+      if (current && !previous) runs++;
+      previous = current;
+    }
+    return runs;
+  });
+}
+
 test('shows each inline visual under its code on a phone', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const code = [
@@ -247,6 +262,39 @@ test('inline scope and spectrum show the live signal after the output clock reac
   // The 440 Hz band in a 2048-point FFT is around 55% down the logarithmic display.
   check(reading.peak, 'Spectrum energy is in the 440 Hz band').toBeGreaterThan(0.48);
   check(reading.peak, 'Spectrum energy is in the 440 Hz band').toBeLessThan(0.65);
+  await editor.getByRole('button', { name: 'Stop', exact: true }).click();
+});
+
+test('scope and spectrum stay on the audible note until the output clock advances', async ({ page }) => {
+  await observeOutput(page);
+  await controlInlineVisualClock(page, [440, 1760]);
+  const { editor } = await enterCode(page,
+    'setcpm(60)\n$: note("a4 a6").s("sine").gain(.5).fft(6).slow(4)._scope({ scale: 1 })._spectrum()');
+  const scope = editor.getByRole('img', { name: 'Oscilloscope' }).locator('canvas');
+  const spectrum = editor.getByRole('img', { name: 'Spectrum' }).locator('canvas');
+  const sounding = editor.locator('.learning-code-sounding').filter({ hasText: /^a[46]$/ });
+  const level = (frequency: number) => page.evaluate(frequency => window.outputLevelNear!(frequency), frequency);
+  const spectrumPeak = async () => (await newestSpectrumPeak(spectrum)).peak;
+  await page.evaluate(() => { window.inlineVisualClock.onsets.length = 0; });
+  await editor.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect.poll(() => level(440)).toBeGreaterThan(-45);
+  await page.evaluate(() => { window.inlineVisualClock.cycle = 0.1; });
+  await expect(sounding).toHaveText('a4');
+  await expect.poll(() => scopeCrossings(scope)).toBeGreaterThan(8);
+  await expect.poll(spectrumPeak).toBeGreaterThan(0.48);
+  const firstCrossings = await scopeCrossings(scope);
+
+  // The graph has switched to the high tone while the audible clock stays on A4.
+  await expect.poll(() => level(1760)).toBeGreaterThan(-45);
+  await expect.poll(() => page.evaluate(() => window.inlineVisualClock.renderCycle)).toBeGreaterThan(2.2);
+  await expect(sounding).toHaveText('a4');
+  expect.soft(await scopeCrossings(scope), 'Scope still shows the low tone').toBeLessThan(firstCrossings * 2);
+  expect.soft(await spectrumPeak(), 'Spectrum still shows the low tone').toBeGreaterThan(0.48);
+
+  await page.evaluate(() => { window.inlineVisualClock.cycle = 2.14; });
+  await expect(sounding).toHaveText('a6');
+  await expect.poll(() => scopeCrossings(scope)).toBeGreaterThan(firstCrossings * 2);
+  await expect.poll(spectrumPeak).toBeLessThan(0.46);
   await editor.getByRole('button', { name: 'Stop', exact: true }).click();
 });
 

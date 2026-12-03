@@ -1,4 +1,5 @@
 declare module '@strudel/webaudio' {
+  export const analysers: Record<string, AnalyserNode | undefined>;
   export function registerZZFXSounds(): void;
   export function soundAlias(original: string, alias: string): void;
   export function aliasBank(aliases: Record<string, string | string[]>): Promise<void>;

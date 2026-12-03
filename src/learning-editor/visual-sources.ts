@@ -4,6 +4,10 @@ import { getWidgetID, registerWidgetType, type Widget } from '@strudel/transpile
 const inlineKinds = ['scope', 'spiral', 'pitchwheel', 'spectrum', 'print'] as const;
 const fullKinds = ['pianoroll', 'punchcard', 'wordfall', 'fscope', 'tscope', ...inlineKinds] as const;
 export type VisualKind = typeof fullKinds[number];
+export function visualAnalysisDomain(kind: VisualKind) {
+  if (kind === 'scope' || kind === 'tscope') return 'time';
+  if (kind === 'spectrum' || kind === 'fscope') return 'frequency';
+}
 export const visualMethodNames = [...fullKinds, ...inlineKinds.map(kind => `_${kind}`), '_punchcard', 'markcss'];
 for (const kind of [...inlineKinds, 'punchcard']) registerWidgetType(`_${kind}`);
 
@@ -44,8 +48,7 @@ export function collectLearningVisuals(widgets: readonly Widget[], position: (id
     if (typeof id !== 'string' || (inline && !inlinePositions.has(id))) return pattern;
     const { to, statement } = position(id);
     const options: Record<string, unknown> = argument && typeof argument === 'object' ? { ...argument } : {};
-    const analysisId = kind === 'scope' || kind === 'tscope' || kind === 'fscope' || kind === 'spectrum'
-      ? `scoreweave-visual-${statement ?? 'piece'}` : undefined;
+    const analysisId = visualAnalysisDomain(kind) ? `scoreweave-visual-${statement ?? 'piece'}` : undefined;
     const result = analysisId ? pattern.analyze(analysisId) : pattern;
     visuals.set(id, { kind, id, inline, pattern: result, to: inlinePositions.get(id) ?? to, options, analysisId });
     return result;
