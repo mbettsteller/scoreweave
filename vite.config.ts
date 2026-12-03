@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,40 @@ function namedWebAudioImports(): Plugin {
       if (!Array.from(this.getModuleIds()).some(id => webAudioEntry.test(id))) {
         this.error('The pinned Strudel WebAudio entry is missing from the build.');
       }
+    },
+  };
+}
+
+function offlineAppShell(): Plugin {
+  const worker = new URL('./src/offline/service-worker.js', import.meta.url);
+  return {
+    name: 'offline-app-shell',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'pre',
+      handler() {
+        return [{ tag: 'script', attrs: { type: 'module', src: '/src/offline/register.ts' }, injectTo: 'body' }];
+      },
+    },
+    writeBundle: {
+      // Emit before the release inventory enumerates JavaScript files.
+      order: 'pre',
+      async handler({ dir }) {
+        if (!dir) this.error('The service worker needs a static output directory.');
+        const source = await readFile(worker, 'utf8');
+        const files = await readdir(dir, { recursive: true, withFileTypes: true });
+        const paths = files.filter(file => file.isFile())
+          .map(file => relative(dir, join(file.parentPath, file.name)))
+          .filter(path => path !== 'service-worker.js' && path !== 'release-javascript.json' && !path.startsWith(`sounds${sep}`))
+          .sort();
+        const hash = createHash('sha256').update(source);
+        for (const path of paths) {
+          hash.update(JSON.stringify(path)).update(createHash('sha256').update(await readFile(join(dir, path))).digest());
+        }
+        const revision = hash.digest('hex');
+        const assets = paths.map(path => path.split(sep).map(encodeURIComponent).join('/'));
+        await writeFile(join(dir, 'service-worker.js'), `const offlineBuild = ${JSON.stringify({ revision, assets })};\n${source}`);
+      },
     },
   };
 }
@@ -87,7 +122,7 @@ function learningEditorReference(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [namedWebAudioImports(), releaseJavaScriptInventory(), learningEditorReference()],
+  plugins: [namedWebAudioImports(), offlineAppShell(), releaseJavaScriptInventory(), learningEditorReference()],
   build: {
     rolldownOptions: {
       treeshake: {
