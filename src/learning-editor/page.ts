@@ -46,6 +46,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const diagnostic = page.querySelector<HTMLElement>('#learning-editor-diagnostic')!;
   const symbolDiagnostic = symbols.querySelector<HTMLElement>('.learning-editor-symbol-diagnostic')!;
   const labels = copy.learningEditor;
+  const editorTitle = `${labels.heading} · ScoreWeave`;
   const soundStatus = document.createElement('div');
   soundStatus.className = 'learning-editor-sound-status';
   soundStatus.setAttribute('role', 'status');
@@ -302,6 +303,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       showDiagnostics([explainLearningError(evaluation.error, source)]);
       return;
     }
+    const title = evaluation.metadata?.title;
+    document.title = title ? `${title} · ${editorTitle}` : editorTitle;
     const warnings = explainSoundWarnings(evaluation.patterns, registeredEditorSoundNames());
     if (!mapsReady) warnings.clear();
     showDiagnostics([...(evaluation.warnings ?? []).map(warning => explainLearningError(warning, source)), ...warnings.values()]);
@@ -388,7 +391,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     detachNetworkListener = onSoundNeedsNetwork(soundNeedsNetwork);
     window.addEventListener('online', retrySoundLoads);
     page.hidden = false;
-    document.title = `${labels.heading} · ScoreWeave`;
+    document.title = editorTitle;
     void player.enableMissionFeedback().catch(() => { /* Sound remains optional. */ });
     const source = loadEditorCode();
     recoveryPending = interruptedEvaluation();

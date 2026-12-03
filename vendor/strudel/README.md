@@ -6,4 +6,6 @@ The deployed [Web Audio asset](https://strudel.cc/_astro/spectrum.lGLadU8M.js) c
 
 The build shares one Pattern implementation and one SuperDough sound registry. The selected entry points omit the REPL, its scheduler and hardware integrations. Kabelsalat uses its graph compiler with Strudel's generic audio worklet. The rebuild script records the changes to the upstream entry points and preserves ScoreWeave's existing audio scheduling calls.
 
+The build also copies the website metadata parser and records excluded integration names from the pinned package sources.
+
 Corresponding upstream source is identified by the full commit in [COMMIT](COMMIT) in [the upstream repository](https://codeberg.org/uzu/strudel). See [LICENSE](LICENSE) and the original source notices for upstream authorship and terms.
