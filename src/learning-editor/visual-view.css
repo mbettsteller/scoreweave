@@ -42,3 +42,11 @@
   accent-color: var(--saffron);
   touch-action: pan-y;
 }
+
+@media (max-width: 680px), (pointer: coarse) {
+  .learning-live-slider input {
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+  }
+}

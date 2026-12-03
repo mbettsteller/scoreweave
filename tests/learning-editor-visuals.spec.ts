@@ -160,6 +160,41 @@ test('renders the full-size visual above the code and follows the audible events
   await editor.getByRole('button', { name: 'Stop', exact: true }).click();
 });
 
+test('names each live slider and gives it a phone-sized touch target', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const { editor, input } = await enterCode(page, [
+    'const resonance = slider(0.4,0,1)',
+    '$: note("c4 e4").s("sine").lpq(resonance)',
+    '  .lpf(slider(800,200,2000,1))',
+    '  .gain(slider(0.5,0,1))',
+    '  .gain(slider(0.5,0,1))',
+  ].join('\n'));
+  const sliders = editor.getByRole('slider');
+  await expect(sliders).toHaveCount(4);
+  const targets = await sliders.evaluateAll(elements => elements.map(element => {
+    const { width, height } = element.getBoundingClientRect();
+    return { width, height };
+  }));
+  expect.soft(Math.min(...targets.map(target => target.width)), 'Smallest slider target width').toBeGreaterThanOrEqual(44);
+  expect.soft(Math.min(...targets.map(target => target.height)), 'Smallest slider target height').toBeGreaterThanOrEqual(44);
+  const controls = [
+    ['Slider (resonance)', '0.4'],
+    ['Slider (lpf)', '800'],
+    ['Slider (gain 1)', '0.5'],
+    ['Slider (gain 2)', '0.5'],
+  ];
+  for (const [name, value] of controls) {
+    const slider = editor.getByRole('slider', { name, exact: true });
+    await expect(slider).toHaveAttribute('aria-valuetext', value);
+  }
+
+  const cutoff = editor.getByRole('slider', { name: 'Slider (lpf)', exact: true });
+  await cutoff.press('End');
+  await expect(cutoff).toBeFocused();
+  await expect(cutoff).toHaveAttribute('aria-valuetext', '2000');
+  await expect(input).toContainText('lpf(slider(2000,200,2000,1))');
+});
+
 test('changing a live slider changes the sound and preserves the call in the copied code', async ({ page }) => {
   await observeOutput(page);
   const source = [
@@ -168,7 +203,7 @@ test('changing a live slider changes the sound and preserves the call in the cop
     '$: freq(slider(440,300,800,1)).s("sine").struct("x*4").gain(.25)',
   ].join('\n');
   const { editor, input } = await enterCode(page, source);
-  const slider = editor.getByRole('slider', { name: 'Slider', exact: true });
+  const slider = editor.getByRole('slider', { name: 'Slider (freq)', exact: true });
   await expect(slider).toHaveValue('440');
   const evaluations = () => page.evaluate(() => Reflect.get(globalThis, 'sliderEvaluationCount'));
   const level = (frequency: number) => page.evaluate(frequency => window.outputLevelNear!(frequency), frequency);

@@ -32,7 +32,7 @@ test('confirms the shared drum and bass link, plays both lines, and writes back 
   expect(prompts).toEqual(['confirm', 'confirm']);
   await expect.poll(() => code(source)).toBe(shared);
 
-  const slider = editor.getByRole('slider', { name: 'Slider', exact: true });
+  const slider = editor.getByRole('slider', { name: 'Slider (lpenv)', exact: true });
   await expect(slider).toHaveAttribute('aria-valuetext', '1.104');
   const cycleSeconds = 4 * 60 / 140;
   const measureCycle = async (cycle: number) => {
