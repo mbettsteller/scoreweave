@@ -39,7 +39,6 @@
   display: none;
 }
 
-#intro-label,
 #intro-status {
   margin: 0;
   min-height: 1.4em;
@@ -50,13 +49,38 @@
   display: none;
 }
 
-#intro-label:empty {
+#intro-label {
   position: absolute;
   width: 1px;
   height: 1px;
-  min-height: 0;
+  margin: 0;
   overflow: hidden;
+  white-space: nowrap;
   clip-path: inset(50%);
+}
+
+.intro-line-label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-block: 0.2rem;
+  color: var(--linen);
+  font: 700 0.875rem/1.125rem var(--font-ui);
+}
+
+.intro-line-effect {
+  visibility: hidden;
+  color: var(--teal-on-ink);
+}
+
+#intro[data-adding-reverb] .intro-line-effect {
+  visibility: visible;
+}
+
+.intro-frame .cm-line.intro-line-spacer {
+  height: 0;
+  line-height: 0;
+  overflow: hidden;
 }
 
 .intro-frame .cm-editor {
@@ -68,6 +92,37 @@
   overflow: hidden;
   border: 1px solid var(--frame-border);
   border-radius: var(--radius-panel);
+}
+
+@media (max-width: 42rem) {
+  #intro {
+    gap: 0.5rem;
+  }
+
+  #intro-heading {
+    font-size: clamp(1.375rem, 6vw, 1.7rem);
+  }
+
+  .intro-frame .cm-scroller {
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+
+  .intro-frame .cm-content {
+    padding: 0.5rem;
+  }
+
+  .intro-frame .intro-melody-line {
+    min-height: 3lh;
+  }
+
+  .intro-card .learning-punch-grid {
+    height: 3.25rem;
+  }
+
+  .intro-card .learning-punch-hole {
+    height: 0.35rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -84,7 +139,6 @@
 
   .intro-header,
   #intro-go,
-  #intro-label,
   #intro-status,
   .intro-frame {
     grid-column: 1;

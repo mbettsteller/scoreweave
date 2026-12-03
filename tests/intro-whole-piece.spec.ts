@@ -75,7 +75,12 @@ for (const { title, copy, ...screen } of layouts) {
           const source = codeIn(page);
           await expect(source).toContainText(tempo);
           await expect(source).toContainText(line, { timeout: 12_000 });
-          await expect(page.getByRole('status').filter({ hasText: copy.intro.lines[section] })).toBeVisible();
+          await expect(page.locator('#intro-label')).toHaveText(copy.intro.lines[section]);
+          const label = source.getByText(copy.intro.lines[section], { exact: true });
+          await expect(label).toBeVisible();
+          const above = await label.boundingBox();
+          const below = await source.locator('.cm-line').filter({ hasText: line }).boundingBox();
+          expect(above!.y + above!.height).toBeLessThanOrEqual(below!.y + 1);
           await expect(page.getByRole('group', { name: copy.staffBand.name, exact: true })).toBeVisible();
           await expect(page.getByRole('img', { name: copy.intro.pianoRoll, exact: true })).toBeVisible();
           await expect(page.getByRole('alert')).toHaveCount(0);
@@ -154,7 +159,7 @@ for (const { title, copy, ...screen } of layouts) {
         await startIntro(page, screen.hasTouch);
 
         await expect(codeIn(page)).toContainText(bass, { timeout: 1000 });
-        await expect(page.getByRole('status').filter({ hasText: copy.intro.lines.bass })).toBeVisible();
+        await expect(page.locator('#intro-label')).toHaveText(copy.intro.lines.bass);
         const strip = page.getByRole('img', { name: copy.learningEditor.blocks.drumPattern(5), exact: true });
         await expect(strip).toBeVisible();
         await expect(strip.locator('.drum-shuttle')).toBeHidden();

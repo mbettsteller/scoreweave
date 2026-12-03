@@ -3,7 +3,6 @@ import {
   introSections as melodySections,
   introState as melodyState,
   introTempo,
-  nextBoundary as melodyBoundary,
   sectionStart as melodyStart,
   type IntroLabel as MelodyLabel,
   type IntroSectionId as MelodySection,
@@ -148,18 +147,17 @@ export type BoundaryAction =
   | { action: 'join'; measure: number; section: IntroSectionId; revision: Revision }
   | { action: 'join-in' | 'fade' | 'hand-over'; measure: number };
 
-const laterActions: BoundaryAction[] = timeline.flatMap<BoundaryAction>(phase => [
+const actions: BoundaryAction[] = [{
+  action: 'join', measure: Math.floor(melodySections[0].typingMeasures) + 1, section: 'melody', revision: 'melody',
+}, ...timeline.flatMap<BoundaryAction>(phase => [
   ...(phase.onStart ? [{ action: phase.onStart, measure: phase.start }] : []),
   ...(phase.edits ?? []).map(edit => ({
     action: 'join' as const, measure: phase.start + edit.offset + edit.measures + 1,
     section: phase.id, revision: edit.revision,
   })),
-]);
-laterActions.push({ action: 'hand-over', measure: introLength });
+]), { action: 'hand-over', measure: introLength }];
 
 // Return the first scheduled action strictly after this position.
 export function nextBoundary(position: number): BoundaryAction | undefined {
-  const first = melodyBoundary(position);
-  if (first?.action === 'join') return { ...first, revision: 'melody' };
-  return laterActions.find(({ measure }) => measure > position);
+  return actions.find(({ measure }) => measure > position);
 }

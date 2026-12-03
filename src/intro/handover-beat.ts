@@ -1,25 +1,15 @@
 import { drumMeasureDuration } from '../drum-loop';
+import type { ContinuedPlayback } from '../learning-editor/player';
 
 export const introBeatDuration = 8 * drumMeasureDuration;
 
-export type RunningIntroBeat = {
-  /** The opening measure boundary in seconds on the AudioContext shared by both players. */
-  startTime: number;
-  /** Reads the audible position on the same timeline as startTime. */
-  outputTime: () => number | undefined;
-  /** Sets or shortens a render-clock cutoff. The Intro player owns its cleanup at that time. */
-  stopAt: (time: number) => void;
-  stop: () => void;
-};
-
 export function createHandoverBeat(
-  { startTime, outputTime, stopAt, stop: stopPlayback }: RunningIntroBeat,
+  { startTime, endTime: initialEnd, outputTime, stopAt, stop: stopPlayback }: ContinuedPlayback,
   onEnd: (reason: 'expired' | 'switched' | 'stopped') => void,
 ) {
-  let endTime = startTime + introBeatDuration;
+  let endTime = initialEnd;
   let active = true;
   let handoverScheduled = false;
-  stopAt(endTime);
 
   /** Takes a render-safe earliest time and returns the shared cutoff and start, if any. */
   function scheduleHandover(earliestTime: number) {

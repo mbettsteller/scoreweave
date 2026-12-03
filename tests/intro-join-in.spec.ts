@@ -1,10 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectPianoPitch, observeOutput } from './web-audio';
+import { drumOutputStepTone, observeOutput } from './web-audio';
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
 const melody = '$: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba")._staff()';
 const promptText = 'Drag a note up or down.';
+const stepsPerMeasure = 16;
+const twoMeasuresMs = 8 * 60_000 / 112;
 
 async function openJoinIn(page: Page) {
   await page.addInitScript(() => { Object.assign(window, { __introStart: 'join-in' }); });
@@ -16,8 +18,8 @@ async function sourceText(page: Page) {
   return (await page.locator('#intro .cm-line').allTextContents()).join('\n');
 }
 
-test('plays the edited pitch on the next measure and brings in growth around it', async ({ page }) => {
-  await observeOutput(page);
+test('plays the edited pitch at its next occurrence without jumping the melody', async ({ page }) => {
+  await observeOutput(page, 'audible');
   const intro = await openJoinIn(page);
   const prompt = intro.getByText(promptText, { exact: true });
   await expect(prompt).toBeHidden();
@@ -27,13 +29,33 @@ test('plays the edited pitch on the next measure and brings in growth around it'
   await expect(prompt).toBeVisible();
 
   const band = intro.getByRole('group', { name: 'Staff Band', exact: true });
+  const firstMeasure = band.getByRole('group', { name: /^Measure 1: C4 quarter note/ });
+  await expect(firstMeasure.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '', { timeout: 5000 });
   await band.getByRole('button', { name: 'Measure 1, beat 1, C4', exact: true }).press('ArrowUp');
   const edited = original.replace('<[c4 e4', '<[d4 e4');
   await expect.poll(() => sourceText(page)).toBe(edited);
   await expect(prompt).toBeVisible();
+
+  // Join-in starts on measure 2. Edit after the next C4 has begun, so measure 2
+  // must play once more before the D4. Read the recorded downbeats of those bars.
+  const downbeats = [
+    { step: stepsPerMeasure, pitch: 261.63, otherPitch: 293.66, note: 'original C4' },
+    { step: 2 * stepsPerMeasure, pitch: 392, otherPitch: 293.66, note: 'intervening G4' },
+    { step: 3 * stepsPerMeasure, pitch: 293.66, otherPitch: 261.63, note: 'edited D4' },
+  ];
+  // The extra time lets the probe deliver the block. The PCM windows stay on the exact beats.
+  const captureTimeout = Math.ceil(twoMeasuresMs) + 500;
   const updatedMeasure = band.getByRole('group', { name: /^Measure 1: D4 quarter note/ });
-  await expect(updatedMeasure.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '', { timeout: 3500 });
-  await expectPianoPitch(page, 293.66);
+  await Promise.all([
+    expect(updatedMeasure.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '', { timeout: captureTimeout }),
+    ...downbeats.map(async ({ step, pitch, otherPitch, note }) => {
+      const [heard, alternative] = await Promise.all([
+        drumOutputStepTone(page, step, pitch, captureTimeout),
+        drumOutputStepTone(page, step, otherPitch, captureTimeout),
+      ]);
+      expect(heard, note).toBeGreaterThan(Math.max(0.03, alternative));
+    }),
+  ]);
   await expect(prompt).toBeHidden({ timeout: 5000 });
 
   await expect.poll(() => sourceText(page)).toMatch(/\.r(?:oo?m?)?\._staff/);
@@ -66,6 +88,88 @@ test('continues after the seven-measure hold without input', async ({ page }) =>
   expect(Date.now() - began).toBeGreaterThan(13_500);
   await expect.poll(() => sourceText(page), { timeout: 5500 }).toContain(melody.replace('._staff()', '.room(0.5)._staff()'));
 });
+
+test('plays an edited second-measure note on its next occurrence within the two-measure phrase', async ({ page }) => {
+  await observeOutput(page, 'audible');
+  const intro = await openJoinIn(page);
+  await intro.getByRole('button', { name: 'Go', exact: true }).click();
+  const band = intro.getByRole('group', { name: 'Staff Band', exact: true });
+  const first = band.getByRole('group', { name: /^Measure 1:/ }).locator('.staff-band-notehead').first();
+  await band.getByRole('button', { name: 'Measure 2, beat 1, G4', exact: true }).press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => sourceText(page)).toContain('[b4 f4 d4 c4]');
+  await expect(first).toHaveAttribute('data-sounding', '', { timeout: 3500 });
+  const between = await drumOutputStepTone(page, 16.25, 493.88);
+  const edited = band.getByRole('group', { name: /^Measure 2: B4 quarter note/ }).locator('.staff-band-notehead').first();
+  await expect(edited).toHaveAttribute('data-sounding', '', { timeout: 3000 });
+  expect(await drumOutputStepTone(page, 32.25, 493.88)).toBeGreaterThan(between + 0.005);
+});
+
+test('holds the Staff Band in place while growth begins during a drag', async ({ page }) => {
+  const intro = await openJoinIn(page);
+  await intro.getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(intro.getByText(promptText, { exact: true })).toBeVisible();
+  const band = intro.getByRole('group', { name: 'Staff Band', exact: true });
+  const measures = band.getByRole('group', { name: /^Measure [12]:/ });
+  const boxes = async () => Promise.all((await measures.all()).map(node => node.boundingBox()));
+  await band.getByRole('button', { name: 'Measure 1, beat 1, C4', exact: true }).press('ArrowUp');
+  const held = await band.getByRole('button', { name: 'Measure 2, beat 4, C4', exact: true }).boundingBox();
+  const x = held!.x + held!.width / 2;
+  const y = held!.y + held!.height / 2;
+  const before = await boxes();
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  try {
+    await page.mouse.move(x, y - 5);
+    await expect(band.locator('.staff-band-drag-preview')).toBeVisible();
+    await expect(page.locator('#intro-label')).toHaveText('Add reverb', { timeout: 5000 });
+    expect(await boxes()).toEqual(before);
+    await expect(band.locator('.staff-band-drag-preview')).toBeVisible();
+  } finally {
+    await page.mouse.move(x, y);
+    await page.mouse.up();
+  }
+});
+
+test('advances the fade and hand-over when the learner joins early', async ({ page }) => {
+  test.setTimeout(45_000);
+  await observeOutput(page, 'audible');
+  const intro = await openJoinIn(page);
+  const began = Date.now();
+  await intro.getByRole('button', { name: 'Go', exact: true }).click();
+  await intro.getByRole('button', { name: 'Measure 1, beat 1, C4', exact: true }).press('ArrowUp');
+  await expect.poll(() => sourceText(page), { timeout: 20_000 }).toContain('hh*16');
+  // Sample the same note two measures apart across the earlier fade.
+  const before = await drumOutputStepTone(page, 153, 392, 12_000);
+  const fading = await drumOutputStepTone(page, 185, 392);
+  expect(before).toBeGreaterThan(0.005);
+  expect(fading).toBeLessThan(before);
+  await expect(page.getByRole('heading', { name: 'Give the beat a voice.' })).toBeVisible({ timeout: 12_000 });
+  const elapsed = Date.now() - began;
+  expect(elapsed).toBeGreaterThan(23_000);
+  expect(elapsed).toBeLessThan(32_000);
+});
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`German phone in ${colorScheme}`, () => {
+    test.use({ locale: 'de-DE', hasTouch: true, viewport: { width: 390, height: 844 }, colorScheme });
+
+    test('fits both measures, the prompt and the piano roll in the viewport', async ({ page }) => {
+      const intro = await openJoinIn(page);
+      await intro.getByRole('button', { name: 'Los', exact: true }).tap();
+      const band = intro.getByRole('group', { name: 'Notenband', exact: true });
+      await expect(intro.getByText('Zieh eine Note nach oben oder unten.', { exact: true })).toBeInViewport({ ratio: 1 });
+      const measures = band.getByRole('group', { name: /^Takt [12]:/ });
+      await expect(measures).toHaveCount(2);
+      for (const measure of await measures.all()) await expect(measure).toBeInViewport({ ratio: 1 });
+      for (const label of ['Die Melodie', 'Die Trommeln', 'Der Bass']) {
+        await expect(intro.getByRole('textbox').getByText(label, { exact: true })).toBeInViewport({ ratio: 1 });
+      }
+      await expect(intro.getByRole('img', { name: 'Klavierrolle des Intros', exact: true })).toBeInViewport({ ratio: 1 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    });
+  });
+}
 
 test.describe('German phone', () => {
   test.skip(({ browserName }) => browserName !== 'chromium', 'Native touch drag input uses Chromium CDP');

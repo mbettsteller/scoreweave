@@ -1,6 +1,7 @@
 import { createBackstageAudio, type BackstageInstrument } from './backstage-audio';
 import { setupBackstageScore } from './backstage-score';
-import { createHandoverBeat, type RunningIntroBeat } from './intro/handover-beat';
+import { createHandoverBeat } from './intro/handover-beat';
+import type { ContinuedPlayback } from './learning-editor/player';
 import type { en } from './locales/en';
 import { beatsPerMeasure } from './phrase';
 import { setupTuneDrums } from './tune-drums';
@@ -120,7 +121,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     beat?.cancel();
   }
 
-  function followHandover(running: RunningIntroBeat) {
+  function followHandover(running: ContinuedPlayback) {
     const beat = createHandoverBeat(running, reason => {
       const restoreFocus = document.activeElement === stopIntro;
       clearHandover();
@@ -232,7 +233,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   });
   window.addEventListener('pagehide', stop);
 
-  function open(focus = true, beat?: RunningIntroBeat) {
+  function open(focus = true, beat?: ContinuedPlayback) {
     cancelHandover();
     if (beat) {
       cancelOperation();

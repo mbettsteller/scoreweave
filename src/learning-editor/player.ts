@@ -16,9 +16,11 @@ const duckLevel = 0.25;
 type AudioGroup = ReturnType<typeof createEditorAudioGroup>;
 type Revision = { time: number; cycle: number; result: LearningEvaluation; audition?: LearningEvaluation };
 type SuggestionPreview = { result: LearningEvaluation; finished: () => void };
-type ContinuedPlayback = {
-  context: AudioContext;
+export type ContinuedPlayback = {
+  /** The audible handover boundary and render cutoff on the player's audio timeline. */
   startTime: number;
+  endTime: number;
+  outputTime: () => number | undefined;
   stopAt: (time: number) => void;
   stop: () => void;
 };
@@ -27,6 +29,7 @@ type TimedPlayback = {
   endCycle: number;
   continueForSeconds: number;
   fade?: { fromCycle: number; includes: (line: LearningLine) => boolean };
+  onRenderEnd?: () => void;
   finished: (playback?: ContinuedPlayback) => void;
 };
 export type EditorOutput = { cycle: number; result: LearningEvaluation; locations: NonNullable<Hap['context']['locations']> };
@@ -64,6 +67,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
   let previewRequest = 0;
   let latest: LearningEvaluation | undefined;
   let replaceWhilePlaying: ((result: LearningEvaluation, audition?: LearningEvaluation) => number) | undefined;
+  let rescheduleWhilePlaying: ((endCycle: number, fadeFromCycle?: number) => void) | undefined;
   let dispose: (() => void) | undefined;
   let stopExample: (() => void) | undefined;
   let stopFeedback: (() => void) | undefined;
@@ -98,6 +102,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     stopFeedback?.();
     releaseOutput();
     replaceWhilePlaying = undefined;
+    rescheduleWhilePlaying = undefined;
     onOutput();
   }
 
@@ -120,8 +125,8 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     const start = context.currentTime + attackLead;
     const opening = { time: start, cycle: timed?.fromCycle ?? 0, result: latest, audition: initial?.result };
     const revisions: Revision[] = [opening];
-    const handoverTime = timed ? timeAt(opening, timed.endCycle) : Infinity;
-    let end = timed ? handoverTime + timed.continueForSeconds : initial ? start + 2 / latest.cps : Infinity;
+    let handoverTime = Infinity;
+    let end = initial ? start + 2 / latest.cps : Infinity;
     let handedOver = false;
     let scheduledThrough = start;
     let frame = 0;
@@ -133,11 +138,21 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
       if (!fade || !fadingGroup || !fade.includes(line)) return group;
       if (time < handoverTime) return fadingGroup;
     };
-    if (fade && fadingGroup) {
-      fadingGroup.gain.setValueAtTime(1, timeAt(opening, fade.fromCycle));
-      fadingGroup.gain.linearRampToValueAtTime(0, handoverTime);
+    if (timed) {
+      rescheduleWhilePlaying = (endCycle, fadeFromCycle) => {
+        handoverTime = timeAt(opening, endCycle);
+        end = handoverTime + timed.continueForSeconds;
+        const now = context.currentTime;
+        group.gain.cancelScheduledValues(now);
+        group.gain.setValueAtTime(0, end);
+        if (fadingGroup && fadeFromCycle !== undefined) {
+          fadingGroup.gain.cancelScheduledValues(now);
+          fadingGroup.gain.setValueAtTime(1, timeAt(opening, fadeFromCycle));
+          fadingGroup.gain.linearRampToValueAtTime(0, handoverTime);
+        }
+      };
+      rescheduleWhilePlaying(timed.endCycle, fade?.fromCycle);
     }
-    if (timed) group.gain.setValueAtTime(0, end);
 
     function stopPlayback() {
       if (current === generation) stop();
@@ -158,7 +173,11 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
       const now = context.currentTime;
       if (timed && now >= end) {
         if (handedOver) stopPlayback();
-        else releaseMusic();
+        else {
+          releaseMusic();
+          // The output follower can still complete the view handover when its clock advances.
+          timed.onRenderEnd?.();
+        }
         return;
       }
       const horizon = Math.min(now + lookAhead, end);
@@ -181,7 +200,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
           timed.finished();
         } else {
           handedOver = true;
-          timed.finished({ context, startTime: handoverTime, stopAt, stop: stopPlayback });
+          timed.finished({ startTime: handoverTime, endTime: end, outputTime: readOutputTime, stopAt, stop: stopPlayback });
           if (context.currentTime >= end) stopPlayback();
         }
         return;
@@ -334,6 +353,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
 
   return {
     play: (timed?: TimedPlayback) => startPlayback(undefined, timed),
+    rescheduleEnding: (endCycle: number, fadeFromCycle: number) => rescheduleWhilePlaying?.(endCycle, fadeFromCycle),
     preview, previewSuggestion, replace, stop, enableMissionFeedback, playMissionSuccess,
   };
 }

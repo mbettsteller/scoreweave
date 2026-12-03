@@ -14,7 +14,6 @@ export function createJoinIn(
 ) {
   const start = sectionStart('join-in');
   const growth = sectionStart('growth');
-  const fade = sectionStart('fade');
   const prompt = document.createElement('p');
   prompt.className = 'staff-band-feedback';
   prompt.setAttribute('aria-live', 'polite');
@@ -43,10 +42,11 @@ export function createJoinIn(
 
   function follow(output?: EditorOutput) {
     const audible = wait?.audible;
-    if (!audible || output?.result !== audible.result || output.cycle < audible.cycle) return;
+    if (growth === undefined || !audible || output?.result !== audible.result || output.cycle < audible.cycle) return;
     continueAt = Math.ceil(audible.cycle);
     joining = false;
     wait = undefined;
+    return continueAt - growth;
   }
 
   const drag: StaffBandDragOptions = {
@@ -73,18 +73,15 @@ export function createJoinIn(
     cycle: number | undefined,
     render: (position: number) => State,
   ): State {
-    if (cycle === undefined || start === undefined || growth === undefined || fade === undefined || cycle < start) {
+    if (cycle === undefined || start === undefined || growth === undefined || cycle < start) {
       return state;
     }
 
     let position = cycle;
-    if (cycle < fade) {
-      if (continueAt !== undefined && cycle >= continueAt) {
-        // Start growth early while keeping the transport's scheduled fade and hand-over.
-        position = Math.min(cycle + growth - continueAt, fade - 1e-6);
-      } else if (wait || continueAt !== undefined) {
-        position = Math.min(cycle, growth - 1e-6);
-      }
+    if (continueAt !== undefined && cycle >= continueAt) {
+      position = cycle + growth - continueAt;
+    } else if (wait || continueAt !== undefined) {
+      position = Math.min(cycle, growth - 1e-6);
     }
     joining = position < growth && continueAt === undefined;
     prompt.hidden = !joining;

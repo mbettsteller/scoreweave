@@ -10,16 +10,17 @@ const stopName = { name: 'Stop', exact: true } as const;
 test('hands Backstage the running playback and its audible clock after closing the Intro view', () => {
   const calls: string[] = [];
   const cutoffs: number[] = [];
-  handOverToBackstage({
-    context: { currentTime: 12, state: 'running', baseLatency: 0.02, outputLatency: 0.08 },
+  const playback = {
     startTime: 11,
-    stopAt: time => cutoffs.push(time),
+    endTime: 28,
+    outputTime: () => 11.9,
+    stopAt: (time: number) => cutoffs.push(time),
     stop: () => calls.push('stop playback'),
-  }, () => calls.push('close Intro view'), {
+  };
+  handOverToBackstage(playback, () => calls.push('close Intro view'), {
     open(focus, beat) {
       expect(focus).toBe(false);
-      expect(beat?.startTime).toBe(11);
-      expect(beat?.outputTime()).toBeCloseTo(11.9, 10);
+      expect(beat).toBe(playback);
       beat?.stopAt(27);
       calls.push('open Backstage');
       beat?.stop();
@@ -35,6 +36,7 @@ type AudioStart = { time: number; loop: boolean };
 declare global {
   interface Window {
     readHandoverAudio: () => { time?: number; starts: AudioStart[] };
+    readIntroIntervals: () => number[];
     resumeHandoverClock: () => void;
     handoverGainTimes: { fades: number[]; cutoffs: number[] };
   }
@@ -76,6 +78,35 @@ async function startFromFade(page: Page, options?: FadeOptions) {
 
 function expectAudibleOutput(page: Page) {
   return expect.poll(() => page.evaluate(() => window.outputLevel!())).toBeGreaterThan(0.015);
+}
+
+async function holdIntroOutputClock(page: Page) {
+  await page.addInitScript(() => {
+    const active = new Map<number, number>();
+    const set = window.setInterval;
+    const clear = window.clearInterval;
+    Object.assign(window, {
+      setInterval(handler: TimerHandler, delay = 0, ...args: unknown[]) {
+        const id: number = Reflect.apply(set, window, [handler, delay, ...args]);
+        active.set(id, delay);
+        return id;
+      },
+      clearInterval(id?: number) {
+        if (id !== undefined) active.delete(id);
+        clear.call(window, id);
+      },
+    });
+    window.readIntroIntervals = () => [...active.values()];
+
+    const readTimestamp = AudioContext.prototype.getOutputTimestamp;
+    let held = true;
+    AudioContext.prototype.getOutputTimestamp = function () {
+      return held
+        ? { contextTime: 0, performanceTime: performance.now() }
+        : readTimestamp?.call(this) ?? {};
+    };
+    window.resumeHandoverClock = () => { held = false; };
+  });
 }
 
 test.describe('Intro continues into Backstage', () => {
@@ -179,18 +210,10 @@ test.describe('Intro continues into Backstage', () => {
 
   test('drums expire even when the Intro output clock cannot advance to handover', async ({ page }) => {
     test.setTimeout(40_000);
-    await page.addInitScript(() => {
-      const readTimestamp = AudioContext.prototype.getOutputTimestamp;
-      let held = true;
-      AudioContext.prototype.getOutputTimestamp = function () {
-        return held
-          ? { contextTime: 0, performanceTime: performance.now() }
-          : readTimestamp?.call(this) ?? {};
-      };
-      window.resumeHandoverClock = () => { held = false; };
-    });
+    await holdIntroOutputClock(page);
     await playFromFade(page);
     await expectAudibleOutput(page);
+    expect(await page.evaluate(() => window.readIntroIntervals())).toContain(40);
     const opening = await page.evaluate(() => window.readHandoverAudio().starts[0]?.time);
     expect(opening).toBeDefined();
     // Two measures of fade followed by the eight-measure limit.
@@ -198,9 +221,25 @@ test.describe('Intro continues into Backstage', () => {
       .toBeGreaterThan(opening! + 10 * measureDuration + 0.2);
     await expect(page.locator('#intro')).toBeVisible();
     await expectSilentOutput(page, 600);
+    const intervals = await page.evaluate(() => window.readIntroIntervals());
+    expect(intervals).not.toContain(25);
+    expect(intervals).not.toContain(40);
 
     await page.evaluate(() => window.resumeHandoverClock());
     await expect(page.getByRole('heading', { name: 'Give the beat a voice.' })).toBeVisible();
     await expect(page.getByRole('button', stopName)).toBeHidden();
+  });
+
+  test('pagehide clears Intro timers while the output clock is held', async ({ page }) => {
+    await holdIntroOutputClock(page);
+    await playFromFade(page);
+    await expectAudibleOutput(page);
+    expect(await page.evaluate(() => window.readIntroIntervals())).toContain(40);
+
+    await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+    const intervals = await page.evaluate(() => window.readIntroIntervals());
+    expect(intervals).not.toContain(25);
+    expect(intervals).not.toContain(40);
+    await expectSilentOutput(page, 600);
   });
 });

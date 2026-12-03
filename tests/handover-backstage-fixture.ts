@@ -1,6 +1,7 @@
 import { getAudioContext } from '@strudel/webaudio';
 import { setupBackstage } from '../src/backstage';
 import { drumMeasureDuration } from '../src/drum-loop';
+import { introBeatDuration } from '../src/intro/handover-beat';
 import { en } from '../src/locales/en';
 import { createOutputClock } from '../src/output-clock';
 
@@ -40,14 +41,18 @@ async function open(measuresElapsed: number) {
   level.gain.value = 0.3;
   tone.connect(level).connect(context.destination);
   tone.start();
+  const endTime = startTime + introBeatDuration;
+  function stopAt(time: number) {
+    cutoffs.push(time);
+    level.gain.setValueAtTime(0, time);
+    tone.stop(time);
+  }
+  stopAt(endTime);
   backstage.open(true, {
     startTime,
+    endTime,
     outputTime: createOutputClock(context),
-    stopAt(time: number) {
-      cutoffs.push(time);
-      level.gain.setValueAtTime(0, time);
-      tone.stop(time);
-    },
+    stopAt,
     stop() {
       immediateStops++;
       tone.stop();

@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { createHandoverBeat } from '../src/intro/handover-beat';
+import { createHandoverBeat, introBeatDuration } from '../src/intro/handover-beat';
 
 function runningBeat() {
   let audibleTime: number | undefined = 10;
-  const cutoffs: number[] = [];
+  const endTime = 10 + introBeatDuration;
+  const cutoffs = [endTime];
   const events: string[] = [];
   const beat = createHandoverBeat({
     startTime: 10,
+    endTime,
     outputTime: () => audibleTime,
     stopAt: time => cutoffs.push(time),
     stop: () => events.push('stopped'),

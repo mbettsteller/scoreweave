@@ -1,19 +1,19 @@
 import { createJoinIn } from './join-in';
 import { stack, type Pattern } from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
-import { EditorState, Text } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
+import { Text } from '@codemirror/state';
 import type { en } from '../locales/en';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
 import { drawDrumStrip, drumStripSources, type DrumStripSource } from '../learning-editor/drum-strip';
-import { createCodeEditor, type CodeLocations } from '../learning-editor/editor';
-import { createEditorPlayer } from '../learning-editor/player';
+import { createReadOnlyCodeEditor, type CodeLocations } from '../learning-editor/editor';
+import { createEditorPlayer, type ContinuedPlayback } from '../learning-editor/player';
 import { drawPunchCard } from '../learning-editor/punch-card';
 import { prepareEditorSounds } from '../learning-editor/sounds';
 import { markIntroSeen } from './first-visit';
 import { handOverToBackstage, type BackstageOpening } from './hand-over';
 import { introBeatDuration } from './handover-beat';
+import { introLineLabels } from './line-labels';
 import { introLength, introState, introTempo, sectionStart, type IntroSectionId, type IntroState } from './script-timeline';
 import './style.css';
 
@@ -43,6 +43,7 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
   const frame = view.querySelector<HTMLElement>('.intro-frame')!;
   const card = view.querySelector<HTMLElement>('.intro-card')!;
   const labels = copy.intro;
+  const lineLabels = introLineLabels(labels.lines);
 
   view.lang = language;
   heading.textContent = labels.heading;
@@ -50,7 +51,7 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
   skip.textContent = labels.skip;
   frame.setAttribute('aria-label', labels.source);
 
-  let editor: ReturnType<typeof createCodeEditor> | undefined;
+  let editor: ReturnType<typeof createReadOnlyCodeEditor> | undefined;
   let bandView: { element: HTMLElement; view: InlineView } | undefined;
   let drumView: { source: DrumStripSource; element: HTMLElement; view: InlineView } | undefined;
   let punchView: InlineView | undefined;
@@ -73,7 +74,8 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     punchView?.follow(output?.cycle);
     editor?.showPlaying(source?.locations, output?.locations);
     if (result && source) forgetOldSources(result);
-    joinIn.follow(output);
+    const shift = joinIn.follow(output);
+    if (shift) player.rescheduleEnding(introLength + shift, fadeStart + shift);
   });
 
   function forgetOldSources(retain: LearningEvaluation) {
@@ -161,6 +163,7 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     const current = state.current?.label;
     const announcement = startedAt !== undefined && current ? labels.lines[current] : '';
     if (label.textContent !== announcement) label.textContent = announcement;
+    view.toggleAttribute('data-adding-reverb', startedAt !== undefined && current === 'effect');
   }
 
   function advance(state: IntroState) {
@@ -182,7 +185,7 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     return matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  function begin() {
+  function begin(autoStart: boolean) {
     if (editor) teardown();
     stopClock();
     status.textContent = '';
@@ -195,20 +198,23 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     bandView = drumView = punchView = undefined;
     const requested = window.__introStart ?? window.scoreweaveIntroStart?.section;
     origin = (requested === undefined || requested === 'hand-over' ? undefined : sectionStart(requested)) ?? 0;
-    editor = createCodeEditor(frame, introTempo, labels.source, () => {}, () => {}, () => {}, [
-      EditorState.readOnly.of(true),
-      EditorView.editable.of(false),
-    ]);
+    editor = createReadOnlyCodeEditor(frame, introTempo, labels.source, lineLabels);
     advance(introState(origin));
-    go.hidden = false;
+    // Intro again starts at once, so Go never shows.
+    go.hidden = autoStart;
     go.disabled = true;
     const opened = ++session;
     // Load the incoming kit along with the Intro sounds so the handover also works offline.
     const openingDrums = backstage.prepareOpeningDrums().catch(() => undefined);
-    void Promise.all([prepareEditorSounds(), openingDrums]).catch(() => {
-      if (opened === session) status.textContent = copy.instrumentDemo.audioError;
-    }).finally(() => {
-      if (opened === session) go.disabled = false;
+    void Promise.all([prepareEditorSounds(), openingDrums]).then(() => {
+      if (opened !== session) return undefined;
+      go.disabled = false;
+      return autoStart ? start(opened) : undefined;
+    }, () => {
+      if (opened !== session) return;
+      status.textContent = copy.instrumentDemo.audioError;
+      go.hidden = false;
+      go.disabled = false;
     });
   }
 
@@ -225,14 +231,8 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
           fromCycle: fadeStart,
           includes: line => line.sounds.includes('marimba') || line.sounds.includes('bass'),
         },
-        finished: playback => {
-          markIntroSeen();
-          if (playback) handOverToBackstage(playback, closeView, backstage);
-          else {
-            closeView();
-            openBackstage();
-          }
-        },
+        onRenderEnd: stopClock,
+        finished: end,
       });
     } catch (error) {
       if (opened !== session) return;
@@ -271,32 +271,21 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     player.stop();
   }
 
-  function openBackstage() {
-    backstage.open(false);
-    backstage.focusFirstControl();
-  }
-
-  function skipIntro() {
-    teardown();
+  function end(playback?: ContinuedPlayback) {
     markIntroSeen();
-    openBackstage();
+    handOverToBackstage(playback, playback ? closeView : teardown, backstage);
   }
 
   go.addEventListener('click', () => { void start(); });
-  skip.addEventListener('click', skipIntro);
-  window.addEventListener('pagehide', () => { if (!view.hidden) player.stop(); });
+  skip.addEventListener('click', () => end());
+  window.addEventListener('pagehide', () => { if (!view.hidden) { stopClock(); player.stop(); } });
 
   function open(options: { autoStart?: boolean } = {}) {
     // The tap that opens the Intro again already allows sound.
     if (options.autoStart) void getAudioContext().resume().catch(() => { /* Go reports audio errors. */ });
-    begin();
+    begin(options.autoStart === true);
     heading.focus();
-    if (options.autoStart) {
-      const opened = session;
-      void prepareEditorSounds().then(() => opened === session ? start(opened) : undefined)
-        .catch(() => { /* begin reports audio errors. */ });
-    }
   }
 
-  return { open, close: teardown };
+  return { open };
 }
