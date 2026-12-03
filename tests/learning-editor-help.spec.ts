@@ -1,6 +1,9 @@
+import type { EditorView } from '@codemirror/view';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { gotoLearningEditor } from './navigation';
 import { expectSilentOutput, observeOutput } from './web-audio';
+
+type CodeContent = HTMLElement & { cmTile: { root: { view: EditorView } } };
 
 async function openWord(page: Page, word: Locator, hover = false) {
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await word.tap();
@@ -30,6 +33,14 @@ test('opens localized function help below its line and explores a related functi
 test('completes smooth and shows its pinned reference help', async ({ page }) => {
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
+  await source.evaluate(element => {
+    const content = element as CodeContent;
+    const { view } = content.cmTile.root;
+    // Both updates land before CodeMirror can dispatch its queued focus transaction.
+    content.focus();
+    view.dispatch({ selection: { anchor: 0 } });
+    view.dispatch({ selection: { anchor: 1 } });
+  });
   await source.press('Control+a');
   await page.keyboard.insertText('$: "0 2".smoot');
   const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
@@ -60,6 +71,42 @@ test('completes standalone samples and shows its Strudel reference help', async 
   const card = editor.getByRole('region', { name: /^(Help|Hilfe) samples$/ });
   await expect(card).toContainText('Loads a collection of samples');
   await expect(card.locator('p')).toHaveAttribute('lang', 'en');
+});
+
+test('offers standalone completion after a late syntax parse without more input', async ({ page }) => {
+  const editor = await gotoLearningEditor(page);
+  const source = editor.getByRole('textbox');
+  await expect(editor.getByRole('button', { name: /^(Play|Abspielen)$/ })).toBeEnabled();
+  await source.focus();
+  await expect(source).toBeFocused();
+  // The symbol bar's hidden state changes when CodeMirror reports focus to the editor.
+  await expect(editor.locator('.learning-editor-symbols')).not.toHaveAttribute('hidden');
+
+  const code = 'await samp';
+  await source.evaluate((element, code) => {
+    type ParseContext = {
+      state: { doc: { toString(): string } };
+      work(budget: number | (() => boolean), upto?: number): boolean;
+    };
+    const { view } = (element as CodeContent).cmTile.root;
+    const { values } = view.state as typeof view.state & { values: Array<{ context?: ParseContext }> };
+    const context = values.find(value => value?.context?.work)?.context;
+    if (!context) throw new Error('CodeMirror has no parse context');
+    const prototype: ParseContext = Object.getPrototypeOf(context);
+    const work = prototype.work;
+    // Exhaust the synchronous budgets for this edit. CodeMirror's idle parser can still finish it.
+    prototype.work = function (budget, upto) {
+      if (typeof budget === 'number' && this.state.doc.toString() === code) return false;
+      return work.call(this, budget, upto);
+    };
+  }, code);
+
+  await source.press('Control+a');
+  await page.keyboard.insertText(code);
+  const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
+  await expect(menu.getByRole('button', { name: /^samples\b/ })).toContainText('Loads a collection of samples');
+  await expect(source).toBeFocused();
+  await expect(source.locator('.cm-line')).toHaveText([code]);
 });
 
 test('leaves standalone functions out of method completion', async ({ page }) => {

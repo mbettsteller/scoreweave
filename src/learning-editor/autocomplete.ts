@@ -14,11 +14,12 @@ type Completion = { name: string; description?: string; example?: string; langua
 type Match = { from: number; to: number; suffix: string; prefix: string; kind: 'standalone' | 'method' | 'sound' };
 type Options = { language: string; label: string; play: string; preview: (example: string) => void };
 
-function matchCompletion(state: EditorState): Match | undefined {
+function matchCompletion(state: EditorState): Match | 'awaiting-syntax' | undefined {
   const selection = state.selection.main;
   if (!selection.empty || state.selection.ranges.length !== 1) return;
   const pos = selection.head;
-  const tree = ensureSyntaxTree(state, pos, 25) ?? syntaxTree(state);
+  const tree = ensureSyntaxTree(state, pos, 25);
+  if (!tree) return 'awaiting-syntax';
   const token = tree.resolveInner(pos, -1);
   const string = token.name === 'String' ? token : token.parent?.name === 'String' ? token.parent : undefined;
   if (string) {
@@ -79,7 +80,7 @@ export function codeAutocomplete(options: Options) {
   const focus = StateEffect.define<boolean>();
   const move = StateEffect.define<number>();
   type Menu = { match: Match; items: readonly Completion[] };
-  type MenuState = { focused: boolean; menu?: Menu; selected: number };
+  type MenuState = { focused: boolean; menu?: Menu; selected: number; awaitingSyntax?: boolean };
   const associatedTooltips = new WeakMap<Menu, Tooltip>();
   const completion = StateField.define<MenuState>({
     create: () => ({ focused: false, selected: -1 }),
@@ -95,8 +96,11 @@ export function codeAutocomplete(options: Options) {
         }
       }
       if (!focused) return value.focused ? { focused, selected: -1 } : value;
-      if (!focusChanged && !transaction.docChanged && !transaction.selection) return value;
+      // CodeMirror can publish a background parse without changing the document or selection.
+      const syntaxUpdated = value.awaitingSyntax && syntaxTree(transaction.startState) !== syntaxTree(transaction.state);
+      if (!focusChanged && !transaction.docChanged && !transaction.selection && !syntaxUpdated) return value;
       const match = matchCompletion(transaction.state);
+      if (match === 'awaiting-syntax') return { focused, selected: -1, awaitingSyntax: true };
       const prefix = match?.prefix.toLowerCase() ?? '';
       const items = match && (match.kind === 'sound'
         ? matchingSounds(prefix)
@@ -126,7 +130,17 @@ export function codeAutocomplete(options: Options) {
 
   return [
     completion,
-    EditorView.focusChangeEffect.of((_, focused) => focus.of(focused)),
+    EditorView.updateListener.of(({ view }) => {
+      if (view.state.field(completion).focused === view.hasFocus) return;
+      // Another transaction can supersede CodeMirror's queued focus transaction.
+      queueMicrotask(() => {
+        const current = view.state.field(completion, false);
+        const focused = view.hasFocus;
+        if (view.dom.isConnected && current && current.focused !== focused) {
+          view.dispatch({ effects: focus.of(focused) });
+        }
+      });
+    }),
     // Match the visible viewport when the phone keyboard is present.
     tooltips({ tooltipSpace: view => {
       const area = window.visualViewport;
@@ -207,7 +221,8 @@ export function codeAutocomplete(options: Options) {
       { key: 'ArrowDown', run: view => navigate(view, 1) },
       { key: 'ArrowUp', run: view => navigate(view, -1) },
       { key: 'Escape', run: view => {
-        if (!view.state.field(completion).menu) return false;
+        const { menu, awaitingSyntax } = view.state.field(completion);
+        if (!menu && !awaitingSyntax) return false;
         view.dispatch({ effects: dismissCompletion.of(null) });
         return true;
       } },
