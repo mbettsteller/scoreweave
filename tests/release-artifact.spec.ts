@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { compareCorpus } from '../tools/corpus/verify';
 
 const excludedPrograms = [
   {
@@ -101,4 +102,12 @@ test('the credits link serves the Loom font licenses', async ({ page, request })
 
   await expect(page.getByRole('link', { name: /barlow/i })).toHaveCount(0);
   await expect(page.getByText('Backstage microphone artwork', { exact: false })).toHaveCount(0);
+});
+
+test('the release passes a fresh pinned upstream conformance run', async ({}, testInfo) => {
+  test.skip(process.env.SCOREWEAVE_REQUIRE_CORPUS !== '1', 'Enabled for release verification.');
+  test.setTimeout(420_000);
+  const { counts, reportPath } = await compareCorpus();
+  await testInfo.attach('corpus results', { path: reportPath, contentType: 'application/json' });
+  expect(counts.tunes.failed + counts.examples.failed, `See ${reportPath} for corpus mismatches`).toBe(0);
 });

@@ -55,12 +55,15 @@ podman compose up -d
 
 Open <http://127.0.0.1:8080>. The build uses tracked files from the tagged commit. To choose another listening address or port, set `SCOREWEAVE_BIND` or `SCOREWEAVE_PORT` before starting Compose. The default loopback address supports microphone access for local testing. Other devices need HTTPS for recording.
 
-With the test dependencies and Chromium installed as above, check the running container:
+With the test dependencies and Chromium installed as above, check the running container and the pinned evaluator:
 
 ```sh
 SCOREWEAVE_BASE_URL="http://127.0.0.1:${SCOREWEAVE_PORT:-8080}" \
-  npm test -- --browser=chromium tests/release-artifact.spec.ts tests/release-smoke.spec.ts
+  SCOREWEAVE_REQUIRE_CORPUS=1 "${SCOREWEAVE_SILENT_BROWSER:?Set the path to the silent browser wrapper}" \
+  npm test -- --browser=chromium tests/release-artifact.spec.ts tests/release-smoke.spec.ts tests/corpus-conformance.spec.ts
 ```
+
+The release gate regenerates the upstream corpus from `~/src/strudel-upstream` and requires every event comparison to pass. The standalone corpus spec records known failures in a local report under `.scratch/corpus/`.
 
 Set `SCOREWEAVE_BASE_URL` to another running build to check that origin. The suite then skips the preview server and tests that require the simulated microphone or audio analyser. The smoke test uses Chromium’s audible-tab indicator.
 
