@@ -10,6 +10,24 @@ const shabda = '/sounds/shabda.ndre.gr';
 const fonts = '/sounds/felixroos.github.io/webaudiofontdata/sound/';
 const exampleOrigin = 'https://example.org';
 
+const reconnectTest = test.extend<{ mockConnectivity: void }>({
+  mockConnectivity: [async ({ page }, use) => {
+    // The sample routes below simulate transport failure. Keep the online signal
+    // independent of the container's actual network interfaces.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+    });
+    await use();
+  }, { auto: true }],
+});
+
+async function setFixtureOnline(page: Page, online: boolean) {
+  await page.evaluate(online => {
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: online });
+    window.dispatchEvent(new Event(online ? 'online' : 'offline'));
+  }, online);
+}
+
 const sampleRate = 44100;
 const frames = Float32Array.from({ length: 8192 }, (_, index) => 0.18 * Math.sin(2 * Math.PI * 440 * index / sampleRate));
 const fixtureWave = Buffer.from(await pcmWav(frames, sampleRate).arrayBuffer());
@@ -189,18 +207,18 @@ test('plays a learner-supplied external sample and identifies its host', async (
   expect(external).toEqual([`${exampleOrigin}/x.json`, `${exampleOrigin}/one.wav`]);
 });
 
-test('shows an offline hint for an outside sound map and retries the current code on reconnect', async ({ page, context, baseURL }) => {
+reconnectTest('shows an offline hint for an outside sound map and retries the current code on reconnect', async ({ page, baseURL }) => {
   await observeOutput(page);
   const { external } = await mockSoundRoute(page, baseURL!);
   const editor = await gotoLearningEditor(page);
   const mapUrl = `${exampleOrigin}/x.json`;
   await page.route(mapUrl, route => route.abort());
-  await context.setOffline(true);
+  await setFixtureOnline(page, false);
   await enterCode(page, editor, `setcpm(120)\nsamples('${mapUrl}')\n$: s("outside_drum")`);
   const hint = editor.getByRole('status').filter({ hasText: /Line 2:.*connect.*internet|Zeile 2:.*Internetverbindung/i });
   await expect(hint).toBeVisible();
   await page.unroute(mapUrl);
-  await context.setOffline(false);
+  await setFixtureOnline(page, true);
   await expect.poll(() => external).toContain(mapUrl);
   await expect(hint).toHaveCount(0);
   await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
@@ -208,7 +226,7 @@ test('shows an offline hint for an outside sound map and retries the current cod
   await expectOutput(page);
 });
 
-test('reports an offline miss for an outside audio file without a service worker message', async ({ page, context, baseURL }) => {
+reconnectTest('reports an offline miss for an outside audio file without a service worker message', async ({ page, baseURL }) => {
   await observeOutput(page);
   await mockSoundRoute(page, baseURL!);
   const editor = await gotoLearningEditor(page);
@@ -219,36 +237,36 @@ test('reports an offline miss for an outside audio file without a service worker
 
   const audioFile = `${exampleOrigin}/one.wav`;
   await page.route(audioFile, route => route.abort());
-  await context.setOffline(true);
+  await setFixtureOnline(page, false);
   await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
   const hint = editor.getByRole('status').filter({ hasText: /Line 3: Connect to the internet|Zeile 3: Stelle einmal/ });
   await expect(hint).toContainText('outside_drum');
 
   await page.unroute(audioFile);
-  await context.setOffline(false);
+  await setFixtureOnline(page, true);
   await expectOutput(page);
   await expect(hint).toHaveCount(0);
 });
 
-test('explains why a never-loaded sample needs a connection', async ({ page, context, baseURL }) => {
+reconnectTest('explains why a never-loaded sample needs a connection', async ({ page, baseURL }) => {
   await observeOutput(page);
   await mockSoundRoute(page, baseURL!);
   const editor = await gotoLearningEditor(page);
   const play = editor.getByRole('button', { name: /^(Play|Abspielen)$/ });
   await expect(play).toBeEnabled();
   await page.route('**/offline.wav', route => route.abort());
-  await context.setOffline(true);
+  await setFixtureOnline(page, false);
   await enterCode(page, editor, 'setcpm(120)\n$: s("offline_sample")');
   await play.click();
   await expect(editor.getByRole('status').filter({ hasText: /Connect to the internet once|einmal eine Internetverbindung/ }))
     .toContainText('offline_sample');
   await expectSilentOutput(page, 200);
   await page.unroute('**/offline.wav');
-  await context.setOffline(false);
+  await setFixtureOnline(page, true);
   await expectOutput(page);
 });
 
-test('uses the service worker network-miss message for the affected line', async ({ page, baseURL }) => {
+reconnectTest('uses the service worker network-miss message for the affected line', async ({ page, baseURL }) => {
   await observeOutput(page);
   await mockSoundRoute(page, baseURL!);
   await page.route('**/offline.wav', async route => {

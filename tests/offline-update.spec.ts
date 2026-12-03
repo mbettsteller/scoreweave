@@ -2,14 +2,15 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { build } from 'vite';
+import { offlineTest } from './offline-preview';
 
-test.use({ serviceWorkers: 'allow' });
+offlineTest.use({ serviceWorkers: 'allow' });
 
-test('the next visit uses an updated release, including after going offline', async ({ context, page }) => {
-  test.skip(Boolean(process.env.SCOREWEAVE_BASE_URL), 'Publishes two local builds under a temporary preview path.');
-  test.setTimeout(90_000);
+offlineTest('the next visit uses an updated release, including after going offline', async ({ context, offlinePreview, page }) => {
+  offlineTest.skip(Boolean(process.env.SCOREWEAVE_BASE_URL), 'Publishes two local builds under a temporary preview path.');
+  offlineTest.setTimeout(90_000);
   const root = fileURLToPath(new URL('../', import.meta.url));
   const name = `offline-update-${randomUUID()}`;
   const base = `/${name}/`;
@@ -35,7 +36,7 @@ test('the next visit uses an updated release, including after going offline', as
 
   try {
     await publish('A');
-    await page.goto(base);
+    await page.goto(offlinePreview.url(base));
     await expect(page.locator('meta[name="test-release"]')).toHaveAttribute('content', 'A');
     await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
     await page.evaluate(() => {
@@ -46,13 +47,13 @@ test('the next visit uses an updated release, including after going offline', as
 
     await publish('B');
     const nextVisit = await context.newPage();
-    await nextVisit.goto(base);
+    await nextVisit.goto(offlinePreview.url(base));
     await expect(nextVisit.locator('meta[name="test-release"]')).toHaveAttribute('content', 'B');
     // The new worker activates while the first tab stays open on its existing document.
     await expect(page.locator('html')).toHaveAttribute('data-updated', 'true');
     await expect(page.locator('meta[name="test-release"]')).toHaveAttribute('content', 'A');
 
-    await context.setOffline(true);
+    await offlinePreview.setOffline(true);
     await nextVisit.reload();
     await expect(nextVisit.locator('meta[name="test-release"]')).toHaveAttribute('content', 'B');
     await expect(nextVisit.getByRole('button', { name: 'Record my voice' })).toBeVisible();

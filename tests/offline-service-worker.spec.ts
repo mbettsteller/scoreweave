@@ -8,20 +8,21 @@ import { expect, test, type Page } from '@playwright/test';
 import { pcmWav } from '../src/wav';
 import { firstVisitKey } from './first-visit';
 import { openLearningEditor } from './navigation';
+import { offlineTest } from './offline-preview';
 import { observeOutput } from './web-audio';
 
-test.use({ serviceWorkers: 'allow' });
+offlineTest.use({ serviceWorkers: 'allow' });
 
 async function waitForController(page: Page) {
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(true);
 }
 
-test('opens Backstage and the code editor after an offline reload', async ({ context, page }) => {
-  await page.goto('/');
+offlineTest('opens Backstage and the code editor after an offline reload', async ({ offlinePreview, page }) => {
+  await page.goto(offlinePreview.url('/'));
   await expect(page.getByRole('button', { name: 'Record my voice' })).toBeVisible();
   await waitForController(page);
 
-  await context.setOffline(true);
+  await offlinePreview.setOffline(true);
   await page.reload();
   await expect(page.getByRole('button', { name: 'Record my voice' })).toBeVisible();
   const editor = await openLearningEditor(page);
@@ -60,8 +61,8 @@ async function fetchSound(page: Page, path: string, { range, cutNetwork = false 
   }, { path, range, cutNetwork });
 }
 
-const soundTest = test.extend<{ soundWorker: void }>({
-  soundWorker: async ({ page }, use) => {
+const soundTest = offlineTest.extend<{ soundWorker: void }>({
+  soundWorker: async ({ browserName, offlinePreview, page }, use) => {
     const dist = fileURLToPath(new URL('../dist/', import.meta.url));
     const directory = await mkdtemp(join(dist, 'offline-sound-fixture-'));
     try {
@@ -69,8 +70,7 @@ const soundTest = test.extend<{ soundWorker: void }>({
       const worker = built.slice(built.indexOf('\n') + 1);
       // Firefox's context offline emulation leaves the worker's own network fetch online.
       // Simulate that transport failure within an isolated scope, with the real worker logic.
-      await writeFile(join(directory, 'service-worker.js'), `
-const offlineBuild = { revision: 'test', assets: ['index.html'] };
+      const simulatedCut = browserName === 'webkit' ? '' : `
 const networkFetch = self.fetch.bind(self);
 self.fetch = (request, options) => {
   if (request instanceof Request && request.headers.has('X-Test-Network-Cut')) {
@@ -78,10 +78,14 @@ self.fetch = (request, options) => {
   }
   return networkFetch(request, options);
 };
+`;
+      await writeFile(join(directory, 'service-worker.js'), `
+const offlineBuild = { revision: 'test', assets: ['index.html'] };
+${simulatedCut}
 ${worker}`);
       await writeFile(join(directory, 'index.html'), `<!doctype html><meta charset="utf-8">
 <script>navigator.serviceWorker.register('./service-worker.js')</script>`);
-      await page.goto(`/${basename(directory)}/`);
+      await page.goto(offlinePreview.url(`/${basename(directory)}/`));
       await waitForController(page);
       await use();
     } finally {
@@ -182,17 +186,17 @@ test.describe('same-origin sound route', () => {
     }
   });
 
-  soundTest('a range response cannot replace a complete cached sound', async ({ context, page, soundWorker }) => {
+  soundTest('a range response cannot replace a complete cached sound', async ({ offlinePreview, page, soundWorker }) => {
     const fixture = sampleFixture();
     try {
       await fixture.write();
       expect(await fetchSound(page, fixture.path, { range: 'bytes=0-3' })).toMatchObject({ status: 206, length: 4, prefix: 'RIFF' });
-      await context.setOffline(true);
+      await offlinePreview.setOffline(true);
       expect(await fetchSound(page, fixture.path, { cutNetwork: true })).toMatchObject({ status: 503, needsNetwork: 'needs-network' });
 
-      await context.setOffline(false);
+      await offlinePreview.setOffline(false);
       expect(await fetchSound(page, fixture.path)).toMatchObject({ status: 200, length: 556 });
-      await context.setOffline(true);
+      await offlinePreview.setOffline(true);
       expect(await fetchSound(page, fixture.path, { range: 'bytes=0-3', cutNetwork: true })).toMatchObject({
         status: 206, length: 4, range: 'bytes 0-3/556', prefix: 'RIFF',
       });
@@ -209,7 +213,7 @@ test.describe('same-origin sound route', () => {
     }
   });
 
-  soundTest('reports an offline miss to the requesting tab and leaves HTTP failures uncached', async ({ context, page, soundWorker }) => {
+  soundTest('reports an offline miss to the requesting tab and leaves HTTP failures uncached', async ({ offlinePreview, page, soundWorker }) => {
     const fixture = sampleFixture();
     try {
       expect(await fetchSound(page, fixture.path)).toMatchObject({ status: 404, needsNetwork: null });
@@ -222,7 +226,7 @@ test.describe('same-origin sound route', () => {
           if (event.data?.type === 'scoreweave:sound-needs-network') document.body.dataset.soundNeedsNetwork = event.data.url;
         });
       });
-      await context.setOffline(true);
+      await offlinePreview.setOffline(true);
       expect(await fetchSound(page, missing, { cutNetwork: true })).toMatchObject({ status: 503, needsNetwork: 'needs-network' });
       await expect(page.locator('body')).toHaveAttribute('data-sound-needs-network', new URL(missing, page.url()).href);
     } finally {
@@ -231,7 +235,7 @@ test.describe('same-origin sound route', () => {
   });
 });
 
-soundTest('enforces the sound cache entry cap and expiry', async ({ context, page, soundWorker }) => {
+soundTest('enforces the sound cache entry cap and expiry', async ({ offlinePreview, page, soundWorker }) => {
   test.skip(Boolean(process.env.SCOREWEAVE_BASE_URL), 'Uses temporary sound fixtures served by local Vite preview.');
   test.setTimeout(90_000);
   const fixture = sampleFixture();
@@ -263,7 +267,7 @@ soundTest('enforces the sound cache entry cap and expiry', async ({ context, pag
         recent: paths.every(path => keys.has(new URL(path, location.href).href)) };
     }, { path: fixture.path, paths }), { timeout: 15_000 }).toEqual({ size: 5000, oldest: false, recent: true });
 
-    await context.setOffline(true);
+    await offlinePreview.setOffline(true);
     expect(await fetchSound(page, `${fixture.path}?variant=oldest`, { cutNetwork: true })).toMatchObject({ status: 503, needsNetwork: 'needs-network' });
     expect(await fetchSound(page, `${fixture.path}?variant=expired`, { cutNetwork: true })).toMatchObject({ status: 503, needsNetwork: 'needs-network' });
     for (const path of paths) expect(await fetchSound(page, path)).toMatchObject({ status: 200, length: 556 });
