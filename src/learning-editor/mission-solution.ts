@@ -1,6 +1,7 @@
 import { ChangeSet, type Text } from '@codemirror/state';
 import { parse, type Expression } from 'acorn';
-import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
+import type { LearningEvaluation } from '../staff-band/strudel';
+import { evaluateLearningDraft } from './learning-draft';
 import { appendLineChange, blockTemplates, type TextChange } from './line-vocabulary';
 import { miniSoundRanges } from './mini-sounds';
 import { hatAttacks, missionScore, type Mission, type MissionScore } from './mission-path';
@@ -110,8 +111,8 @@ function hatsSolution(doc: Text, score: MissionScore, goal: number) {
   const unchanged = otherAttacks(score.events);
   function meetsGoal(change: TextChange | TextChange[]) {
     const source = ChangeSet.of(change, doc.length).apply(doc).toString();
-    const revised = evaluateLearningCode(source);
-    if (!revised.ok) return false;
+    const revised = evaluateLearningDraft(source);
+    if (!revised?.ok) return false;
     const next = missionScore(revised);
     return hatAttacks(next) === goal && otherAttacks(next.events) === unchanged;
   }

@@ -40,6 +40,7 @@ declare module '@strudel/core' {
   export const sine: Pattern, saw: Pattern, square: Pattern, tri: Pattern, perlin: Pattern;
   export const controls: Record<string, unknown>;
   export const strudelScope: Record<string, unknown>;
+  export function registerControl(name: string): Record<string, (value: unknown) => Pattern>;
   export function hash2code(hash: string): string;
   export function setDefaultJoin(alignment: string): void;
   type PatternFunction = (...args: unknown[]) => Pattern;
@@ -116,7 +117,10 @@ declare module '@strudel/transpiler' {
       method: string;
       omit: ReadonlySet<number>;
       retainedNames: Set<number>;
+      awaitGuard?: { settle: string; resume: string };
+      checkedMethods?: ReadonlySet<number>;
       markAsync(): void;
+      markTidal(): void;
     };
   }
   export function registerTranspilerPlugin(plugin: {

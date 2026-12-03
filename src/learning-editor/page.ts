@@ -4,18 +4,19 @@ import type { Pattern } from '@strudel/core';
 import type { en } from '../locales/en';
 import { onSoundNeedsNetwork } from '../offline/register';
 import {
-  evaluateLearningCode, evaluateLearningCodeAsync, learningCodeNeedsAsync,
+  evaluateLearningCode, evaluateLearningCodeAsync, learningCodeAsyncReason,
   type LearningEvaluation, type LearningResult,
 } from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
 import { codeAutocomplete } from './autocomplete';
 import { setupBlocks } from './blocks';
-import { clearInterruptedEvaluation, guardEvaluation, interruptedEvaluation } from './crash-guard';
+import { clearInterruptedEvaluation, guardEvaluation, guardLearnerContinuation, interruptedEvaluation } from './crash-guard';
 import { explainLearningError, explainSoundWarnings, type EditorDiagnostic } from './diagnostics';
 import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-strip';
 import { createCodeEditor, type CodeLocations } from './editor';
 import { codeHelp } from './help-card';
 import { strudelLinkPaste } from './link-paste';
+import { evaluateLearningDraft } from './learning-draft';
 import { liveSliderExtensions, showLiveSliders } from './live-sliders';
 import { createEditorPlayer } from './player';
 import { checkMissionPath, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
@@ -116,7 +117,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const sliders = setupNumberSliders(labels.blocks, available => { sliderKey.hidden = !available; });
   const blocks = setupBlocks(page, frame, dock, labels.blocks, () => editor?.view, sliders.open, result => {
     void previewSuggestion(result);
-  });
+  }, () => !recoveryPending);
   let latest: LearningEvaluation | undefined;
   let evaluated: LearningEvaluation | undefined;
   let lastWorkingSource = startCode;
@@ -167,8 +168,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   }
 
   function skipMission() {
+    if (!recoveryPending) guardEvaluation(applyMissionSolution);
+  }
+
+  function applyMissionSolution() {
     const mission = active;
-    if (recoveryPending || !mission || !editor || !opening.ok || !openingScore) return;
+    if (!mission || !editor || !opening.ok || !openingScore) return;
     flushEvaluation();
     if (active !== mission) return;
 
@@ -179,12 +184,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       : ChangeSet.of(missionSolution(mission, doc, result, score, progress.hatGoal), doc.length);
     if (changes) {
       const proposed = changes.apply(doc).toString();
-      if (!guardEvaluation(() => evaluateLearningCode(proposed, undefined, player)).ok) {
+      if (evaluateLearningDraft(proposed, player)?.ok === false) {
         const workingDoc = Text.of(lastWorkingSource.split('\n'));
         const workingResult = latest ?? opening;
         const example = missionSolution(mission, workingDoc, workingResult, missionScore(workingResult), progress.hatGoal);
         const recovered = ChangeSet.of(example, workingDoc.length).apply(workingDoc).toString();
-        if (!guardEvaluation(() => evaluateLearningCode(recovered, undefined, player)).ok) return;
+        if (evaluateLearningDraft(recovered, player)?.ok === false) return;
         changes = ChangeSet.of({ from: 0, to: doc.length, insert: recovered }, doc.length);
       }
       let selection: { anchor: number; head: number } | undefined;
@@ -276,14 +281,16 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
         showSoundStatus();
       }
     }, isCurrent);
-    if (learningCodeNeedsAsync(source)) {
+    const asyncReason = learningCodeAsyncReason(source);
+    if (asyncReason) {
       evaluated = undefined;
-      const task = prepareEditorPrebake().then(() => {
+      const ready = asyncReason === 'await' ? prepareEditorPrebake() : Promise.resolve();
+      const task = ready.then(async () => {
         if (!isCurrent()) return;
-        return guardEvaluation(async () => {
-          const result = await evaluateLearningCodeAsync(source, bindings, player);
-          if (isCurrent()) applyEvaluation(source, result);
+        const result = await evaluateLearningCodeAsync(source, bindings, player, {
+          run: guardEvaluation, resume: guardLearnerContinuation, isCurrent,
         });
+        if (isCurrent()) guardEvaluation(() => applyEvaluation(source, result));
       }).finally(() => {
         if (task === asyncEvaluation) asyncEvaluation = undefined;
       });
@@ -404,7 +411,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     editor = createCodeEditor(frame, source, labels.source, (code, fromLiveSlider) => {
       saveEditorCode(code);
       if (recoveryPending) return;
-      if (fromLiveSlider) {
+      if (fromLiveSlider && !asyncEvaluation) {
         if (pending === undefined && evaluated) {
           lastWorkingSource = code;
           updateMissions(evaluated);

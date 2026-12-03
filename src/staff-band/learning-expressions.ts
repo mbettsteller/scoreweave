@@ -2,7 +2,7 @@ import { Pattern, silence } from '@strudel/core';
 import { registerTranspilerPlugin, transpiler } from '@strudel/transpiler';
 import type { AnyNode } from 'acorn';
 import { visualMethodNames } from '../learning-editor/visual-sources';
-import { bindLearningTidal, learningScope } from './learning-scope';
+import { bindLearningLanguages, learningScope } from './learning-scope';
 import { learningReplNames } from './learning-repl';
 
 const localPatternMethods = new Set(['p', 'q', 'cpm', 'staff', '_staff', '_pianoroll', ...visualMethodNames]);
@@ -58,6 +58,10 @@ export function isLearningCallable(name: string) {
     || typeof learningScope()[name] === 'function';
 }
 
+function learningCall(name: string, args: Extract<AnyNode, { type: 'CallExpression' }>['arguments'] = []): Extract<AnyNode, { type: 'CallExpression' }> {
+  return { type: 'CallExpression', callee: { type: 'Identifier', name }, arguments: args, optional: false } as Extract<AnyNode, { type: 'CallExpression' }>;
+}
+
 // Insert a marker after Strudel's AST transforms, while the original top-level
 // statement lines are still known. The transpiler adds the final return itself.
 registerTranspilerPlugin({
@@ -76,16 +80,29 @@ registerTranspilerPlugin({
         if (functionDepth === 0 && (node.type === 'AwaitExpression' || node.type === 'ForOfStatement' && node.await)) {
           learning.markAsync();
         }
+        const guard = learning.awaitGuard;
+        if (guard && node.type === 'AwaitExpression') {
+          this.replace(learningCall(guard.resume, [{ ...node, argument: learningCall(guard.settle, [node.argument]) }]));
+          return;
+        }
+        if (guard && node.type === 'ForOfStatement' && node.await) {
+          const start = { start: node.body.start, end: node.body.start, type: 'ExpressionStatement', expression: learningCall(guard.resume) } as const;
+          node.body = node.body.type === 'BlockStatement'
+            ? { ...node.body, body: [start, ...node.body.body] }
+            : { start: node.body.start, end: node.body.end, type: 'BlockStatement', body: [start, node.body] };
+        }
         if (node.type === 'CallExpression' && !node.optional && node.callee.type === 'MemberExpression') {
           const access = node.callee;
           const name = propertyName(access);
-          if (name && localPatternMethods.has(name) && !access.optional && access.object.type !== 'Super') {
+          const checked = learning.checkedMethods?.has(access.property.start);
+          if (name && (checked || localPatternMethods.has(name)) && !access.optional && access.object.type !== 'Super') {
             const position = { start: access.start, end: access.end };
             // Resolve the method before evaluating its arguments, like a normal member call.
             node.callee = {
               ...position, type: 'CallExpression', optional: false,
               callee: { ...position, type: 'Identifier', name: learning.method },
-              arguments: [access.object, { ...position, type: 'Literal', value: name }],
+              arguments: [access.object, { ...position, type: 'Literal', value: name },
+                { ...position, type: 'Literal', value: true }, { ...position, type: 'Literal', value: checked ? access.property.start : null }],
             };
           }
         }
@@ -105,6 +122,7 @@ registerTranspilerPlugin({
         }
         if (node.type !== 'Program') return;
         walkLearningNodes(node, child => {
+          if (child.type === 'Identifier' && child.name === 'tidal') learning.markTidal();
           if ((child.type === 'Identifier' || child.type === 'Literal') && typeof child.start === 'number') {
             learning.retainedNames.add(child.start);
           }
@@ -137,17 +155,20 @@ registerTranspilerPlugin({
   },
 });
 
-export function transpileLearningExpressions(source: string, omit: ReadonlySet<number> = new Set()) {
+export function transpileLearningExpressions(source: string, omit: ReadonlySet<number> = new Set(), guardAsync = false, checkedMethods?: ReadonlySet<number>) {
   let prefix = '__scoreweave';
   while (source.includes(prefix)) prefix += '_';
   const statement = prefix + 'Statement';
   const method = prefix + 'Method';
+  const awaitGuard = guardAsync ? { settle: prefix + 'Settle', resume: prefix + 'Resume' } : undefined;
   let needsAsync = false;
+  let usesTidal = false;
   const retainedNames = new Set<number>();
   const program = transpiler(source, {
-    learning: { statement, method, omit, retainedNames, markAsync: () => { needsAsync = true; } },
+    learning: { statement, method, omit, retainedNames, awaitGuard, checkedMethods,
+      markAsync: () => { needsAsync = true; }, markTidal: () => { usesTidal = true; } },
   });
-  return { ...program, statement, method, needsAsync, retainedNames };
+  return { ...program, statement, method, needsAsync, retainedNames, awaitGuard, usesTidal };
 }
 
 const AsyncFunction: FunctionConstructor = Object.getPrototypeOf(async () => {}).constructor;
@@ -158,19 +179,33 @@ export function runLearningExpressions(
   statement: (line: number, index: number) => void,
   methods: LearningPatternMethods,
   allowAsync: boolean,
+  { guardContinuation, missingMethod }: { guardContinuation?: () => void; missingMethod?: (position: number) => never } = {},
 ): unknown {
-  const lookup = (receiver: unknown, name: string, bind = true) => {
+  const lookup = (receiver: unknown, name: string, bind = true, position?: number | null) => {
     const handler = methods[name];
     if (receiver instanceof Pattern && handler) return (...args: unknown[]) => handler(receiver, ...args);
     if (receiver instanceof Pattern && isNumberedProperty(name)) {
       return name[0] === 'q' ? silence : methods.p(receiver, Number(name[1]));
     }
     if (receiver === null || receiver === undefined) throw new TypeError(`Cannot read ${name} of ${receiver}.`);
+    if (position != null && receiver instanceof Pattern && !(name in receiver)) missingMethod?.(position);
     const value: unknown = Reflect.get(Object(receiver), name);
     return bind && typeof value === 'function' ? value.bind(receiver) : value;
   };
   const scope = { ...learningScope(), ...bindings, [program.statement]: statement, [program.method]: lookup };
-  bindLearningTidal(scope);
+  if (program.awaitGuard) {
+    type AwaitOutcome = { value: unknown } | { error: unknown };
+    scope[program.awaitGuard.settle] = async (awaited: unknown): Promise<AwaitOutcome> => {
+      try { return { value: await awaited }; }
+      catch (error) { return { error }; }
+    };
+    scope[program.awaitGuard.resume] = (outcome?: AwaitOutcome) => {
+      guardContinuation?.();
+      if (outcome && 'error' in outcome) throw outcome.error;
+      return outcome?.value;
+    };
+  }
+  bindLearningLanguages(scope);
   const compile = allowAsync && program.needsAsync ? AsyncFunction : Function;
   const evaluate = compile(...Object.keys(scope), `"use strict"; {\n${program.output}\n}`);
   return evaluate(...Object.values(scope));

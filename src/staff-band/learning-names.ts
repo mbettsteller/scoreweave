@@ -54,15 +54,7 @@ export function analyzeLearningNames(
   const references = analysis.scopes.flatMap(scope => scope.references);
   const localReferences = new Map(references.filter(reference => reference.resolved)
     .map(reference => [reference.identifier.range?.[0], reference.resolved] as const));
-  const registered = new Set<string>();
-  walkLearningNodes(program, node => {
-    if (node.type !== 'CallExpression' || node.callee.type !== 'Identifier' || node.callee.name !== 'register'
-      || !retainedNames.has(node.callee.start) || localReferences.has(node.callee.start)) return;
-    const names = node.arguments[0];
-    for (const name of names?.type === 'ArrayExpression' ? names.elements : [names]) {
-      if (name?.type === 'Literal' && typeof name.value === 'string') registered.add(name.value);
-    }
-  });
+  const methods = new Map<number, LearningError>();
 
   function isPattern(node: AnyNode, seen = new Set<AnyNode>()): boolean {
     if (seen.has(node)) return false;
@@ -116,15 +108,22 @@ export function analyzeLearningNames(
     report(name, range[0], range[1], loc.start.line, external.has(name) ? 'external' : 'function');
   }
   walkLearningNodes(program, node => {
-    if (node.type !== 'MemberExpression' || !retainedNames.has(node.property.start) || !isPattern(node.object)) return;
-    const name = propertyName(node);
-    if (!name || !node.property.loc || isLearningPatternProperty(name) || registered.has(name)) return;
-    report(name, node.property.start, node.property.end, node.property.loc.start.line,
-      external.has(name) ? 'external' : 'function');
+    const access = node.type === 'CallExpression' ? node.callee : node;
+    if (access.type !== 'MemberExpression' || !retainedNames.has(access.property.start) || !isPattern(access.object)) return;
+    const name = propertyName(access);
+    if (!name || !access.property.loc || isLearningPatternProperty(name)) return;
+    const { start, end, loc } = access.property;
+    if (external.has(name)) {
+      report(name, start, end, loc.start.line, 'external');
+    } else if (node.type === 'CallExpression' && !node.optional && !access.optional) {
+      // The receiver may acquire this method when the learner's earlier statements run.
+      methods.set(start, { kind: 'function', functionName: name, position: start, end, line: loc.start.line,
+        raw: 'Unknown function: ' + name });
+    }
   });
 
   if (unsupported.size) omitDependentStatements(references, retainedNames, indexAt, unsupported);
   const error = [...unknown.entries()].filter(([statement]) => !unsupported.has(statement))
     .sort(([a], [b]) => a - b)[0]?.[1];
-  return { error, unsupported };
+  return { error, unsupported, methods };
 }

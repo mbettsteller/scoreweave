@@ -2,7 +2,9 @@ import { isolateHistory } from '@codemirror/commands';
 import { MapMode, RangeSet, StateEffect, StateField, type ChangeSet, type Line, type Text } from '@codemirror/state';
 import { Decoration, EditorView, GutterMarker, gutter } from '@codemirror/view';
 import type { en } from '../locales/en';
-import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
+import type { LearningEvaluation } from '../staff-band/strudel';
+import { guardEvaluation } from './crash-guard';
+import { evaluateLearningDraft } from './learning-draft';
 import { appendLineChange, blockTemplates, parseLine, roomChange, type LineKind, type NumberField, type TextChange, type TextField } from './line-vocabulary';
 import { bassSuggestion, suggestionsForLine, type SuggestionKind } from './suggestions';
 import './blocks.css';
@@ -36,6 +38,7 @@ export function setupBlocks(
   getView: () => EditorView | undefined,
   openSlider: (view: EditorView, line: Line, field: NumberField) => void,
   preview: (result: LearningEvaluation) => void,
+  canEvaluate: () => boolean,
 ) {
   const layout = document.createElement('div');
   layout.className = 'learning-block-layout';
@@ -183,9 +186,12 @@ export function setupBlocks(
 
   addPatch(labels.bass, 'bass', () => {
     const view = getView();
-    if (!view) return;
-    const result = evaluateLearningCode(view.state.doc.toString());
-    if (result.ok) appendLine(view, bassSuggestion(result, currentLine(view).number));
+    if (!view || !canEvaluate()) return;
+    const result = guardEvaluation(() => {
+      const current = evaluateLearningDraft(view.state.doc.toString());
+      return current?.ok ? bassSuggestion(current, currentLine(view).number) : undefined;
+    });
+    if (result) appendLine(view, result);
   });
 
   function updateEffect(view: EditorView) {
@@ -292,10 +298,12 @@ export function setupBlocks(
   }
 
   function renderSuggestions(view: EditorView, line: Line, block: ReturnType<typeof parseLine>) {
+    if (!canEvaluate()) return;
     const doc = view.state.doc;
-    const result = evaluateLearningCode(doc.toString());
-    if (!result.ok) return;
-    const suggestions = suggestionsForLine(doc, result, line, block);
+    const suggestions = guardEvaluation(() => {
+      const result = evaluateLearningDraft(doc.toString());
+      return result?.ok ? suggestionsForLine(doc, result, line, block) : [];
+    });
     if (!suggestions.length) return;
     const options = document.createElement('div');
     options.className = 'learning-suggestions';

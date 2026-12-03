@@ -15,13 +15,16 @@ import { getEditorSampleDuration } from '../learning-editor/website-sounds';
 // The vendor entry points omit the REPL, its clocks and hardware integrations.
 const modules = {
   ...core, ...draw, ...edo, ...tonal, ...mini, ...xen, ...webaudio, ...soundfonts, ...tidal, ...mondo, ...dough,
+  // Mondo attaches the highlighting control supplied by upstream's editor.
+  ...core.registerControl('markcss'),
   getDuration: getEditorSampleDuration, getDur: getEditorSampleDuration,
 };
 
-// Tree-sitter initializes its WASM before the editor needs to run a Tidal expression.
-export const learningScopeReady = typeof window === 'undefined'
-  ? Promise.resolve()
-  : tidal.initTidal().then(() => undefined, () => undefined);
+let tidalReady: Promise<unknown> | undefined;
+
+export function prepareLearningTidal() {
+  return tidalReady ??= tidal.initTidal();
+}
 
 export function learningScope(): Record<string, unknown> {
   const names = { ...core.strudelScope, ...modules };
@@ -30,6 +33,23 @@ export function learningScope(): Record<string, unknown> {
     /^[$A-Z_a-z][$\w]*$/.test(name) && !['default', 'eval', 'arguments'].includes(name)));
 }
 
-export function bindLearningTidal(scope: Record<string, unknown>) {
+export function bindLearningLanguages(scope: Record<string, unknown>) {
   scope.tidal = (code: string, offset?: number) => tidal.tidal(code, offset, scope);
+  for (const name of ['mondo', 'mondi', 'mondolang'] as const) {
+    scope[name] = (code: string | string[], offset?: number) => {
+      // The pinned Mondo parser reads functions from Strudel's scope while parsing.
+      // Give it the same bindings as JavaScript for this synchronous call only.
+      const shared: Record<string, unknown> = core.strudelScope;
+      const previous = new Map(Object.keys(scope).map(key => [key, Object.getOwnPropertyDescriptor(shared, key)]));
+      try {
+        Object.assign(shared, scope);
+        return mondo[name](code, offset);
+      } finally {
+        for (const [key, descriptor] of previous) {
+          if (descriptor) Object.defineProperty(shared, key, descriptor);
+          else delete shared[key];
+        }
+      }
+    };
+  }
 }

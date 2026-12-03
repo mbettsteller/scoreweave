@@ -1,11 +1,23 @@
-const evaluatingKey = 'scoreweave.learning-editor.evaluating';
-const mark = crypto.getRandomValues(new Uint32Array(2)).join('-');
-let activeEvaluations = 0;
+const tabKey = 'scoreweave.learning-editor.tab';
+const markPrefix = 'scoreweave.learning-editor.evaluating.';
+let markKey: string | undefined;
+let evaluating = false;
+
+function tabMarkKey() {
+  if (markKey) return markKey;
+  // A new window with an opener can inherit a copy of the opener's session storage.
+  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  let tab = window.opener && navigation?.type === 'navigate' ? null : sessionStorage.getItem(tabKey);
+  if (!tab) {
+    tab = crypto.getRandomValues(new Uint32Array(2)).join('-');
+    sessionStorage.setItem(tabKey, tab);
+  }
+  return markKey = markPrefix + tab;
+}
 
 export function interruptedEvaluation() {
   try {
-    const saved = localStorage.getItem(evaluatingKey);
-    return saved !== null && (saved !== mark || activeEvaluations === 0);
+    return !evaluating && localStorage.getItem(tabMarkKey()) !== null;
   } catch {
     return false;
   }
@@ -13,41 +25,39 @@ export function interruptedEvaluation() {
 
 export function clearInterruptedEvaluation() {
   try {
-    localStorage.removeItem(evaluatingKey);
+    localStorage.removeItem(tabMarkKey());
   } catch {
     // Evaluation still works without device storage.
   }
 }
 
-export function guardEvaluation<Result>(evaluate: () => Result): Result;
-export function guardEvaluation(evaluate: () => unknown) {
-  activeEvaluations++;
+function startEvaluation() {
+  evaluating = true;
   try {
-    localStorage.setItem(evaluatingKey, mark);
+    localStorage.setItem(tabMarkKey(), 'evaluating');
   } catch {
     // Evaluation still works without device storage.
   }
+}
 
-  const clear = () => {
-    // An older async revision can still run learner code after a newer edit finishes.
-    if (--activeEvaluations !== 0) return;
-    try {
-      if (localStorage.getItem(evaluatingKey) === mark) clearInterruptedEvaluation();
-    } catch {
-      // Storage can become unavailable between starting and finishing an evaluation.
-    }
-  };
+function finishEvaluation() {
+  evaluating = false;
+  clearInterruptedEvaluation();
+}
 
-  let asynchronous = false;
+export function guardEvaluation<Result>(evaluate: () => Result): Result {
+  if (evaluating) return evaluate();
+  startEvaluation();
   try {
-    const result = evaluate();
-    if (result instanceof Promise) {
-      const settling = result.finally(clear);
-      asynchronous = true;
-      return settling;
-    }
-    return result;
+    return evaluate();
   } finally {
-    if (!asynchronous) clear();
+    finishEvaluation();
   }
+}
+
+export function guardLearnerContinuation() {
+  if (evaluating) return;
+  startEvaluation();
+  // JavaScript runs synchronously until this continuation next suspends or returns.
+  queueMicrotask(finishEvaluation);
 }

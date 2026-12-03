@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { Pattern } from '@strudel/core';
 import { evaluateLearningCode } from '../src/staff-band/strudel';
 
 function evaluate(source: string) {
@@ -157,4 +158,17 @@ $: s("bd")`);
   expect(result.warnings?.map(({ line, functionName, kind }) => [line, functionName, kind])).toEqual([
     [1, 'defaultmidimap', 'external'], [2, 'robot', 'external'], [3, 'accelerationX', 'external'],
   ]);
+});
+
+test('resolves pattern methods defined by the learner at runtime', () => {
+  for (const [definition, method] of [
+    ['Pattern.prototype.reviewFoo = function () { return this.fast(2) }', 'reviewFoo()'],
+    ["for (const name of ['reviewAa', 'reviewBb']) register(name, (n, p) => p.fast(n))", 'reviewAa(2)'],
+    ["const name = 'reviewCc'; register(name, (n, p) => p.fast(n))", 'reviewCc(2)'],
+    ["const add = register; add('reviewZz', (n, p) => p.fast(n))", 'reviewZz(2)'],
+  ]) {
+    const result = evaluate(definition + '\n$: s("bd").' + method);
+    expect(result.patterns[0].pattern.queryArc(0, 1)).toHaveLength(2);
+  }
+  Reflect.deleteProperty(Pattern.prototype, 'reviewFoo');
 });

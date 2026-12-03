@@ -1,5 +1,6 @@
 import { ChangeSet, type Line, type Text } from '@codemirror/state';
-import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
+import type { LearningEvaluation } from '../staff-band/strudel';
+import { evaluateLearningDraft } from './learning-draft';
 import { defaultEditorOrbit, editorLogicalOrbit, editorOrbitCount } from './audio-output';
 import { appendLineChange, parseLine, type LineBlock, type NumberField, type TextChange } from './line-vocabulary';
 import { miniSoundRanges } from './mini-sounds';
@@ -151,8 +152,8 @@ export function suggestionsForLine(doc: Text, result: LearningEvaluation, line: 
   return plansForLine(doc, result, line, block, events).flatMap(plan => {
     const changes = ChangeSet.of(plan.changes, doc.length);
     if (changes.empty) return [];
-    const audition = evaluateLearningCode(changes.apply(doc).toString());
-    if (!audition.ok) return [];
+    const audition = evaluateLearningDraft(changes.apply(doc).toString());
+    if (!audition?.ok) return [];
     if (plan.drumSplit) {
       const original = drumAttacks(events.filter(event => event.line === line.number));
       const split = playedEvents(audition).filter(event => event.line === line.number || event.line === line.number + 1);

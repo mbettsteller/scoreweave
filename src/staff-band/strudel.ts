@@ -12,7 +12,7 @@ import { runLearningExpressions, transpileLearningExpressions, type LearningPatt
 import { learningLiteralControls } from './learning-literal-controls';
 import { createLearningRepl, defaultCps } from './learning-repl';
 import { analyzeLearningNames } from './learning-names';
-import { learningScope } from './learning-scope';
+import { learningScope, prepareLearningTidal } from './learning-scope';
 import { queryLearningEvents } from './learning-query';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
@@ -156,14 +156,19 @@ const emptyLearningEvaluation = (source: string): LearningEvaluation => ({
   ...metadataFields(source),
 });
 
-export function learningCodeNeedsAsync(source: string): boolean {
-  if (source.length > longestLearningSource || !source.trim()) return false;
+export function learningCodeAsyncReason(source: string): 'await' | 'tidal' | undefined {
+  if (source.length > longestLearningSource || !source.trim()) return;
   try {
-    return transpileLearningExpressions(source).needsAsync;
+    const program = transpileLearningExpressions(source);
+    if (program.needsAsync) return 'await';
+    if (program.usesTidal) return 'tidal';
   } catch {
     // Syntax diagnostics still come from the synchronous evaluator.
-    return false;
   }
+}
+
+export function learningCodeNeedsAsync(source: string): boolean {
+  return learningCodeAsyncReason(source) !== undefined;
 }
 
 export function evaluateLearningCode(source: string, soundBindings?: LearningSoundBindings, clock?: LearningClock): LearningResult {
@@ -176,13 +181,24 @@ export function evaluateLearningCode(source: string, soundBindings?: LearningSou
   }
 }
 
+type LearningExecutionGuard = {
+  run<Result>(evaluate: () => Result): Result;
+  resume(): void;
+  isCurrent?(): boolean;
+};
+
 export async function evaluateLearningCodeAsync(
-  source: string, soundBindings?: LearningSoundBindings, clock?: LearningClock,
+  source: string, soundBindings?: LearningSoundBindings, clock?: LearningClock, guard?: LearningExecutionGuard,
 ): Promise<LearningResult> {
   const location: EvaluationLocation = { kind: 'syntax' };
   try {
-    const execution = prepareLearningExecution(source, soundBindings, location, clock);
-    return execution ? execution.finish(await execution.run(true)) : emptyLearningEvaluation(source);
+    const execution = prepareLearningExecution(source, soundBindings, location, clock, guard);
+    if (!execution) return emptyLearningEvaluation(source);
+    if (execution.usesTidal) await prepareLearningTidal();
+    if (guard?.isCurrent?.() === false) return emptyLearningEvaluation(source);
+    if (!guard) return execution.finish(await execution.run(true));
+    const value = await guard.run(() => execution.run(true));
+    return guard.run(() => execution.finish(value));
   } catch (error) {
     return failedLearningEvaluation(error, location);
   }
@@ -193,6 +209,7 @@ function prepareLearningExecution(
   soundBindings: LearningSoundBindings | undefined,
   location: EvaluationLocation,
   clock: LearningClock | undefined,
+  guard?: LearningExecutionGuard,
 ) {
   if (!source.trim()) return;
   if (source.length > longestLearningSource) throw new Error('This program is too long to play in the editor.');
@@ -209,10 +226,12 @@ function prepareLearningExecution(
     const name = `d${id}`;
     bindings[name] = (pattern: Pattern) => repl.label(pattern, name, location.line ?? 1, statementIndex);
   }
-  const compiled = transpileLearningExpressions(source);
-  const { error, unsupported } = analyzeLearningNames(parsed, source, { ...learningScope(), ...bindings }, compiled.retainedNames);
+  const compiled = transpileLearningExpressions(source, undefined, Boolean(guard));
+  const { error, unsupported, methods: checkedMethods } = analyzeLearningNames(parsed, source, { ...learningScope(), ...bindings }, compiled.retainedNames);
   if (error) throw new UnknownLearningName(error);
-  const program = unsupported.size ? transpileLearningExpressions(source, new Set(unsupported.keys())) : compiled;
+  const program = unsupported.size || checkedMethods.size
+    ? transpileLearningExpressions(source, new Set(unsupported.keys()), Boolean(guard), new Set(checkedMethods.keys()))
+    : compiled;
   const { sliderWithID, sliders } = collectLearningSliders(program.widgets ?? []);
   const visual = collectLearningVisuals(program.widgets ?? [], id => {
     if (statementIndex !== undefined) widgetStatements.set(id, statementIndex);
@@ -230,9 +249,17 @@ function prepareLearningExecution(
 
   function run(allowAsync: boolean) {
     return runLearningExpressions(program, bindings, (line, index) => {
+      guard?.resume();
       location.line = line;
       statementIndex = index;
-    }, { ...methods, ...visual.methods }, allowAsync);
+    }, { ...methods, ...visual.methods }, allowAsync, {
+      guardContinuation: guard?.resume,
+      missingMethod(position) {
+        const diagnostic = checkedMethods.get(position);
+        if (diagnostic) throw new UnknownLearningName(diagnostic);
+        throw new TypeError('Unknown pattern method.');
+      },
+    });
   }
 
   function finish(value: unknown): LearningEvaluation {
@@ -282,7 +309,7 @@ function prepareLearningExecution(
     };
   }
 
-  return { run, finish };
+  return { run, finish, usesTidal: program.usesTidal };
 }
 
 function failedLearningEvaluation(error: unknown, { kind, line }: EvaluationLocation): LearningResult {
