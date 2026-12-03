@@ -10,8 +10,7 @@
 !src/
 !public/
 !tests/
-!tools/corpus/generate.ts
-!tools/corpus/verify.ts
+!tools/corpus/*.ts
 !tools/demo-audio/piano-c4.wav
 !tools/learning-editor/compile-reference.ts
 !tools/learning-editor/offline-examples.ts
