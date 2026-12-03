@@ -43,6 +43,7 @@ export function setupInstrumentDemo() {
   const useVoice = document.querySelector<HTMLButtonElement>('#demo-voice-use')!;
   const microphoneStatus = document.querySelector<HTMLElement>('#demo-microphone-status')!;
   const retryMicrophone = document.querySelector<HTMLButtonElement>('#demo-voice-retry')!;
+  const keepVoice = document.querySelector<HTMLButtonElement>('#demo-voice-keep')!;
   const activityControls = document.querySelector<HTMLElement>('#demo-activity-controls')!;
   const read = document.querySelector<HTMLButtonElement>('#demo-open-reading')!;
   const readingControls = document.querySelector<HTMLElement>('#reading-controls')!;
@@ -188,6 +189,8 @@ export function setupInstrumentDemo() {
     retryMicrophone.hidden = true;
     const attempt = new AbortController();
     showVoicePanel({ kind: 'recording', attempt });
+    // The panel sits below the controls, off the bottom of a tall phone screen.
+    voiceRecording.scrollIntoView({ block: 'nearest' });
     let countdown: number | undefined;
     try {
       const sound = await recordVoiceSound(attempt.signal, () => {
@@ -210,6 +213,7 @@ export function setupInstrumentDemo() {
         microphoneStatus.textContent = error.problem === 'other'
           ? voiceSound.microphoneUnavailable : voiceSound.microphoneProblems[error.problem];
         retryMicrophone.hidden = error.problem === 'unsupported';
+        (retryMicrophone.hidden ? microphoneStatus : retryMicrophone).scrollIntoView({ block: 'nearest' });
       } else {
         reportPlaybackError(error);
       }
@@ -251,17 +255,30 @@ export function setupInstrumentDemo() {
     chooseVoice.focus();
     void record();
   });
-  function useVoiceSound(sound: VoiceSound) {
+  // Keeping the voice is the next step once it is in use, and it sits below the fold of a phone.
+  let revealKeepOnOpen = false;
+  function revealKeep() {
+    if (demo.hidden) revealKeepOnOpen = true;
+    else keepVoice.scrollIntoView({ block: 'nearest' });
+  }
+
+  function adoptVoice(sound: VoiceSound) {
     currentVoice = sound;
     keeper.setCurrent(sound);
     selectInstrument('voice');
   }
 
+  function useVoiceSound(sound: VoiceSound) {
+    adoptVoice(sound);
+    revealKeep();
+  }
+
   useVoice.addEventListener('click', () => {
     if (voicePanel.kind !== 'draft') return;
-    useVoiceSound(voicePanel.sound);
+    adoptVoice(voicePanel.sound);
     chooseVoice.focus();
     playDemo();
+    revealKeep();
   });
   window.addEventListener('pagehide', closeVoicePanel);
   window.addEventListener('pagehide', audio.stop);
@@ -274,6 +291,10 @@ export function setupInstrumentDemo() {
     layoutScore();
     if (focus) heading.focus();
     document.title = `${copy.heading} · ScoreWeave`;
+    if (revealKeepOnOpen) {
+      revealKeepOnOpen = false;
+      keepVoice.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function reportPlaybackError(error: unknown) {

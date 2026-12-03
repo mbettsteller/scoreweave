@@ -350,7 +350,10 @@ a {
 #demo-voice-actions button,
 #demo-voice-retry { min-height: 44px; }
 
-#demo-voice-use { scroll-margin-block-end: 1rem; }
+#demo-voice-use,
+#demo-voice-retry,
+#demo-voice-keep,
+#demo-voice-recording { scroll-margin-block-end: 1rem; }
 
 #demo-voice-effects {
   display: flex;

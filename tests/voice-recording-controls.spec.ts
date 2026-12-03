@@ -90,3 +90,48 @@ test.describe('small phone screen', () => {
     await expect(useIt).toBeInViewport({ ratio: 1 });
   });
 });
+
+test.describe('tall German phone, where the controls end near the bottom of the screen', () => {
+  test.use({ locale: 'de-DE', viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('shows the learner that the microphone is opening', async ({ page }) => {
+    await page.addInitScript(() => {
+      MediaDevices.prototype.getUserMedia = () => new Promise(() => {});
+    });
+    await gotoInstrumentDemo(page);
+    const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
+    await demo.getByRole('button', { name: 'Meine Stimme', exact: true }).tap();
+    await expect(demo.getByText('Mikrofon wird geöffnet…')).toBeInViewport({ ratio: 1 });
+  });
+
+  test('shows why the microphone did not work and the retry button', async ({ page }) => {
+    await page.addInitScript(() => {
+      MediaDevices.prototype.getUserMedia = async () => { throw new DOMException('refused', 'NotAllowedError'); };
+    });
+    await gotoInstrumentDemo(page);
+    const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
+    await demo.getByRole('button', { name: 'Meine Stimme', exact: true }).tap();
+    await expect(demo.getByText('Das Mikrofon ist gesperrt.', { exact: false })).toBeInViewport({ ratio: 1 });
+    await expect(demo.getByRole('button', { name: 'Nochmal versuchen', exact: true })).toBeInViewport({ ratio: 1 });
+  });
+
+  test('brings the keep button into view when the demo opens with a voice recorded on the start page', async ({ page }) => {
+    await installVoiceMicrophone(page);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Meine Stimme aufnehmen' }).tap();
+    await expect(page.getByRole('button', { name: 'Stopp', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Instrumenten-Demo', exact: true }).tap();
+    const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
+    await expect(demo.getByRole('button', { name: 'Meine Stimme', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(demo.getByRole('button', { name: 'Meine Stimme auf diesem Gerät behalten' })).toBeInViewport({ ratio: 1 });
+  });
+
+  test('brings the keep button into view after Verwenden', async ({ page }) => {
+    await installVoiceMicrophone(page);
+    await gotoInstrumentDemo(page);
+    const demo = page.getByRole('region', { name: 'Instrumenten-Demo' });
+    await demo.getByRole('button', { name: 'Meine Stimme', exact: true }).tap();
+    await demo.getByRole('button', { name: 'Verwenden' }).tap();
+    await expect(demo.getByRole('button', { name: 'Meine Stimme auf diesem Gerät behalten' })).toBeInViewport({ ratio: 1 });
+  });
+});
