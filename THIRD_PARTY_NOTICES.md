@@ -1,20 +1,23 @@
 # Third-party notices
 
-ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The lockfile records exact dependency versions and npm tarball integrity hashes. The paths below are relative to the indicated installed package under `node_modules/`.
+ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The ScoreWeave lockfile records npm dependencies and the local Strudel package paths. Bundled Strudel dependencies are resolved by the pinned upstream lockfile.
 
 | Runtime dependency | License and upstream notices |
 | --- | --- |
-| `@strudel/core` 1.2.6, `@strudel/mini` 1.2.6, `@strudel/draw` 1.2.6, `@strudel/transpiler` 1.2.6, `@strudel/tonal` 1.2.6, `@strudel/webaudio` 1.3.0, `superdough` 1.3.0, `supradough` 1.2.4 | AGPL-3.0-or-later, © Strudel contributors. Each published package includes `LICENSE` and copyright notices in its source. [Strudel source](https://codeberg.org/uzu/strudel) |
+| Vendored Strudel music packages and SuperDough | AGPL-3.0-or-later, © Strudel contributors. [Pin and rebuild instructions](vendor/strudel/README.md), [license](vendor/strudel/LICENSE), [pinned corresponding source](https://codeberg.org/uzu/strudel/src/commit/1686ff877c4090b93497c9cef9c0a639e2035bf7) |
 | `@codemirror/*`, `@lezer/*`, `@marijn/find-cluster-break`, `crelt`, `style-mod`, `w3c-keyname`, `@tonaljs/*` | MIT. Exact versions are in the lockfile. [Distributed learning editor dependency notices](public/notices/learning-editor-dependencies.txt) |
 | `chord-voicings` 0.0.1, `webmidi` | ISC and Apache-2.0 respectively. [Distributed learning editor dependency notices](public/notices/learning-editor-dependencies.txt) |
 | `vexflow` 5.11.0 | MIT, © 2023–2026 VexFlow contributors and © 2010–2022 Mohit Muthanna Cheppudira. See `LICENSE` and `AUTHORS.md`. [VexFlow source](https://github.com/vexflow/vexflow) |
-| `fraction.js` 5.3.4, `nanostores` 0.11.4 | MIT. See each package's `LICENSE`. |
+| `fraction.js` 5.3.4 and 5.2.1, `nanostores` 0.11.3 | MIT. See each package's `LICENSE`. |
+| `web-tree-sitter` 0.24.7, `tree-sitter-haskell` 0.23.1, `soundfont2` 0.4.0 and 0.5.0 | MIT. See each package's `LICENSE`. |
+| `sfumato` 0.1.2 | ISC. [Source](https://github.com/felixroos/sfumato) |
+| `@kabelsalat/core` 0.4.0, `@kabelsalat/lib` 0.4.1, `dough-synth` 0.4.1 | AGPL-3.0-or-later. See each package's `LICENSE`. [Kabelsalat source](https://github.com/felixroos/kabelsalat), [Dough source](https://www.npmjs.com/package/dough-synth/v/0.4.1) |
 | `structured-clone-es` 1.0.0 | ISC. See `LICENSE.md` and VexFlow's `licenses/structured-clone-es.md`. |
 | `acorn` 8.19.0, `estree-walker` 3.0.3 | MIT. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `escodegen` 2.1.0, `esprima` 4.0.1, `estraverse` 5.3.0, `esutils` 2.0.3 | BSD-2-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `source-map` 0.6.1 | BSD-3-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 
-The lockfile also includes the optional [Kabelsalat runtime](https://github.com/felixroos/kabelsalat) for the Strudel REPL. The production build excludes this runtime and its bundled audio components.
+The build uses Kabelsalat's graph compiler with Strudel's generic audio worklet. ScoreWeave supplies its own player and scheduling.
 
 ## Learning Editor reference
 
