@@ -91,3 +91,37 @@
 }
 
 .staff-band-feedback:empty { margin: 0; }
+
+.staff-band[data-note-drag] .staff-band-track {
+  display: grid;
+  grid-template-columns: repeat(var(--staff-band-columns, 1), minmax(0, 1fr));
+  will-change: auto;
+}
+
+.staff-band-note.staff-band-drag-note {
+  left: clamp(22px, var(--drag-note-x), calc(100% - 22px));
+  top: clamp(22px, var(--drag-note-y), calc(100% - 22px));
+  width: 44px;
+  height: 44px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.staff-band-drag-note[data-dragging] {
+  cursor: grabbing;
+}
+
+.staff-band-drag-preview ellipse {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2px;
+  stroke-dasharray: 4 2;
+}
+
+.staff-band[data-note-drag] > .staff-band-feedback {
+  min-height: 1.4em;
+  margin: 0;
+  padding-inline: 0.5rem;
+  color: var(--text);
+}
