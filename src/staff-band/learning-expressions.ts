@@ -12,6 +12,20 @@ const isFunction = (node: AnyNode) => node.type === 'FunctionDeclaration' || nod
   || node.type === 'ArrowFunctionExpression';
 export type LearningPatternMethods = Record<string, (pattern: Pattern, ...args: unknown[]) => Pattern>;
 
+export function isLearningNode(value: unknown): value is AnyNode {
+  return typeof value === 'object' && value !== null && 'type' in value && typeof value.type === 'string';
+}
+
+export function walkLearningNodes(node: AnyNode, visit: (node: AnyNode) => void) {
+  visit(node);
+  for (const value of Object.values(node)) {
+    if (isLearningNode(value)) walkLearningNodes(value, visit);
+    if (Array.isArray(value)) {
+      for (const child of value) if (isLearningNode(child)) walkLearningNodes(child, visit);
+    }
+  }
+}
+
 export function propertyName(access: Extract<AnyNode, { type: 'MemberExpression' }>) {
   const { property } = access;
   return !access.computed && property.type === 'Identifier' ? property.name
@@ -90,6 +104,11 @@ registerTranspilerPlugin({
           }
         }
         if (node.type !== 'Program') return;
+        walkLearningNodes(node, child => {
+          if ((child.type === 'Identifier' || child.type === 'Literal') && typeof child.start === 'number') {
+            learning.retainedNames.add(child.start);
+          }
+        });
         node.body = node.body.flatMap((statement, index) => {
           const position = { start: statement.start, end: statement.start };
           if (learning.omit.has(index)) {
@@ -124,8 +143,11 @@ export function transpileLearningExpressions(source: string, omit: ReadonlySet<n
   const statement = prefix + 'Statement';
   const method = prefix + 'Method';
   let needsAsync = false;
-  const program = transpiler(source, { learning: { statement, method, omit, markAsync: () => { needsAsync = true; } } });
-  return { ...program, statement, method, needsAsync };
+  const retainedNames = new Set<number>();
+  const program = transpiler(source, {
+    learning: { statement, method, omit, retainedNames, markAsync: () => { needsAsync = true; } },
+  });
+  return { ...program, statement, method, needsAsync, retainedNames };
 }
 
 const AsyncFunction: FunctionConstructor = Object.getPrototypeOf(async () => {}).constructor;

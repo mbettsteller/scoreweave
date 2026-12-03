@@ -115,6 +115,7 @@ declare module '@strudel/transpiler' {
       statement: string;
       method: string;
       omit: ReadonlySet<number>;
+      retainedNames: Set<number>;
       markAsync(): void;
     };
   }

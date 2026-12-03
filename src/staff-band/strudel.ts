@@ -200,9 +200,10 @@ function prepareLearningExecution(
     const name = `d${id}`;
     bindings[name] = (pattern: Pattern) => repl.label(pattern, name, location.line ?? 1, statementIndex);
   }
-  const { error, unsupported } = analyzeLearningNames(parsed, source, { ...learningScope(), ...bindings });
+  const compiled = transpileLearningExpressions(source);
+  const { error, unsupported } = analyzeLearningNames(parsed, source, { ...learningScope(), ...bindings }, compiled.retainedNames);
   if (error) throw new UnknownLearningName(error);
-  const program = transpileLearningExpressions(source, new Set(unsupported.keys()));
+  const program = unsupported.size ? transpileLearningExpressions(source, new Set(unsupported.keys())) : compiled;
   const { sliderWithID, sliders } = collectLearningSliders(program.widgets ?? []);
   const visual = collectLearningVisuals(program.widgets ?? [], id => {
     if (statementIndex !== undefined) widgetStatements.set(id, statementIndex);
