@@ -139,6 +139,7 @@ for (const { title, copy, ...screen } of layouts) {
         const lateHits = await drumOutputSteps(page, 172, 2);
         expect(lateHits[0].attack).toBeGreaterThan(0.001);
         await expect(page.getByRole('heading', { name: copy.backstage.heading, exact: true })).toBeVisible();
+        await page.getByRole('button', { name: copy.backstage.stop, exact: true }).click();
         await expectSilentOutput(page, 500);
       });
 
@@ -199,6 +200,7 @@ test('plays the whole piece from Go through the fade into Backstage at real spee
   await expect(source).toContainText(fasterDrum, { timeout: 12_000 });
   await expect(page.getByRole('heading', { name: en.backstage.heading, exact: true }))
     .toBeVisible({ timeout: 35_000 });
+  await page.getByRole('button', { name: en.backstage.stop, exact: true }).click();
   await expectSilentOutput(page, 500);
   await page.reload();
   await expect(page.getByRole('heading', { name: en.backstage.heading, exact: true })).toBeVisible();

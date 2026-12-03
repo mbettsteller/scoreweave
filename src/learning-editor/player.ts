@@ -16,11 +16,18 @@ const duckLevel = 0.25;
 type AudioGroup = ReturnType<typeof createEditorAudioGroup>;
 type Revision = { time: number; cycle: number; result: LearningEvaluation; audition?: LearningEvaluation };
 type SuggestionPreview = { result: LearningEvaluation; finished: () => void };
+type ContinuedPlayback = {
+  context: AudioContext;
+  startTime: number;
+  stopAt: (time: number) => void;
+  stop: () => void;
+};
 type TimedPlayback = {
   fromCycle: number;
   endCycle: number;
+  continueForSeconds: number;
   fade?: { fromCycle: number; includes: (line: LearningLine) => boolean };
-  finished: () => void;
+  finished: (playback?: ContinuedPlayback) => void;
 };
 export type EditorOutput = { cycle: number; result: LearningEvaluation; locations: NonNullable<Hap['context']['locations']> };
 
@@ -32,7 +39,7 @@ function timeAt(revision: Revision, cycle: number) {
   return revision.time + (cycle - revision.cycle) / revision.result.cps;
 }
 
-function scheduleEvents(output: (line: LearningLine) => AudioGroup, revision: Revision, from: number, to: number) {
+function scheduleEvents(output: (line: LearningLine, time: number) => AudioGroup | undefined, revision: Revision, from: number, to: number) {
   const result = revision.audition ?? revision.result;
   try {
     const onsets = result.patterns.flatMap(line => line.pattern
@@ -45,7 +52,7 @@ function scheduleEvents(output: (line: LearningLine) => AudioGroup, revision: Re
       const when = timeAt(revision, onset);
       if (when < from - cycleTolerance || when >= to - cycleTolerance) continue;
       const duration = (Number(hap.whole.end) - onset) / result.cps;
-      output(line).trigger(hap, when, duration, result.cps);
+      output(line, when)?.trigger(hap, when, duration, result.cps);
     }
   } catch {
     // A time-varying pattern can fail beyond the initial evaluation window.
@@ -113,18 +120,33 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     const start = context.currentTime + attackLead;
     const opening = { time: start, cycle: timed?.fromCycle ?? 0, result: latest, audition: initial?.result };
     const revisions: Revision[] = [opening];
-    let end = timed ? timeAt(opening, timed.endCycle) : initial ? start + 2 / latest.cps : Infinity;
+    const handoverTime = timed ? timeAt(opening, timed.endCycle) : Infinity;
+    let end = timed ? handoverTime + timed.continueForSeconds : initial ? start + 2 / latest.cps : Infinity;
+    let handedOver = false;
     let scheduledThrough = start;
     let frame = 0;
     const group = createEditorAudioGroup(context, mix(context), 'music');
     music = group;
     const fade = timed?.fade;
     const fadingGroup = fade && createEditorAudioGroup(context, mix(context), 'music');
-    const route = (line: LearningLine) => fade && fadingGroup && fade.includes(line) ? fadingGroup : group;
-    if (timed) group.gain.setValueAtTime(0, end);
+    const route = (line: LearningLine, time: number) => {
+      if (!fade || !fadingGroup || !fade.includes(line)) return group;
+      if (time < handoverTime) return fadingGroup;
+    };
     if (fade && fadingGroup) {
       fadingGroup.gain.setValueAtTime(1, timeAt(opening, fade.fromCycle));
-      fadingGroup.gain.linearRampToValueAtTime(0, end);
+      fadingGroup.gain.linearRampToValueAtTime(0, handoverTime);
+    }
+    if (timed) group.gain.setValueAtTime(0, end);
+
+    function stopPlayback() {
+      if (current === generation) stop();
+    }
+
+    function stopAt(time: number) {
+      if (current !== generation || time >= end) return;
+      end = time;
+      group.gain.setValueAtTime(0, end);
     }
 
     function revisionIndexAt(time: number) {
@@ -134,6 +156,11 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
 
     function schedule() {
       const now = context.currentTime;
+      if (timed && now >= end) {
+        if (handedOver) stopPlayback();
+        else releaseMusic();
+        return;
+      }
       const horizon = Math.min(now + lookAhead, end);
       if (scheduledThrough < now + renderGuard) scheduledThrough = now + renderGuard;
       while (scheduledThrough < horizon) {
@@ -146,12 +173,22 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     }
 
     const readOutputTime = createOutputClock(context);
-    const finished = timed?.finished ?? initial?.finished;
     function followOutput() {
       const now = readOutputTime();
-      if (finished && now !== undefined && now >= end) {
+      if (timed && now !== undefined && now >= handoverTime) {
+        if (now >= end) {
+          stopPlayback();
+          timed.finished();
+        } else {
+          handedOver = true;
+          timed.finished({ context, startTime: handoverTime, stopAt, stop: stopPlayback });
+          if (context.currentTime >= end) stopPlayback();
+        }
+        return;
+      }
+      if (initial && now !== undefined && now >= end) {
         stop();
-        finished();
+        initial.finished();
         return;
       }
       if (now !== undefined && now >= start - cycleTolerance) {
@@ -189,11 +226,14 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     };
 
     const timer = window.setInterval(schedule, scheduleEvery);
-    dispose = () => {
+    function releaseMusic() {
       window.clearInterval(timer);
-      cancelAnimationFrame(frame);
       group.stop();
       fadingGroup?.stop();
+    }
+    dispose = () => {
+      releaseMusic();
+      cancelAnimationFrame(frame);
     };
     schedule();
     frame = requestAnimationFrame(followOutput);

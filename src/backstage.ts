@@ -254,5 +254,11 @@ export function setupBackstage(locale: typeof en, language: string) {
     view.hidden = true;
   }
 
-  return { open, close, focusFirstControl: () => primary.focus(), voiceSound: () => lastVoice };
+  return {
+    open,
+    close,
+    focusFirstControl: () => primary.focus(),
+    prepareOpeningDrums: audio.prepareOpeningDrums,
+    voiceSound: () => lastVoice,
+  };
 }

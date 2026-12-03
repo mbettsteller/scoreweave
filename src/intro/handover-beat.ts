@@ -1,6 +1,6 @@
 import { drumMeasureDuration } from '../drum-loop';
 
-const openingMeasures = 8;
+export const introBeatDuration = 8 * drumMeasureDuration;
 
 export type RunningIntroBeat = {
   /** The opening measure boundary in seconds on the AudioContext shared by both players. */
@@ -16,7 +16,7 @@ export function createHandoverBeat(
   { startTime, outputTime, stopAt, stop: stopPlayback }: RunningIntroBeat,
   onEnd: () => void,
 ) {
-  let endTime = startTime + openingMeasures * drumMeasureDuration;
+  let endTime = startTime + introBeatDuration;
   let active = true;
   let handoverScheduled = false;
   stopAt(endTime);

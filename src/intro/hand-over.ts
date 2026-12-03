@@ -6,7 +6,7 @@ type IntroDrumPlayback = Pick<RunningIntroBeat, 'startTime' | 'stopAt' | 'stop'>
   context: Parameters<typeof createOutputClock>[0];
 };
 
-type BackstageOpening = Pick<ReturnType<typeof setupBackstage>, 'open' | 'focusFirstControl'>;
+export type BackstageOpening = Pick<ReturnType<typeof setupBackstage>, 'open' | 'focusFirstControl'>;
 
 /**
  * Call on the audible handover measure while the Intro player is still running its drum line.

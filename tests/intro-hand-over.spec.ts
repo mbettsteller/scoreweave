@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { handOverToBackstage } from '../src/intro/hand-over';
+import { firstVisitKey } from './first-visit';
 import { installVoiceMicrophone } from './voice-microphone';
 import { expectSilentOutput, observeOutput } from './web-audio';
 
@@ -34,10 +35,14 @@ type AudioStart = { time: number; loop: boolean };
 declare global {
   interface Window {
     readHandoverAudio: () => { time?: number; starts: AudioStart[] };
+    resumeHandoverClock: () => void;
+    handoverGainTimes: { fades: number[]; cutoffs: number[] };
   }
 }
 
-async function startFromFade(page: Page) {
+type FadeOptions = { replay?: boolean; offline?: boolean };
+
+async function playFromFade(page: Page, { replay = false, offline = false }: FadeOptions = {}) {
   await page.addInitScript(() => {
     Reflect.set(window, '__introStart', 'fade');
     let context: BaseAudioContext | undefined;
@@ -54,7 +59,16 @@ async function startFromFade(page: Page) {
   });
   await observeOutput(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Go', exact: true }).click();
+  const start = page.getByRole('button', { name: replay ? 'Intro again' : 'Go', exact: true });
+  if (offline) {
+    await expect(start).toBeEnabled();
+    await page.context().setOffline(true);
+  }
+  await start.click();
+}
+
+async function startFromFade(page: Page, options?: FadeOptions) {
+  await playFromFade(page, options);
   await expect(page.getByRole('heading', { name: 'Give the beat a voice.' })).toBeVisible();
   await expect(page.locator('#intro')).toBeHidden();
   await expect(page.getByRole('button', stopName)).toBeVisible();
@@ -66,7 +80,6 @@ function expectAudibleOutput(page: Page) {
 
 test.describe('Intro continues into Backstage', () => {
   test.use({ storageState: { cookies: [], origins: [] } });
-  test.fixme(true, 'Enable once ticket 02 and its Intro handover wiring land.');
 
   test('the Intro drums keep sounding as Backstage opens after the fade', async ({ page }) => {
     await startFromFade(page);
@@ -91,8 +104,8 @@ test.describe('Intro continues into Backstage', () => {
     await expect(page.locator('#backstage-score [data-active][data-note]')).toBeVisible();
   });
 
-  test('Marimba starts both Backstage sources on the next measure of the Intro beat', async ({ page }) => {
-    await startFromFade(page);
+  test('Marimba starts both Backstage sources on the next measure of the Intro beat offline', async ({ page }) => {
+    await startFromFade(page, { offline: true });
     const before = await page.evaluate(() => window.readHandoverAudio());
     const firstIntroSound = before.starts.find(source => !source.loop);
     expect(firstIntroSound).toBeDefined();
@@ -127,25 +140,67 @@ test.describe('Intro continues into Backstage', () => {
 
   test('the beat stops after eight measures when Backstage is left idle', async ({ page }) => {
     test.setTimeout(40_000);
+    await page.addInitScript(() => {
+      const cutoffs: number[] = [];
+      const fades: number[] = [];
+      window.handoverGainTimes = { fades, cutoffs };
+      const setValueAtTime = AudioParam.prototype.setValueAtTime;
+      AudioParam.prototype.setValueAtTime = function (value, time) {
+        if (value === 0 && time > 0) cutoffs.push(time);
+        return setValueAtTime.call(this, value, time);
+      };
+      const linearRamp = AudioParam.prototype.linearRampToValueAtTime;
+      AudioParam.prototype.linearRampToValueAtTime = function (value, time) {
+        if (value === 0 && time > 0) fades.push(time);
+        return linearRamp.call(this, value, time);
+      };
+    });
     await startFromFade(page);
-    const openedAt = await page.evaluate(() => window.readHandoverAudio().time);
-    expect(openedAt).toBeDefined();
+    const { fades: [fadeEnd], cutoffs } = await page.evaluate(() => window.handoverGainTimes);
+    expect(fadeEnd).toBeDefined();
+    const expectedEnd = fadeEnd + 8 * measureDuration;
+    expect(cutoffs.some(time => Math.abs(time - expectedEnd) < 0.01)).toBe(true);
     await expectAudibleOutput(page);
 
     await expect(page.getByRole('button', stopName)).toBeHidden({ timeout: 20_000 });
-    const endedAt = await page.evaluate(() => window.readHandoverAudio().time);
-    expect(endedAt).toBeDefined();
-    expect(Math.abs(endedAt! - openedAt! - 8 * measureDuration)).toBeLessThan(0.4);
     await expectSilentOutput(page, 600);
   });
 
-  test('opening a Backstage activity silences the inherited beat', async ({ page }) => {
-    await startFromFade(page);
+  test('opening a Backstage activity silences the beat inherited from a replay', async ({ page }) => {
+    await page.addInitScript(key => localStorage.setItem(key, '1'), firstVisitKey);
+    await startFromFade(page, { replay: true });
     await expectAudibleOutput(page);
 
     await page.getByRole('button', { name: 'Code', exact: true }).click();
     await expect(page.locator('#learning-editor')).toBeVisible();
     await expect(page.locator('#backstage')).toBeHidden();
     await expectSilentOutput(page, 600);
+  });
+
+  test('drums expire even when the Intro output clock cannot advance to handover', async ({ page }) => {
+    test.setTimeout(40_000);
+    await page.addInitScript(() => {
+      const readTimestamp = AudioContext.prototype.getOutputTimestamp;
+      let held = true;
+      AudioContext.prototype.getOutputTimestamp = function () {
+        return held
+          ? { contextTime: 0, performanceTime: performance.now() }
+          : readTimestamp?.call(this) ?? {};
+      };
+      window.resumeHandoverClock = () => { held = false; };
+    });
+    await playFromFade(page);
+    await expectAudibleOutput(page);
+    const opening = await page.evaluate(() => window.readHandoverAudio().starts[0]?.time);
+    expect(opening).toBeDefined();
+    // Two measures of fade followed by the eight-measure limit.
+    await expect.poll(() => page.evaluate(() => window.readHandoverAudio().time), { timeout: 25_000 })
+      .toBeGreaterThan(opening! + 10 * measureDuration + 0.2);
+    await expect(page.locator('#intro')).toBeVisible();
+    await expectSilentOutput(page, 600);
+
+    await page.evaluate(() => window.resumeHandoverClock());
+    await expect(page.getByRole('heading', { name: 'Give the beat a voice.' })).toBeVisible();
+    await expect(page.getByRole('button', stopName)).toBeHidden();
   });
 });
