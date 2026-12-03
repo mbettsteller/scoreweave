@@ -1,9 +1,10 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Hap, Pattern } from '@strudel/core';
+import { defaultCps } from '../../src/staff-band/learning-repl';
 import type { LearningEvaluation } from '../../src/staff-band/strudel';
-import { installCorpusAudio } from './audio-fixture';
-import { generateCorpus, type CorpusItem } from './generate';
+import { corpusSaxWav, installCorpusAudio } from './audio-fixture';
+import { generateCorpus, type CorpusException, type CorpusItem } from './generate';
 
 export { expectedCounts, upstreamClone } from './generate';
 
@@ -22,6 +23,7 @@ type AnalyzerProjection = ReadonlyMap<string, 'omit' | 1>;
 
 type Outcome =
   | { status: 'passed'; comparison?: 'analyzer routing' }
+  | { status: 'excepted'; exception: string; reason: string; detail: string }
   | { status: 'mismatch'; reason: string; detail: string };
 
 function firstLine(text: string) {
@@ -69,7 +71,12 @@ function equalEvents(actual: string[], expected: string[]) {
   return actual.length === expected.length && actual.every((event, index) => event === expected[index]);
 }
 
-async function compareItem(item: CorpusItem, runtime: Awaited<ReturnType<typeof loadLearningRuntime>>): Promise<Outcome> {
+async function compareItem(
+  item: CorpusItem,
+  runtime: Awaited<ReturnType<typeof loadLearningRuntime>>,
+  exception?: CorpusException,
+  replEvents?: string[],
+): Promise<Outcome> {
   try {
     const { evaluate, evaluateAsync, needsAsync, core } = runtime;
     const evaluation = needsAsync(item.source) ? await evaluateAsync(item.source) : evaluate(item.source);
@@ -90,15 +97,29 @@ async function compareItem(item: CorpusItem, runtime: Awaited<ReturnType<typeof 
     if (projection.size && equalEvents(haps.map(hap => snapshotEvent(hap, item.suite, projection)), item.events)) {
       return { status: 'passed', comparison: 'analyzer routing' };
     }
-    const external = evaluation.warnings?.filter(warning => warning.kind === 'external');
-    if (external?.length) {
-      return { status: 'mismatch', reason: 'Excluded hardware or service', detail: external.map(warning => firstLine(warning.raw)).join(' ') };
+    const warnings = evaluation.warnings ?? [];
+    const diagnostics = warnings.map(warning => firstLine(warning.raw));
+    if (exception?.kind === 'hardware' && !events.length && warnings.every(warning => warning.kind === 'external')
+        && equalEvents(diagnostics, exception.warnings.map(name => `${name} works on strudel.cc only.`))) {
+      return { status: 'excepted', exception: exception.id, reason: exception.reason, detail: diagnostics.join(' ') };
+    }
+    if (exception?.kind === 'repl' && !warnings.length && replEvents && equalEvents(events, replEvents)) {
+      return {
+        status: 'excepted', exception: exception.id, reason: exception.reason,
+        detail: `All ${events.length} events match the upstream REPL.`,
+      };
+    }
+    if (warnings.some(warning => warning.kind === 'external')) {
+      return {
+        status: 'mismatch', reason: 'Unmatched hardware or service', detail: `${events.length} events. ${diagnostics.join(' ')}`,
+      };
     }
     const difference = item.events.findIndex((event, index) => event !== events[index]);
     return {
       status: 'mismatch',
       reason: events.length === item.events.length ? 'Event contents differ' : 'Event count differs',
-      detail: `Expected ${item.events.length} events, received ${events.length}. First differing event: ${difference < 0 ? item.events.length : difference}.`,
+      detail: `Expected ${item.events.length} events, received ${events.length}. First differing event: ${difference < 0 ? item.events.length : difference}.`
+        + (replEvents ? ` The result also differed from the upstream REPL (${replEvents.length} events).` : ''),
     };
   } catch (error) {
     return { status: 'mismatch', reason: 'Evaluator or query threw', detail: firstLine(String(error)) };
@@ -112,19 +133,23 @@ function resetRuntime(core: Awaited<ReturnType<typeof loadLearningRuntime>>['cor
 }
 
 export async function compareCorpus() {
-  const { directory, items, upstreamCommit } = await generateCorpus();
+  const { directory, items, upstreamCommit, exceptions, replEvents } = await generateCorpus({ baseCps: defaultCps, sampleWav: new Uint8Array(await corpusSaxWav.arrayBuffer()) });
   const runtime = await loadLearningRuntime();
-  const counts = { tunes: { total: 0, passed: 0, failed: 0 }, examples: { total: 0, passed: 0, failed: 0 } };
+  const counts = {
+    tunes: { total: 0, passed: 0, excepted: 0, failed: 0 },
+    examples: { total: 0, passed: 0, excepted: 0, failed: 0 },
+  };
   const results: ({ suite: CorpusItem['suite']; title: string; cycles: number } & Outcome)[] = [];
   const restore = installCorpusAudio();
   try {
     for (const item of items) {
-      const outcome = await compareItem(item, runtime);
+      const outcome = await compareItem(item, runtime, exceptions.get(item.title), replEvents[item.title]);
       const { suite, title, cycles } = item;
       results.push({ suite, title, cycles, ...outcome });
       const count = counts[suite];
       count.total++;
       if (outcome.status === 'passed') count.passed++;
+      else if (outcome.status === 'excepted') count.excepted++;
       else count.failed++;
       resetRuntime(runtime.core);
     }
@@ -133,6 +158,6 @@ export async function compareCorpus() {
   }
   const reportPath = join(directory, 'results.json');
   writeFileSync(reportPath, JSON.stringify({ upstreamCommit, counts, results }, null, 2) + '\n');
-  console.log(`Corpus: tunes ${counts.tunes.passed}/${counts.tunes.total}, examples ${counts.examples.passed}/${counts.examples.total}, ${counts.tunes.failed + counts.examples.failed} mismatches. ${reportPath}`);
+  console.log(`Corpus: tunes ${counts.tunes.passed}/${counts.tunes.total}, examples ${counts.examples.passed}/${counts.examples.total}, ${counts.tunes.excepted + counts.examples.excepted} documented exceptions, ${counts.tunes.failed + counts.examples.failed} unexpected mismatches. ${reportPath}`);
   return { counts, reportPath };
 }

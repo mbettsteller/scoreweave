@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { compareCorpus } from '../tools/corpus/verify';
+import { compareCorpus, loadLearningRuntime } from '../tools/corpus/verify';
 
 const excludedPrograms = [
   {
@@ -111,5 +111,22 @@ test('the release passes a fresh pinned upstream conformance run', async ({}, te
   test.setTimeout(420_000);
   const { counts, reportPath } = await compareCorpus();
   await testInfo.attach('corpus results', { path: reportPath, contentType: 'application/json' });
-  expect(counts.tunes.failed + counts.examples.failed, `See ${reportPath} for corpus mismatches`).toBe(0);
+  expect(counts.tunes.failed + counts.examples.failed, `See ${reportPath} for unexpected corpus mismatches`).toBe(0);
+});
+
+test('external OSC, MIDI and Csound lines leave a separate local sound playable', async () => {
+  const { evaluate, evaluateAsync, needsAsync } = await loadLearningRuntime();
+  for (const { external, diagnostics } of [
+    { external: '$: note("c4").osc()', diagnostics: ['osc'] },
+    { external: 'const cc = await midin("keyboard")\n$: note("c4").lpf(cc(0))', diagnostics: ['midin', 'midin'] },
+    { external: '$: note("c4").csound("1")', diagnostics: ['csound'] },
+  ]) {
+    const source = `${external}\n$: s("hh")`;
+    const result = needsAsync(source) ? await evaluateAsync(source) : evaluate(source);
+    if (!result.ok) throw new Error(result.error.raw);
+    expect(result.warnings?.map(warning => warning.raw), external).toEqual(
+      diagnostics.map(name => `${name} works on strudel.cc only.`),
+    );
+    expect(result.patterns.flatMap(({ pattern }) => pattern.queryArc(0, 1).map(hap => hap.value)), external).toEqual([{ s: 'hh' }]);
+  }
 });

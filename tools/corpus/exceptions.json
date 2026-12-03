@@ -1,0 +1,113 @@
+{
+  "upstreamCommit": "1686ff877c4090b93497c9cef9c0a639e2035bf7",
+  "repl": [
+    {
+      "id": "labels",
+      "reason": "The snapshot makes .p() a passthrough. The real REPL plays all active labelled patterns.",
+      "cases": [
+        "example \"duckorbit\" example index 0",
+        "example \"duckorbit\" example index 1",
+        "example \"duckdepth\" example index 1",
+        "example \"duckonset\" example index 0",
+        "example \"duckonset\" example index 1",
+        "example \"duckonset\" example index 2",
+        "example \"duckattack\" example index 0",
+        "example \"duckattack\" example index 1",
+        "example \"filterValues\" example index 0",
+        "example \"useRNG\" example index 0",
+        "example \"seed\" example index 0"
+      ]
+    },
+    {
+      "id": "filter",
+      "reason": "The snapshot replaces .filter() with a passthrough. The real REPL removes events rejected by the predicate.",
+      "cases": [
+        "example \"filter\" example index 0",
+        "example \"filterWhen\" example index 0"
+      ]
+    },
+    {
+      "id": "adsr",
+      "reason": "The snapshot drops ADSR controls. The real REPL emits attack, decay, sustain and release.",
+      "cases": [
+        "example \"adsr\" example index 0"
+      ]
+    },
+    {
+      "id": "tune",
+      "reason": "The snapshot makes .tune() a passthrough. The real REPL resolves scale degrees to the requested frequency ratios.",
+      "cases": [
+        "example \"getFrequency\" example index 0",
+        "example \"tune\" example index 0",
+        "example \"tune\" example index 1",
+        "example \"tune\" example index 2"
+      ]
+    },
+    {
+      "id": "cpm",
+      "reason": "The snapshot uses standalone core cpm. The real REPL applies cpm relative to the session tempo.",
+      "cases": [
+        "example \"cpm\" example index 0"
+      ]
+    },
+    {
+      "id": "getDuration",
+      "reason": "The snapshot stubs sample duration, which serializes as cps:null. The loaded one-second fixture produces cps:1 in the real REPL.",
+      "cases": [
+        "example \"getDuration\" example index 0"
+      ]
+    }
+  ],
+  "hardware": [
+    {
+      "id": "osc",
+      "reason": "ScoreWeave excludes OSC networking. These examples only send to an external OSC destination.",
+      "cases": {
+        "example \"accelerate\" example index 0": ["osc"],
+        "example \"amp\" example index 0": ["osc"],
+        "example \"lock\" example index 0": ["osc"],
+        "example \"dry\" example index 0": ["osc"],
+        "example \"fadeTime\" example index 0": ["osc"],
+        "example \"freq\" example index 0": ["osc"],
+        "example \"freq\" example index 1": ["osc"],
+        "example \"leslie\" example index 0": ["osc"],
+        "example \"lrate\" example index 0": ["osc"],
+        "example \"lsize\" example index 0": ["osc"],
+        "example \"panspan\" example index 0": ["osc"],
+        "example \"pansplay\" example index 0": ["osc"],
+        "example \"unit\" example index 0": ["osc"],
+        "example \"squiz\" example index 0": ["osc"],
+        "example \"oschost\" example index 0": ["osc"],
+        "example \"oscport\" example index 0": ["osc"]
+      }
+    },
+    {
+      "id": "midi",
+      "reason": "ScoreWeave excludes MIDI hardware. These examples require an external MIDI input or output.",
+      "cases": {
+        "example \"midichan\" example index 0": ["midi"],
+        "example \"midiport\" example index 0": ["midi"],
+        "example \"midicmd\" example index 0": ["midi"],
+        "example \"nrpnn\" example index 0": ["midi"],
+        "example \"nrpv\" example index 0": ["midi"],
+        "example \"progNum\" example index 0": ["midi"],
+        "example \"sysex\" example index 0": ["midi"],
+        "example \"sysexid\" example index 0": ["midi"],
+        "example \"sysexdata\" example index 0": ["midi"],
+        "example \"midibend\" example index 0": ["midi"],
+        "example \"miditouch\" example index 0": ["midi"],
+        "example \"midi\" example index 0": ["midi"],
+        "example \"midin\" example index 0": ["midin", "midin"],
+        "example \"midin\" example index 1": ["midin", "midin", "midin"]
+      }
+    },
+    {
+      "id": "csound",
+      "reason": "ScoreWeave excludes the Csound module. These tunes only output through Csound.",
+      "cases": {
+        "tune: csoundDemo": ["loadCsound", "csound"],
+        "tune: loungeSponge": ["loadOrc", "csound"]
+      }
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { closeSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, mkdtempSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -17,6 +17,46 @@ export type CorpusItem = {
   cycles: number;
   events: string[];
 };
+
+type ExceptionReason = { id: string; reason: string };
+export type CorpusException = ExceptionReason & (
+  | { kind: 'repl' }
+  | { kind: 'hardware'; warnings: string[] }
+);
+
+type ExceptionManifest = {
+  upstreamCommit: string;
+  repl: (ExceptionReason & { cases: string[] })[];
+  hardware: (ExceptionReason & { cases: Record<string, string[]> })[];
+};
+
+function readCorpusExceptions(upstreamCommit: string, titles: ReadonlySet<string>) {
+  const manifest: ExceptionManifest = JSON.parse(readFileSync(new URL('./exceptions.json', import.meta.url), 'utf8'));
+  if (manifest.upstreamCommit !== upstreamCommit) {
+    throw new Error('Review tools/corpus/exceptions.json for the new pinned upstream commit.');
+  }
+
+  const exceptions = new Map<string, CorpusException>();
+  function add(title: string, exception: CorpusException) {
+    if (!titles.has(title) || exceptions.has(title) || !exception.id.trim() || !exception.reason.trim()) {
+      throw new Error(`Invalid or duplicated corpus exception for ${title}.`);
+    }
+    exceptions.set(title, exception);
+  }
+
+  for (const { id, reason, cases } of manifest.repl) {
+    for (const title of cases) add(title, { kind: 'repl', id, reason });
+  }
+  for (const { id, reason, cases } of manifest.hardware) {
+    for (const [title, warnings] of Object.entries(cases)) {
+      if (!warnings.length || warnings.some(warning => !warning.trim())) {
+        throw new Error(`Missing diagnostic names for corpus exception ${title}.`);
+      }
+      add(title, { kind: 'hardware', id, reason, warnings });
+    }
+  }
+  return exceptions;
+}
 
 type UpstreamReport = {
   testResults: { name: string; assertionResults: { ancestorTitles: string[]; title: string; status: string }[] }[];
@@ -78,7 +118,30 @@ function collectSuite(
   });
 }
 
-export async function generateCorpus() {
+function queryUpstreamRepl(checkout: string, directory: string, cases: CorpusItem[], baseCps: number, sampleWav: Uint8Array) {
+  const script = 'test/scoreweave-repl-oracle.test.mjs';
+  const requestsPath = join(directory, 'repl-requests.json');
+  const resultsPath = join(directory, 'repl-results.json');
+  const samplePath = join(directory, 'repl-sax.wav');
+  copyFileSync(new URL('./repl-oracle.mjs', import.meta.url), join(checkout, script));
+  writeFileSync(samplePath, sampleWav);
+  writeFileSync(requestsPath, JSON.stringify({
+    baseCps, resultsPath, samplePath,
+    cases: cases.map(({ title, source, cycles }) => ({ title, source, cycles })),
+  }));
+  run(checkout, join(directory, 'repl.log'), './node_modules/.bin/vitest', [
+    'run', '--maxWorkers=1', '--minWorkers=1', script,
+  ], { env: { ...process.env, SCOREWEAVE_REPL_REQUESTS: requestsPath } });
+  const results: Record<string, string[]> = JSON.parse(readFileSync(resultsPath, 'utf8'));
+  for (const { title } of cases) {
+    if (!Array.isArray(results[title]) || results[title].some(event => typeof event !== 'string')) {
+      throw new Error(`Missing upstream REPL events for ${title}.`);
+    }
+  }
+  return results;
+}
+
+export async function generateCorpus(repl?: { baseCps: number; sampleWav: Uint8Array }) {
   const clone = upstreamClone();
   if (!clone) throw new Error(`Corpus did not run. The pinned upstream clone is missing at ${upstream}.`);
 
@@ -133,7 +196,12 @@ export async function generateCorpus() {
     const items = [collectSuite(checkout, report, 'tunes', tuneInputs), collectSuite(checkout, report, 'examples', exampleInputs)].flat();
     const corpusPath = join(directory, 'corpus.json');
     writeFileSync(corpusPath, JSON.stringify({ upstreamCommit, items }) + '\n');
-    return { directory, corpusPath, items, upstreamCommit };
+    const exceptions = repl ? readCorpusExceptions(upstreamCommit, new Set(items.map(item => item.title)))
+      : new Map<string, CorpusException>();
+    const replCases = items.filter(item => exceptions.get(item.title)?.kind === 'repl');
+    const replEvents = repl && replCases.length
+      ? queryUpstreamRepl(checkout, directory, replCases, repl.baseCps, repl.sampleWav) : {};
+    return { directory, corpusPath, items, upstreamCommit, exceptions, replEvents };
   } finally {
     rmSync(checkout, { recursive: true, force: true });
     rmSync(archive, { force: true });

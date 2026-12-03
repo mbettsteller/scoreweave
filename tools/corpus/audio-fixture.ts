@@ -2,7 +2,7 @@ import * as audio from '@strudel/webaudio';
 import { pcmWav } from '../../src/wav';
 
 const sampleRate = 8000;
-const sax = pcmWav(new Float32Array(sampleRate), sampleRate);
+export const corpusSaxWav = pcmWav(new Float32Array(sampleRate), sampleRate);
 
 class CorpusAudioContext {
   readonly currentTime = 0;
@@ -59,7 +59,7 @@ export function installCorpusAudio() {
     if (path === '/tidalcycles/dirt-samples/main/strudel.json') {
       return Response.json({ _base: 'https://raw.githubusercontent.com/tidalcycles/dirt-samples/main/', sax: ['sax.wav'] });
     }
-    if (path === '/tidalcycles/dirt-samples/main/sax.wav') return new Response(sax);
+    if (path === '/tidalcycles/dirt-samples/main/sax.wav') return new Response(corpusSaxWav);
     if (path.endsWith('/strudel.json')) return Response.json({});
     throw new Error(`Unexpected ScoreWeave corpus fetch: ${url.href}`);
   };
