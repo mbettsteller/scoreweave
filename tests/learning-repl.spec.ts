@@ -102,3 +102,10 @@ $: note("a4").s("sine")`);
     { line: 3, functionName: 'midi', kind: 'external' },
   ] });
 });
+
+test('keeps scalar patterns as scalar events', () => {
+  for (const [source, value] of [["pure('e4')", 'e4'], ['pure(42)', 42]] as const) {
+    const result = evaluate(source);
+    expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value)).toEqual([value]);
+  }
+});

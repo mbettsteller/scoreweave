@@ -237,9 +237,7 @@ function prepareLearningExecution(
       for (const note of literals.notes) noteToMidi(note);
       const sounds = new Set(literals.sounds);
       for (const event of item.pattern.queryArc(0, 2, { _cps: cps })) {
-        if (typeof event.value !== 'object' || event.value === null) {
-          throw new Error('Expected a note or sound pattern.');
-        }
+        if (typeof event.value !== 'object' || event.value === null) continue;
         const { note, s, bank } = event.value as Record<string, unknown>;
         if (typeof note === 'string' && Number.isNaN(Number(note))) noteToMidi(note);
         if (typeof bank === 'string') sounds.add(`${bank}_${typeof s === 'string' ? s : 'triangle'}`);
