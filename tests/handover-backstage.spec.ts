@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { build } from 'vite';
+import { drumMeasureDuration } from '../src/drum-loop';
 import { installVoiceMicrophone } from './voice-microphone';
 import { expectSilentOutput, observeOutput } from './web-audio';
 
@@ -82,6 +83,45 @@ test('Marimba starts both Backstage sources when the inherited beat ends', async
   await expect(page.getByRole('button', stopName)).toHaveCount(1);
   await expect.poll(() => page.evaluate(() => window.outputLevelNear!(880))).toBeLessThan(-40);
   await expect.poll(() => page.evaluate(() => window.outputLevel!())).toBeGreaterThan(0.03);
+});
+
+async function prepareMarimbaAt(page: Page, openAt: number, readyAt: number) {
+  await openWithBeat(page, openAt);
+  await page.evaluate(() => window.handoverFixture.holdNextResume());
+  await page.getByRole('button', { name: 'Play with marimba' }).click();
+  await expect(page.locator('#backstage')).toHaveAttribute('data-phase', 'starting');
+  await expect.poll(() => page.evaluate(() => {
+    const { renderTime, startTime } = window.handoverFixture.timing();
+    return renderTime - startTime;
+  }), { intervals: [20] }).toBeGreaterThan(readyAt * drumMeasureDuration);
+  await page.evaluate(() => window.handoverFixture.finishResume());
+}
+
+for (const { openAt, readyAt, measure } of [
+  { openAt: 0.3, readyAt: 0.8, measure: 1 },
+  { openAt: 0.6, readyAt: 1.15, measure: 2 },
+  { openAt: 7.3, readyAt: 7.8, measure: 8 },
+]) {
+  test(`delayed Marimba starts on the first reachable downbeat (measure ${measure})`, async ({ page }) => {
+    await prepareMarimbaAt(page, openAt, readyAt);
+    await expect.poll(() => page.evaluate(() => window.handoverFixture.timing().sourceStarts.length)).toBe(2);
+    const { startTime, cutoffs, sourceStarts } = await page.evaluate(() => window.handoverFixture.timing());
+    const downbeat = startTime + measure * drumMeasureDuration;
+    expect(sourceStarts).toEqual([downbeat, downbeat]);
+    expect(cutoffs.at(-1)).toBe(downbeat);
+    await expect(page.locator('#backstage')).toHaveAttribute('data-phase', 'playing');
+  });
+}
+
+test('expiry wins when Marimba is still preparing on the final downbeat', async ({ page }) => {
+  await prepareMarimbaAt(page, 7.6, 8.15);
+  await expect(page.getByRole('button', stopName)).toBeHidden();
+  await expectSilentOutput(page, 450);
+  const { startTime, cutoffs, sourceStarts } = await page.evaluate(() => window.handoverFixture.timing());
+  expect(cutoffs).toEqual([startTime + 8 * drumMeasureDuration]);
+  expect(sourceStarts).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Record my voice' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play with marimba' })).toBeEnabled();
 });
 
 test('a fresh handover uses the opening drums after an earlier visit played without drums', async ({ page }) => {

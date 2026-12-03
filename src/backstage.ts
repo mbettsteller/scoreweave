@@ -121,9 +121,14 @@ export function setupBackstage(locale: typeof en, language: string) {
   }
 
   function followHandover(running: RunningIntroBeat) {
-    const beat = createHandoverBeat(running, () => {
+    const beat = createHandoverBeat(running, reason => {
       const restoreFocus = document.activeElement === stopIntro;
       clearHandover();
+      if (reason === 'expired' && phase === 'starting') {
+        cancelOperation();
+        selection = undefined;
+        render('idle');
+      }
       if (restoreFocus) primary.focus();
     });
     inheritedBeat = beat;

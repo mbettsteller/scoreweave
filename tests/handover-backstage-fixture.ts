@@ -13,6 +13,16 @@ const cutoffs: number[] = [];
 const sourceStarts: number[] = [];
 let immediateStops = 0;
 let startTime = 0;
+let resumeGate: Promise<void> | undefined;
+let releaseResume: (() => void) | undefined;
+
+const resumeContext = AudioContext.prototype.resume;
+AudioContext.prototype.resume = function () {
+  const gate = resumeGate;
+  resumeGate = undefined;
+  const resumed = resumeContext.call(this);
+  return gate ? resumed.then(() => gate) : resumed;
+};
 
 const startBuffer = AudioBufferSourceNode.prototype.start;
 AudioBufferSourceNode.prototype.start = function (when = 0, offset = 0, duration?: number) {
@@ -49,12 +59,16 @@ async function open(measuresElapsed: number) {
 declare global {
   interface Window {
     handoverFixture: {
-      timing: () => { startTime: number; cutoffs: number[]; sourceStarts: number[]; immediateStops: number };
+      timing: () => { startTime: number; cutoffs: number[]; sourceStarts: number[]; immediateStops: number; renderTime: number };
+      holdNextResume: () => void;
+      finishResume: () => void;
     };
   }
 }
 window.handoverFixture = {
-  timing: () => ({ startTime, cutoffs, sourceStarts, immediateStops }),
+  timing: () => ({ startTime, cutoffs, sourceStarts, immediateStops, renderTime: getAudioContext().currentTime }),
+  holdNextResume: () => { resumeGate = new Promise(resolve => { releaseResume = resolve; }); },
+  finishResume: () => { releaseResume!(); },
 };
 document.querySelector('#start-fixture')!.addEventListener('click', () => {
   void open(Number(new URL(location.href).searchParams.get('measures') ?? 0));

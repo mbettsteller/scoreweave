@@ -14,7 +14,7 @@ export type RunningIntroBeat = {
 
 export function createHandoverBeat(
   { startTime, outputTime, stopAt, stop: stopPlayback }: RunningIntroBeat,
-  onEnd: () => void,
+  onEnd: (reason: 'expired' | 'switched' | 'stopped') => void,
 ) {
   let endTime = startTime + introBeatDuration;
   let active = true;
@@ -49,7 +49,7 @@ export function createHandoverBeat(
     const audibleTime = outputTime();
     if (audibleTime === undefined || audibleTime < endTime) return;
     active = false;
-    onEnd();
+    onEnd(handoverScheduled ? 'switched' : 'expired');
   }
 
   /** Release immediately and suppress view callbacks during teardown. */
@@ -62,7 +62,7 @@ export function createHandoverBeat(
   function stop() {
     if (!active) return;
     cancel();
-    onEnd();
+    onEnd('stopped');
   }
 
   return { scheduleHandover, update, stop, cancel };

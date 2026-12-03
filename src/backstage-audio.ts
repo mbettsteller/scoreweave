@@ -6,7 +6,7 @@ import { beatsPerMeasure } from './phrase';
 import { tuneBeatCount, tuneBeatDuration, tuneDuration, type Tune } from './tune';
 import type { SoundingTuneNote } from './tune-audio';
 import { createTuneMelody } from './tune-melody';
-import { createTuneTrack, nextTuneMeasure } from './tune-transport';
+import { createTuneTrack, earliestTuneStart, nextTuneMeasure } from './tune-transport';
 import { voiceSoundDirectDuration, type VoiceSound } from './voice-sound';
 
 const steps: DrumMeasureSteps = [
@@ -78,9 +78,10 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     const length = Math.round(tuneDuration * context.sampleRate);
     const output = context.createGain();
     output.gain.value = 0.65;
-    const track = createTuneMelody(output, tune, selection, {
-      hasTails: notes => notes.instrument === 'voice' && (notes.voice.effect === 'echo' || notes.voice.effect === 'hall'),
-      render: (tune, notes, firstBeat) => {
+    const renderer = {
+      hasTails: (notes: BackstageInstrument) =>
+        notes.instrument === 'voice' && (notes.voice.effect === 'echo' || notes.voice.effect === 'hall'),
+      render: (tune: Tune, notes: BackstageInstrument, firstBeat: number) => {
         const timeline: TimedNote[] = [];
         let tailEnd: number | undefined;
         for (let beat = tune.length - 1; beat >= firstBeat; beat--) {
@@ -94,7 +95,12 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
           ? renderVoiceMelody(context, length, timeline, notes.voice)
           : renderMarimba(context, length, timeline);
       },
-    }, false, timing?.scheduleStart);
+    };
+    const buffer = renderer.render(tune, selection, 0);
+    // Both buffers must be ready before committing to a render-safe shared boundary.
+    const startTime = timing?.scheduleStart(earliestTuneStart(context));
+    if (timing && startTime === undefined) return;
+    const track = createTuneMelody(output, tune, selection, renderer, false, { buffer, start: startTime });
     melody = track;
     const { start } = track;
     const drums = createTuneTrack(output, start);
