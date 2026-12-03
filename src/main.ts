@@ -113,7 +113,7 @@ function stopPitch() {
 setupPractice(stopPitch);
 const rhythm = setupRhythmLesson();
 const demo = setupInstrumentDemo();
-const drumLoop = setupDrumLoopView(demo.open, demo.voiceSound);
+const drumLoop = setupDrumLoopView(demo.open, demo.voiceSound, lines => learningEditor.openWith(lines));
 const pitchLesson = document.querySelector<HTMLElement>('#lesson')!;
 const pitchHeading = document.querySelector<HTMLElement>('#pitch-heading')!;
 const openPitch = document.querySelector<HTMLButtonElement>('#demo-open-pitch')!;

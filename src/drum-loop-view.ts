@@ -15,7 +15,10 @@ import type { VoiceSound } from './voice-sound';
 import { listKeptVoices } from './voice-storage';
 import { pcmWav } from './wav';
 
-export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => VoiceSound | undefined) {
+export function setupDrumLoopView(
+  returnToDemo: () => void, sessionVoice: () => VoiceSound | undefined,
+  openInCode: (lines: string) => void,
+) {
   const language = languageFor(navigator.language);
   const { drumLoop: copy, drumKeeper, instrumentDemo, voiceKeeper, voiceSound } = language === 'de' ? de : en;
   const view = document.querySelector<HTMLElement>('#drum-loop')!;
@@ -34,6 +37,7 @@ export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => 
   const importFile = view.querySelector<HTMLInputElement>('#drum-import-file')!;
   const status = document.querySelector<HTMLElement>('#drum-audio-status')!;
   const exportCode = document.querySelector<HTMLButtonElement>('#drum-export-code')!;
+  const openCode = document.querySelector<HTMLButtonElement>('#drum-open-code')!;
   const exportSound = document.querySelector<HTMLButtonElement>('#drum-export-sound')!;
   const exportStatus = document.querySelector<HTMLElement>('#drum-export-status')!;
   const melody = document.querySelector<HTMLInputElement>('#drum-melody')!;
@@ -56,6 +60,7 @@ export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => 
   back.textContent = instrumentDemo.back;
   importButton.textContent = drumKeeper.import;
   exportCode.textContent = copy.exportCode;
+  openCode.textContent = copy.openInCode;
   exportSound.textContent = copy.exportSound;
   melody.nextElementSibling!.textContent = copy.melody;
   instrumentation.querySelector('legend')!.textContent = instrumentDemo.instrument;
@@ -327,6 +332,14 @@ export function setupDrumLoopView(returnToDemo: () => void, sessionVoice: () => 
   exportCode.addEventListener('click', () => {
     const text = `// Made with ScoreWeave\n${portableStrudelCode(drumLoopCode(visibleLoop()))}\n`;
     downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), exportName('txt'));
+  });
+  openCode.addEventListener('click', () => {
+    const lines = drumLoopCode(visibleLoop());
+    opening++;
+    audio.stop();
+    view.hidden = true;
+    keeper.reset();
+    openInCode(lines);
   });
   exportSound.addEventListener('click', async () => {
     const filename = exportName('wav');

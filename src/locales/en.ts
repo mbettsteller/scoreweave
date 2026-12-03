@@ -243,6 +243,7 @@ export const en = {
     sounds: { bd: 'Kick', sd: 'Snare', hh: 'Hi-hat', cp: 'Clap', '~': 'Rest' },
     melody: 'Melody',
     exportCode: 'Export code',
+    openInCode: 'Open in code',
     exportSound: 'Export sound',
     exportFailed: "Couldn't export sound. Try again.",
     lines: [
