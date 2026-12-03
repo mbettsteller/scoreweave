@@ -25,7 +25,7 @@ import { setupNumberSliders } from './sliders';
 import { retryEditorSoundLoads } from './sound-loading';
 import { registeredEditorSoundNames } from './sound-names';
 import { prepareEditorPrebake } from './sound-prebake';
-import { createEditorSampleBindings, type SoundNotice } from './sound-sources';
+import { createEditorSampleBindings, soundMapNeedsNetwork, type SoundNotice } from './sound-sources';
 import { prepareEditorSounds } from './sounds';
 import type { VisualSource } from './visual-sources';
 import { drawLearningVisual } from './visual-view';
@@ -64,6 +64,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   function retrySoundLoads() {
     networkMisses.clear();
     retryEditorSoundLoads();
+    if (offlineMapSource !== undefined && editor?.view.state.doc.toString() === offlineMapSource) evaluate(offlineMapSource);
   }
 
   function showSoundStatus() {
@@ -123,6 +124,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   let mapsReady = false;
   let evaluationVersion = 0;
   let asyncEvaluation: Promise<void> | undefined;
+  let offlineMapSource: string | undefined;
   const player = createEditorPlayer(output => {
     const result = output?.result ?? latest;
     const source = result && sourceRevisions.get(result);
@@ -258,6 +260,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
 
   function evaluate(source: string) {
     if (!editor) return;
+    offlineMapSource = undefined;
     const version = ++evaluationVersion;
     const isCurrent = () => evaluationVersion === version && editor?.view.state.doc.toString() === source;
     externalSounds.clear();
@@ -288,6 +291,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   function applyEvaluation(source: string, evaluation: LearningResult) {
     if (!editor) return;
     if (!evaluation.ok) {
+      if (evaluation.error.raw === soundMapNeedsNetwork) offlineMapSource = source;
       evaluated = undefined;
       updateMissions();
       showDiagnostics([explainLearningError(evaluation.error, source)]);
@@ -413,15 +417,15 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     evaluate(source);
     status.textContent = '';
     const openedEditor = editor;
-    play.disabled = true;
-    void Promise.all([prepareEditorSounds(), prepareEditorPrebake()]).then(() => {
+    void prepareEditorSounds().catch(() => {
+      if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
+    });
+    void prepareEditorPrebake().then(() => {
       if (editor !== openedEditor) return;
       mapsReady = true;
       if (pending === undefined && !asyncEvaluation) evaluate(editor.view.state.doc.toString());
     }).catch(() => {
       if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
-    }).finally(() => {
-      if (editor === openedEditor) play.disabled = false;
     });
     heading.focus();
   }
@@ -430,6 +434,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     stop();
     evaluationVersion++;
     asyncEvaluation = undefined;
+    offlineMapSource = undefined;
     detachNetworkListener?.();
     detachNetworkListener = undefined;
     window.removeEventListener('online', retrySoundLoads);

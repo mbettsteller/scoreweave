@@ -82,7 +82,7 @@ test('loads only default maps at startup and plays the requested browser sounds 
   const editor = await gotoLearningEditor(page);
   const play = editor.getByRole('button', { name: /^(Play|Abspielen)$/ });
   await expect(play).toBeEnabled();
-  expect(requests).toEqual(expect.arrayContaining(Object.keys(maps).filter(path => path.startsWith(cdn))));
+  await expect.poll(() => requests).toEqual(expect.arrayContaining(Object.keys(maps).filter(path => path.startsWith(cdn))));
   expect(requests.every(path => path.endsWith('.json'))).toBe(true);
 
   for (const [part, path] of [
@@ -130,6 +130,26 @@ test('a late sample has a line hint and plays as soon as it arrives', async ({ p
   await expect(loading).toHaveCount(0);
 });
 
+test('plays the bundled Mission sound while a default map is still pending', async ({ page, baseURL }) => {
+  await observeOutput(page);
+  await mockSoundRoute(page, baseURL!);
+  let releaseMap!: () => void;
+  const heldMap = new Promise<void>(resolve => { releaseMap = resolve; });
+  await page.route(`**${cdn}/piano.json`, async route => {
+    await heldMap;
+    await route.fallback();
+  });
+  try {
+    const map = page.waitForRequest(`**${cdn}/piano.json`);
+    const editor = await gotoLearningEditor(page);
+    await map;
+    await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click({ timeout: 2500 });
+    await expectOutput(page);
+  } finally {
+    releaseMap();
+  }
+});
+
 test('a bank alias can complete the drum Mission', async ({ page, baseURL }) => {
   await mockSoundRoute(page, baseURL!);
   const editor = await gotoLearningEditor(page);
@@ -167,6 +187,47 @@ test('plays a learner-supplied external sample and identifies its host', async (
   await expectOutput(page);
   await expect(editor.getByRole('status').filter({ hasText: /outside address|externen Adresse/ })).toContainText('example.org');
   expect(external).toEqual([`${exampleOrigin}/x.json`, `${exampleOrigin}/one.wav`]);
+});
+
+test('shows an offline hint for an outside sound map and retries the current code on reconnect', async ({ page, context, baseURL }) => {
+  await observeOutput(page);
+  const { external } = await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  const mapUrl = `${exampleOrigin}/x.json`;
+  await page.route(mapUrl, route => route.abort());
+  await context.setOffline(true);
+  await enterCode(page, editor, `setcpm(120)\nsamples('${mapUrl}')\n$: s("outside_drum")`);
+  const hint = editor.getByRole('status').filter({ hasText: /Line 2:.*connect.*internet|Zeile 2:.*Internetverbindung/i });
+  await expect(hint).toBeVisible();
+  await page.unroute(mapUrl);
+  await context.setOffline(false);
+  await expect.poll(() => external).toContain(mapUrl);
+  await expect(hint).toHaveCount(0);
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expect.poll(() => external).toContain(`${exampleOrigin}/one.wav`);
+  await expectOutput(page);
+});
+
+test('reports an offline miss for an outside audio file without a service worker message', async ({ page, context, baseURL }) => {
+  await observeOutput(page);
+  await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  const map = page.waitForResponse(`${exampleOrigin}/x.json`);
+  await enterCode(page, editor, `setcpm(120)\nsamples('${exampleOrigin}/x.json')\n$: s("outside_drum")`);
+  await (await map).finished();
+  await expect(editor.getByRole('status').filter({ hasText: /outside address|externen Adresse/ })).toContainText('example.org');
+
+  const audioFile = `${exampleOrigin}/one.wav`;
+  await page.route(audioFile, route => route.abort());
+  await context.setOffline(true);
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  const hint = editor.getByRole('status').filter({ hasText: /Line 3: Connect to the internet|Zeile 3: Stelle einmal/ });
+  await expect(hint).toContainText('outside_drum');
+
+  await page.unroute(audioFile);
+  await context.setOffline(false);
+  await expectOutput(page);
+  await expect(hint).toHaveCount(0);
 });
 
 test('explains why a never-loaded sample needs a connection', async ({ page, context, baseURL }) => {

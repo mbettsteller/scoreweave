@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { gotoLearningEditor, openLearningEditor } from './navigation';
 import { expectSilentOutput, observeOutput, outputPitch } from './web-audio';
 
@@ -121,13 +121,21 @@ test('keeps phone blocks reachable above the symbols while typing', async ({ pag
 test('keeps edited code on this device and copies the portable version', async ({ page }) => {
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
-  const requests: string[] = [];
-  page.on('request', request => requests.push(request.method()));
+  const unexpectedRequests: string[] = [];
+  const origin = new URL(page.url()).origin;
+  const observeRequest = (request: Request) => {
+    const url = new URL(request.url());
+    if (!/^https?:$/.test(url.protocol)) return;
+    // Opening Code can finish fetching the default sound maps during an edit.
+    if (request.method() === 'GET' && url.origin === origin && url.pathname.startsWith('/sounds/')) return;
+    unexpectedRequests.push(`${request.method()} ${request.url()}`);
+  };
+  page.on('request', observeRequest);
   const code = `setcpm(112/4)\n\n${startMelody.replace('c4 e4', 'd4 e4')}`;
   await source.press('Control+a');
   await page.keyboard.insertText(code);
   await expect(editor.getByRole('group', { name: /^(Measure|Takt) 1: D4 / })).toBeVisible();
-  expect(requests).toEqual([]);
+  page.off('request', observeRequest);
   await page.reload();
   await openLearningEditor(page);
   await expect(source).toContainText(code.split('\n').at(-1)!);
@@ -138,10 +146,12 @@ test('keeps edited code on this device and copies the portable version', async (
     document.body.append(clipboard);
   });
   await source.press('Control+a');
+  page.on('request', observeRequest);
   await source.press('Control+c');
   const clipboard = page.getByRole('textbox', { name: 'Paste copied code' });
   await clipboard.press('Control+v');
   expect((await clipboard.inputValue()).trimEnd()).toBe(code.replace('._staff(', '._pianoroll('));
+  expect(unexpectedRequests).toEqual([]);
 });
 
 test('switches to an edited note at the next measure and keeps it playing through an invalid edit', async ({ page }) => {
