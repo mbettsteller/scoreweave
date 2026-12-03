@@ -19,6 +19,7 @@ function send(path, { method = 'GET', headers = {} } = {}) {
       response.on('end', () => resolve({
         status: response.statusCode,
         headers: response.headers,
+        headersDistinct: response.headersDistinct,
         body: Buffer.concat(chunks).toString(),
       }));
       response.on('error', reject);
@@ -30,7 +31,7 @@ function send(path, { method = 'GET', headers = {} } = {}) {
 
 function upstreamRequests() {
   return new Promise((resolve, reject) => {
-    httpsGet('https://127.0.0.1/requests', {
+    httpsGet('https://strudel.b-cdn.net/requests', {
       ca: readFileSync('/fixture/upstream.crt'),
       servername: 'strudel.b-cdn.net',
     }, response => {
@@ -39,6 +40,17 @@ function upstreamRequests() {
       response.on('end', () => resolve(JSON.parse(Buffer.concat(chunks))));
       response.on('error', reject);
     }).on('error', reject);
+  });
+}
+
+function checkCors(response) {
+  const cors = Object.fromEntries(Object.entries(response.headersDistinct)
+    .filter(([header]) => header.startsWith('access-control-')));
+  assert.deepEqual(cors, {
+    'access-control-allow-origin': ['*'],
+    'access-control-allow-methods': ['GET, HEAD, OPTIONS'],
+    'access-control-allow-headers': ['Range'],
+    'access-control-expose-headers': ['Accept-Ranges, Content-Length, Content-Range'],
   });
 }
 
@@ -59,11 +71,13 @@ async function checkRoute() {
     assert.equal(miss.headers['set-cookie'], undefined);
     assert.equal(miss.headers['clear-site-data'], undefined);
     assert.equal(miss.headers['x-content-type-options'], 'nosniff');
+    checkCors(miss);
 
     const hit = await send(sound);
     assert.equal(hit.status, 200);
     assert.equal(hit.body, miss.body);
     assert.equal(hit.headers['x-sound-cache'], 'HIT');
+    checkCors(hit);
     const variant = await send(`/sounds/${host}${path}${secondQuery}`);
     assert.equal(variant.status, 200);
     const keepsQuery = host === 'shabda.ndre.gr';
@@ -94,8 +108,7 @@ async function checkRoute() {
   assert.equal(partial.status, 206);
   assert.equal(partial.body, 'amp');
   assert.equal(partial.headers['content-range'], 'bytes 1-3/12');
-  assert.equal(partial.headers['access-control-allow-origin'], '*');
-  assert.match(partial.headers['access-control-expose-headers'], /Content-Range/);
+  checkCors(partial);
   const full = await send(ranges);
   assert.equal(full.body, 'sample bytes');
   assert.equal(full.headers['x-sound-cache'], 'HIT');
@@ -116,7 +129,7 @@ async function checkRoute() {
     'Access-Control-Request-Headers': 'Range',
   } });
   assert.equal(preflight.status, 204);
-  assert.match(preflight.headers['access-control-allow-headers'], /Range/);
+  checkCors(preflight);
   assert.equal((await upstreamRequests()).filter(entry => entry.path === '/range.wav').length, 1);
   console.log('Served byte ranges, HEAD and CORS');
 
@@ -189,19 +202,49 @@ switch (process.argv[3]) {
   case 'rate-limit': {
     const statuses = [];
     for (let attempt = 0; attempt < 6; attempt++) {
-      statuses.push((await send(`${cdn}/rate.wav`)).status);
+      statuses.push((await send(`${cdn}/rate.wav`, {
+        headers: { 'X-Forwarded-For': `192.0.2.${attempt + 1}` },
+      })).status);
     }
     assert.equal(statuses[0], 200);
     assert.ok(statuses.includes(429), JSON.stringify(statuses));
     assert.equal((await send('/')).status, 200);
-    console.log('Rate-limited the sound route and kept the app available');
+    console.log('Rate-limited an untrusted peer despite changing forwarded addresses');
+    break;
+  }
+  case 'trusted-rate-limit': {
+    const statuses = [];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      statuses.push((await send(`${cdn}/rate.wav`, {
+        headers: { 'X-Forwarded-For': `192.0.2.${attempt + 1}, 198.51.100.1` },
+      })).status);
+    }
+    assert.equal(statuses[0], 200);
+    assert.ok(statuses.includes(429), JSON.stringify(statuses));
+    const otherClient = await send(`${cdn}/rate.wav`, {
+      headers: { 'X-Forwarded-For': '192.0.2.1, 2001:db8::2' },
+    });
+    assert.equal(otherClient.status, 200, 'a different client behind the same proxy has its own rate limit');
+    console.log('Split rate limits behind the trusted proxy using the last forwarded address');
     break;
   }
   case 'connection-limit': {
-    const replies = await Promise.all([0, 1, 2].map(index => send(`${cdn}/slow-${index}.wav`)));
+    const replies = await Promise.all([0, 1, 2].map(index => send(`${cdn}/slow-direct-${index}.wav`, {
+      headers: { 'X-Forwarded-For': `192.0.2.${index + 1}` },
+    })));
     assert.deepEqual(replies.map(reply => reply.status).sort(), [200, 200, 429]);
-    assert.equal((await upstreamRequests()).filter(entry => entry.path.startsWith('/slow-')).length, 2);
-    console.log('Limited concurrent sound downloads before reaching the upstream');
+    assert.equal((await upstreamRequests()).filter(entry => entry.path.startsWith('/slow-direct-')).length, 2);
+    console.log('Limited concurrent downloads from an untrusted peer despite changing forwarded addresses');
+    break;
+  }
+  case 'trusted-connection-limit': {
+    const replies = await Promise.all([0, 1, 2, 3].map(index => send(`${cdn}/slow-proxied-${index}.wav`, {
+      headers: { 'X-Forwarded-For': `192.0.2.${index + 1}, 198.51.100.${index === 3 ? 2 : 1}` },
+    })));
+    assert.deepEqual(replies.slice(0, 3).map(reply => reply.status).sort(), [200, 200, 429]);
+    assert.equal(replies[3].status, 200, 'a different client behind the same proxy has its own connection limit');
+    assert.equal((await upstreamRequests()).filter(entry => entry.path.startsWith('/slow-proxied-')).length, 3);
+    console.log('Split concurrent download limits behind the trusted proxy');
     break;
   }
   default:

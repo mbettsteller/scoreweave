@@ -12,7 +12,7 @@ fixture=$(mktemp -d)
 name="scoreweave-sound-test-$$"
 
 cleanup() {
-    podman rm -f --time 2 "$name-proxy" "$name-upstream" >/dev/null 2>&1 || true
+    podman rm -f --time 2 "$name-proxy" "$name-upstream" "$name-client" >/dev/null 2>&1 || true
     podman volume rm "$name-cache" >/dev/null 2>&1 || true
     podman network rm "$name" >/dev/null 2>&1 || true
     rm -rf "$fixture"
@@ -55,6 +55,12 @@ check() {
     podman exec "$name-upstream" node /fixture/check.mjs "$name-proxy" "$@"
 }
 
+check_untrusted() {
+    podman run --rm --pull=never --name "$name-client" --network "$name" \
+        -v "$fixture:/fixture:ro,z" docker.io/library/node:26-alpine \
+        node /fixture/check.mjs "$name-proxy" "$@"
+}
+
 trust="$fixture/upstream.crt:/etc/ssl/certs/ca-certificates.crt:ro,z"
 start_proxy -v "$name-cache:/var/cache/scoreweave/sounds" -v "$trust"
 check
@@ -65,19 +71,25 @@ check untrusted-tls
 podman rm -f --time 2 "$name-proxy" >/dev/null
 
 # Lower each limit independently so the fixture exercises rejection with a few local requests.
+trusted_peer=$(podman inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name-upstream")
+test -n "$trusted_peer"
 sed 's/rate=30r\/s/rate=1r\/s/' "$repo/container/nginx.conf" > "$fixture/rate-nginx.conf"
 sed 's/burst=60/burst=2/' "$repo/container/sound-route.conf" > "$fixture/rate-sound.conf"
 start_proxy -v "$name-cache:/var/cache/scoreweave/sounds" -v "$trust" \
+    -e SCOREWEAVE_TRUSTED_PROXY_IP="$trusted_peer" \
     -v "$fixture/rate-nginx.conf:/etc/nginx/nginx.conf:ro,z" \
     -v "$fixture/rate-sound.conf:/etc/nginx/sound-route.conf:ro,z"
-check rate-limit
+check trusted-rate-limit
+check_untrusted rate-limit
 podman rm -f --time 2 "$name-proxy" >/dev/null
 
 sed 's/limit_conn sound_connections 24;/limit_conn sound_connections 2;/' \
     "$repo/container/sound-route.conf" > "$fixture/conn-sound.conf"
 start_proxy -v "$name-cache:/var/cache/scoreweave/sounds" -v "$trust" \
+    -e SCOREWEAVE_TRUSTED_PROXY_IP="$trusted_peer" \
     -v "$fixture/conn-sound.conf:/etc/nginx/sound-route.conf:ro,z"
-check connection-limit
+check trusted-connection-limit
+check_untrusted connection-limit
 podman rm -f --time 2 "$name-proxy" >/dev/null
 
 # Scale only the eviction target and dedicated filesystem for a small, fast test.

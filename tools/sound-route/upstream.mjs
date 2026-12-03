@@ -34,5 +34,11 @@ createServer({
     ...(request.url === '/private.wav' && { 'Set-Cookie': 'upstream=1' }),
     'Clear-Site-Data': '"storage"',
     'X-Accel-Redirect': '/index.html',
+    'Access-Control-Allow-Origin': 'https://upstream.invalid',
+    'Access-Control-Allow-Methods': 'POST',
+    'Access-Control-Allow-Headers': 'Authorization',
+    'Access-Control-Allow-Credentials': 'true',
+    'Access-Control-Expose-Headers': 'X-Upstream',
+    'Access-Control-Max-Age': '600',
   }).end(bytes);
 }).listen(443, '0.0.0.0');
