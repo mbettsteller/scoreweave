@@ -1,0 +1,12 @@
+{
+  "name": "@strudel/core",
+  "version": "1.2.6",
+  "license": "AGPL-3.0-or-later",
+  "author": "Alex McLean <alex@slab.org> (https://slab.org)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://codeberg.org/uzu/strudel.git"
+  },
+  "type": "module",
+  "main": "./index.mjs"
+}

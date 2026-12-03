@@ -1,0 +1,12 @@
+{
+  "name": "@strudel/kabelsalat",
+  "version": "1.2.6",
+  "license": "AGPL-3.0-or-later",
+  "author": "Felix Roos <flix91@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://codeberg.org/uzu/strudel.git"
+  },
+  "type": "module",
+  "main": "./index.mjs"
+}

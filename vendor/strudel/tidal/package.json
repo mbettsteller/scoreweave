@@ -1,0 +1,12 @@
+{
+  "name": "@strudel/tidal",
+  "version": "0.2.0",
+  "license": "AGPL-3.0-or-later",
+  "author": "Felix Roos <flix91@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://codeberg.org/uzu/strudel/src/branch/main/packages/tidal"
+  },
+  "type": "module",
+  "main": "./index.mjs"
+}
