@@ -207,8 +207,9 @@ export function setupInstrumentDemo() {
       if (attempt.signal.aborted) return;
       closeVoicePanel();
       if (error instanceof MicrophoneUnavailableError) {
-        microphoneStatus.textContent = voiceSound.microphoneUnavailable;
-        retryMicrophone.hidden = false;
+        microphoneStatus.textContent = error.problem === 'other'
+          ? voiceSound.microphoneUnavailable : voiceSound.microphoneProblems[error.problem];
+        retryMicrophone.hidden = error.problem === 'unsupported';
       } else {
         reportPlaybackError(error);
       }

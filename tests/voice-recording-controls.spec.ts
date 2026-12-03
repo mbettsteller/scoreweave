@@ -16,7 +16,7 @@ test('explains Voice Sound privacy before recording and lets the learner retry a
   await expect(privacy).toBeVisible();
   await expect(voice).toHaveAccessibleDescription('Your voice stays on this device.');
   await voice.click();
-  await expect(demo.getByText('Your voice needs the microphone')).toBeVisible();
+  await expect(demo.getByText('The microphone is blocked. Allow it in the browser settings, then try again.')).toBeVisible();
   await expect(privacy).toBeVisible();
   await expect(voice).toBeEnabled();
   await expect(retry).toBeEnabled();
@@ -28,7 +28,7 @@ test('explains Voice Sound privacy before recording and lets the learner retry a
   await expect(demo.getByRole('img', { name: 'Marimba' })).toHaveAttribute('data-sounding', /.+/);
 
   await retry.click();
-  await expect(demo.getByText('Your voice needs the microphone')).toBeHidden();
+  await expect(demo.getByText('The microphone is blocked. Allow it in the browser settings, then try again.')).toBeHidden();
   await expect(demo.getByText('Recording… 2')).toBeVisible();
   await expect(active).toHaveCount(0);
   await expectSilentOutput(page, 250);
