@@ -17,7 +17,10 @@ import { setupMissionStrip } from './mission-strip';
 import { clearEditorProgress, loadEditorCode, loadMissionProgress, saveEditorCode, saveMissionProgress, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
 import { setupNumberSliders } from './sliders';
-import { editorSoundNames, prepareEditorSounds } from './sounds';
+import { registeredEditorSoundNames } from './sound-names';
+import { prepareEditorPrebake } from './sound-prebake';
+import type { SoundNotice } from './sound-sources';
+import { prepareEditorSounds } from './sounds';
 import './style.css';
 
 export function setupLearningEditor(copy: typeof en, language: string, back: () => void) {
@@ -33,6 +36,29 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const diagnostic = page.querySelector<HTMLElement>('#learning-editor-diagnostic')!;
   const symbolDiagnostic = symbols.querySelector<HTMLElement>('.learning-editor-symbol-diagnostic')!;
   const labels = copy.learningEditor;
+  const soundStatus = document.createElement('div');
+  soundStatus.className = 'learning-editor-sound-status';
+  soundStatus.setAttribute('role', 'status');
+  status.after(soundStatus);
+  const externalSounds = new Map<number, string>();
+  const soundLoads = new Map<number, { notice: SoundNotice; detail: string }>();
+
+  function showSoundStatus() {
+    const messages = [...Array.from(externalSounds, ([line, detail]) => ({ line, notice: 'outside' as const, detail })),
+      ...Array.from(soundLoads, ([line, value]) => ({ line, ...value }))];
+    soundStatus.replaceChildren(...messages.map(({ line, notice, detail }) => {
+      const row = document.createElement('div');
+      row.textContent = labels.diagnostics.line(line, labels.soundNotices[notice](detail));
+      return row;
+    }));
+  }
+
+  function reportSoundStatus(line: number, notice: SoundNotice | undefined, detail: string) {
+    if (notice === 'outside') externalSounds.set(line, detail);
+    else if (notice) soundLoads.set(line, { notice, detail });
+    else soundLoads.delete(line);
+    showSoundStatus();
+  }
 
   page.lang = language;
   heading.textContent = labels.heading;
@@ -61,6 +87,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   let pending: number | undefined;
   let playing = false;
   let transportRequest = 0;
+  let mapsReady = false;
   const player = createEditorPlayer(output => {
     const result = output?.result ?? latest;
     const source = result && sourceRevisions.get(result);
@@ -68,7 +95,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     widgets.forEach(widget => widget.view.follow(output?.cycle));
     editor?.showPlaying(source, output?.locations);
     if (result && source) forgetOldSources(result);
-  });
+  }, { soundStatus: reportSoundStatus });
 
   let active: Mission | undefined;
   let progress: MissionProgress = { done: [] };
@@ -202,7 +229,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       showDiagnostics([explainLearningError(evaluation.error, source)]);
       return;
     }
-    const warnings = explainSoundWarnings(evaluation.patterns, editorSoundNames);
+    const warnings = explainSoundWarnings(evaluation.patterns, registeredEditorSoundNames());
+    if (!mapsReady) warnings.clear();
     showDiagnostics([...warnings.values()]);
     const result = warnings.size
       ? { ...evaluation, patterns: evaluation.patterns.filter(({ line }) => !warnings.has(line)) }
@@ -287,7 +315,11 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     status.textContent = '';
     const openedEditor = editor;
     play.disabled = true;
-    void prepareEditorSounds().catch(() => {
+    void Promise.all([prepareEditorSounds(), prepareEditorPrebake()]).then(() => {
+      if (editor !== openedEditor) return;
+      mapsReady = true;
+      if (pending === undefined) evaluate(editor.view.state.doc.toString());
+    }).catch(() => {
       if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
     }).finally(() => {
       if (editor === openedEditor) play.disabled = false;
@@ -306,6 +338,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     editor = undefined;
     showSymbols(false);
     showDiagnostics();
+    externalSounds.clear();
+    showSoundStatus();
     sourceRevisions.clear();
     latest = evaluated = visible = undefined;
     lastWorkingSource = startCode;
@@ -331,6 +365,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     playing = false;
     play.textContent = copy.instrumentDemo.play;
     player.stop();
+    soundLoads.clear();
+    showSoundStatus();
   }
 
   function flushEvaluation() {

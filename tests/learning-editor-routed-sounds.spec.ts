@@ -1,0 +1,156 @@
+import { expect, test, type Page } from '@playwright/test';
+import { gotoLearningEditor } from './navigation';
+import { expectSilentOutput, observeOutput } from './web-audio';
+
+const cdn = '/sounds/strudel.b-cdn.net';
+const github = '/sounds/raw.githubusercontent.com';
+const shabda = '/sounds/shabda.ndre.gr';
+const fonts = '/sounds/felixroos.github.io/webaudiofontdata/sound/';
+const exampleOrigin = 'https://example.org';
+
+function sampleWave() {
+  const size = 8192;
+  const rate = 44100;
+  const bytes = Buffer.alloc(44 + size * 2);
+  bytes.write('RIFF', 0);
+  bytes.writeUInt32LE(bytes.length - 8, 4);
+  bytes.write('WAVEfmt ', 8);
+  bytes.writeUInt32LE(16, 16);
+  bytes.writeUInt16LE(1, 20);
+  bytes.writeUInt16LE(1, 22);
+  bytes.writeUInt32LE(rate, 24);
+  bytes.writeUInt32LE(rate * 2, 28);
+  bytes.writeUInt16LE(2, 32);
+  bytes.writeUInt16LE(16, 34);
+  bytes.write('data', 36);
+  bytes.writeUInt32LE(size * 2, 40);
+  for (let i = 0; i < size; i++) {
+    bytes.writeInt16LE(Math.round(6000 * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
+  }
+  return bytes;
+}
+
+const fixtureWave = sampleWave();
+const maps: Record<string, unknown> = {
+  [`${cdn}/piano.json`]: { piano: { A4: 'piano.wav' } },
+  [`${cdn}/vcsl.json`]: { bell_vcsl: { A4: 'bell%20A4.wav' }, cold_sample: 'cold.wav', offline_sample: 'offline.wav' },
+  [`${cdn}/tidal-drum-machines.json`]: { RolandTR909_bd: 'RolandTR909/kick.wav' },
+  [`${cdn}/tidal-drum-machines-alias.json`]: { RolandTR909: ['tr909'] },
+  [`${cdn}/uzu-drumkit.json`]: { bd: 'kick.wav' },
+  [`${cdn}/uzu-wavetables.json`]: { wt_test: 'table.wav' },
+  [`${cdn}/mridangam.json`]: { mridangam: 'mridangam.wav' },
+  [`${github}/tidalcycles/dirt-samples/main/strudel.json`]: {
+    _base: 'https://raw.githubusercontent.com/tidalcycles/dirt-samples/main/',
+    git_drum: ['drums/test.wav'],
+  },
+  [`${shabda}/breath.json`]: {
+    shabda_breath: 'https://shabda.ndre.gr/audio/breath.wav',
+  },
+};
+
+async function mockSoundRoute(page: Page, baseURL: string, beforeSample?: (path: string) => Promise<void> | void) {
+  const origin = new URL(baseURL).origin;
+  const requests: string[] = [];
+  const external: string[] = [];
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (url.origin !== origin) {
+      external.push(url.href);
+      if (url.origin === exampleOrigin && path === '/x.json') {
+        return route.fulfill({ json: { outside_drum: 'one.wav' }, headers: { 'Access-Control-Allow-Origin': '*' } });
+      }
+      if (url.origin === exampleOrigin && path === '/one.wav') {
+        return route.fulfill({ body: fixtureWave, contentType: 'audio/wav', headers: { 'Access-Control-Allow-Origin': '*' } });
+      }
+      return route.abort();
+    }
+    if (!path.startsWith('/sounds/')) return route.continue();
+    requests.push(path);
+    if (Object.hasOwn(maps, path)) return route.fulfill({ json: maps[path] });
+    if (path.startsWith(fonts) && path.endsWith('.js')) {
+      const preset = { zones: [{ keyRangeLow: 0, keyRangeHigh: 127, originalPitch: 6900, coarseTune: 0,
+        fineTune: 0, loopStart: 0, loopEnd: 0, file: fixtureWave.toString('base64') }] };
+      return route.fulfill({ body: `var fixture=${JSON.stringify(preset)}`, contentType: 'application/octet-stream' });
+    }
+    if (path.endsWith('.wav')) {
+      await beforeSample?.(path);
+      return route.fulfill({ body: fixtureWave, contentType: 'audio/wav' });
+    }
+    return route.fulfill({ status: 404 });
+  });
+  return { requests, external };
+}
+
+async function enterCode(page: Page, editor: Awaited<ReturnType<typeof gotoLearningEditor>>, code: string) {
+  const source = editor.getByRole('textbox');
+  await source.press('Control+a');
+  await page.keyboard.insertText(code);
+}
+
+function expectOutput(page: Page, timeout = 3500) {
+  return expect.poll(() => page.evaluate(() => window.outputLevel!()), { timeout, intervals: [20, 40] })
+    .toBeGreaterThan(0.005);
+}
+
+test('loads only default maps at startup and plays the requested browser sounds from our origin', async ({ page, baseURL }) => {
+  await observeOutput(page);
+  const { requests, external } = await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  const play = editor.getByRole('button', { name: /^(Play|Abspielen)$/ });
+  await expect(play).toBeEnabled();
+  expect(requests).toEqual(expect.arrayContaining(Object.keys(maps).filter(path => path.startsWith(cdn))));
+  expect(requests.every(path => path.endsWith('.json'))).toBe(true);
+
+  for (const [part, path] of [
+    ['s("sbd!4")', undefined],
+    ['s("bd").bank("RolandTR909")', `${cdn}/tidal-drum-machines/machines/RolandTR909/kick.wav`],
+    ['s("bd")', `${cdn}/uzu-drumkit/kick.wav`],
+    ['note("a4").s("gm_piano")', fonts],
+    ['note("a4").s("bell_vcsl")', `${cdn}/VCSL/bell%20A4.wav`],
+    ['s("casio")', `${cdn}/Dirt-Samples/casio/high.wav`],
+    ['s("mridangam")', `${cdn}/mrid/mridangam.wav`],
+    ['note("a4").s("wt_test")', `${cdn}/uzu-wavetables/table.wav`],
+    ['note("a4").s("piano")', `${cdn}/piano/piano.wav`],
+  ] as const) {
+    await test.step(part, async () => {
+      const cursor = requests.length;
+      await enterCode(page, editor, `setcpm(120)\n$: ${part}`);
+      await play.click();
+      await expectOutput(page);
+      if (path) expect(requests.slice(cursor).some(request => request.startsWith(path))).toBe(true);
+      else expect(requests.length).toBe(cursor);
+      await editor.getByRole('button', { name: /^(Stop|Stopp)$/ }).click();
+      await expectSilentOutput(page, 40);
+    });
+  }
+  expect(external).toEqual([]);
+});
+
+test('a late sample has a line hint and plays as soon as it arrives', async ({ page, baseURL }) => {
+  await observeOutput(page);
+  let deliver!: () => void;
+  const held = new Promise<void>(resolve => { deliver = resolve; });
+  await mockSoundRoute(page, baseURL!, path => { if (path.endsWith('/cold.wav')) return held; });
+  const editor = await gotoLearningEditor(page);
+  await enterCode(page, editor, 'setcpm(30)\n$: s("cold_sample")');
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  const loading = editor.getByRole('status').filter({ hasText: /Line 2: Loading sound|Zeile 2: Klang .*wird geladen/ });
+  try {
+    await expect(loading).toContainText('cold_sample');
+    await expectSilentOutput(page, 180);
+  } finally {
+    deliver();
+  }
+  await expectOutput(page, 1000);
+  await expect(loading).toHaveCount(0);
+});
+
+test('a bank alias can complete the drum Mission', async ({ page, baseURL }) => {
+  await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  const drum = editor.getByRole('button', { name: /^Mission 3(?:[.,:]|$)/ });
+  await drum.click();
+  await enterCode(page, editor, 'setcpm(120)\n$: note("c4 e4").s("marimba")\n$: s("bd").bank("tr909")');
+  await expect(drum).toHaveAccessibleName(/complete|geschafft/i);
+});

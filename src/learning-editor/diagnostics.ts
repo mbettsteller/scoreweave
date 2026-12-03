@@ -133,9 +133,12 @@ export function explainLearningError(error: LearningError, source: string): Edit
 
 export function explainSoundWarnings(patterns: readonly LearningLine[], names: readonly string[]) {
   const warnings = new Map<number, EditorDiagnostic>();
+  const known = new Set(names);
   for (const { line, sounds } of patterns) {
     if (warnings.has(line)) continue;
-    const unknown = sounds.find(name => !names.includes(name.toLowerCase()));
+    const lineSounds = sounds.map(name => name.toLowerCase());
+    const unknown = sounds.find((name, index) => !known.has(lineSounds[index])
+      && !lineSounds.some(candidate => candidate.endsWith(`_${lineSounds[index]}`) && known.has(candidate)));
     if (unknown !== undefined) {
       warnings.set(line, { line, severity: 'warning', key: 'unknownSound', detail: unknown,
         suggestion: closestName(unknown, names) });

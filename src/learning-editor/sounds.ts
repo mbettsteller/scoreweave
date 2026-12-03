@@ -1,13 +1,11 @@
 import {
-  getSampleBuffer, getSound, loadWorklets, onTriggerSample, registerSound, registerSynthSounds,
+  getSampleBuffer, getSound, loadWorklets, onTriggerSample, registerSound,
   type SampleBank, type SoundHandle, type SoundTrigger,
 } from '@strudel/webaudio';
 import { editorSampleBanks } from './sound-banks';
-import { canPlayEditorSound, editorSoundAliases, editorSynthNames } from './sound-names';
+import { bundledSoundName, canPlayEditorSound, editorDrumName } from './sound-names';
 
 export { offeredEditorSounds, editorSoundNames, canPlayEditorSound } from './sound-names';
-
-const drumNames = new Set(['bd', 'sd', 'hh', 'cp']);
 
 let ready: Promise<void> | undefined;
 let sampleRetry = 0;
@@ -20,19 +18,15 @@ export function prepareEditorSounds() {
 }
 
 async function initialize() {
-  registerSynthSounds();
-  for (const sound of editorSynthNames) {
-    registerSound(editorSoundOutputName(sound)!, scopedTrigger(getSound(sound)!.onTrigger));
-  }
   const banks = Object.entries(editorSampleBanks);
   for (const [sound, bank] of banks) {
-    registerSound(editorSoundOutputName(sound)!, scopedTrigger((time, value, ended) => {
+    registerSound(bundledSoundName(sound), (time, value, ended) => {
       // The VCSL Marimba roots used by Strudel are recorded an octave above
       // their labels. Play the written pitch and let later notes lead the phrase.
       return onTriggerSample(time, sound === 'marimba'
         ? { ...value, speed: Number(value.speed ?? 1) / 2, clip: value.clip ?? 1 }
         : value, ended, bank);
-    }), { type: 'sample', samples: bank });
+    }, { type: 'sample', samples: bank, bundled: true });
   }
   const loaded = await Promise.allSettled([loadWorklets(), ...banks.flatMap(([sound, bank]) => primeBank(sound, bank))]);
   const failure = loaded.find(result => result.status === 'rejected');
@@ -57,15 +51,26 @@ function primeBank(sound: string, bank: SampleBank) {
 export function editorSoundExample(sound: string) {
   const name = sound.toLowerCase();
   if (!canPlayEditorSound(name)) return undefined;
-  if (drumNames.has(name)) return `setcpm(72); s("${name} ~ ${name} ~")`;
+  if (editorDrumName(name)) return `setcpm(72); s("${name} ~ ${name} ~")`;
   const notes = name === 'triangle' ? 'c2 g2 a2 g2' : 'c4 e4 g4 c5';
   return `setcpm(72); note("${notes}").s("${name}")`;
 }
 
-export function editorSoundOutputName(sound: string) {
+export function editorSoundOutputName(sound: string, teaching: boolean) {
   const name = sound.toLowerCase();
-  if (!canPlayEditorSound(name)) return undefined;
-  return `scoreweave_editor_${editorSoundAliases.get(name) ?? name}`;
+  const local = bundledSoundName(name);
+  if (teaching && getSound(local)) return local;
+  if (getSound(name)) return name;
+  if (getSound(local)) return local;
+}
+
+type SoundDefinition = NonNullable<ReturnType<typeof getSound>>;
+const scopedSounds = new WeakSet<SoundDefinition>();
+
+export function scopeEditorSound(sound: SoundDefinition) {
+  if (scopedSounds.has(sound)) return;
+  sound.onTrigger = scopedTrigger(sound.onTrigger);
+  scopedSounds.add(sound);
 }
 
 type VoiceScope = { context: AudioContext; active: boolean; handles: Set<SoundHandle> };
@@ -82,7 +87,8 @@ function stopVoice(handle: SoundHandle, context: AudioContext) {
 function scopedTrigger(trigger: SoundTrigger): SoundTrigger {
   return async (time, value, ended, cps) => {
     const scope = eventScopes.get(value);
-    if (!scope?.active) return;
+    if (!scope) return trigger(time, value, ended, cps);
+    if (!scope.active) return;
     let handle: SoundHandle | undefined;
     let finished = false;
     handle = await trigger(time, value, () => {
@@ -115,7 +121,7 @@ export function createEditorVoiceScope(context: AudioContext) {
   };
 }
 
-export function editorImpulseResponse(sound: unknown) {
-  if (typeof sound !== 'string' || !Object.hasOwn(editorSampleBanks, sound.toLowerCase())) return undefined;
-  return editorSoundOutputName(sound);
+export function editorImpulseResponse(sound: unknown, teaching: boolean) {
+  if (typeof sound !== 'string') return undefined;
+  return editorSoundOutputName(sound, teaching);
 }

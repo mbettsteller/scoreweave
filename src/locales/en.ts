@@ -60,6 +60,12 @@ export const en = {
         hats: 'Make the hi-hats twice as fast.', reverb: 'Give the melody reverb.', bass: 'Get a fitting bass.',
       },
     },
+    soundNotices: {
+      loading: (sound: string) => `Loading sound “${sound}”…`,
+      outside: (host: string) => `This sound comes from an outside address (${host}).`,
+      offline: (sound: string) => `Connect to the internet once to load “${sound}”.`,
+      failed: (sound: string) => `Could not load sound “${sound}”.`,
+    },
     diagnostics: {
       line: (line: number, message: string) => `Line ${line}: ${message}`,
       missingQuote: () => 'A quote is missing around the text.',

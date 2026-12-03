@@ -61,6 +61,12 @@ export const de = {
         hats: 'Mach die Hihats doppelt so schnell.', reverb: 'Gib der Melodie Hall.', bass: 'Hol dir einen passenden Bass.',
       },
     },
+    soundNotices: {
+      loading: (sound: string) => `Klang „${sound}“ wird geladen …`,
+      outside: (host: string) => `Dieser Klang kommt von einer externen Adresse (${host}).`,
+      offline: (sound: string) => `Stelle einmal eine Internetverbindung her, um „${sound}“ zu laden.`,
+      failed: (sound: string) => `Der Klang „${sound}“ konnte nicht geladen werden.`,
+    },
     diagnostics: {
       line: (line: number, message: string) => `Zeile ${line}: ${message}`,
       missingQuote: () => 'Ein Anführungszeichen um den Text fehlt.',

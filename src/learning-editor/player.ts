@@ -2,7 +2,7 @@ import type { Hap } from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
 import { createOutputClock } from '../output-clock';
 import { evaluateLearningCode, type LearningEvaluation, type LearningLine } from '../staff-band/strudel';
-import { createEditorAudioGroup } from './audio-output';
+import { createEditorAudioGroup, type EditorSoundStatus } from './audio-output';
 import { prepareEditorSounds } from './sounds';
 
 const lookAhead = 0.13;
@@ -42,7 +42,10 @@ function timeAt(revision: Revision, cycle: number) {
   return revision.time + (cycle - revision.cycle) / revision.result.cps;
 }
 
-function scheduleEvents(output: (line: LearningLine, time: number) => AudioGroup | undefined, revision: Revision, from: number, to: number) {
+function scheduleEvents(
+  output: (line: LearningLine, time: number) => AudioGroup | undefined,
+  revision: Revision, from: number, to: number, canStartLate: () => boolean,
+) {
   const result = revision.audition ?? revision.result;
   try {
     const onsets = result.patterns.flatMap(line => line.pattern
@@ -55,14 +58,17 @@ function scheduleEvents(output: (line: LearningLine, time: number) => AudioGroup
       const when = timeAt(revision, onset);
       if (when < from - cycleTolerance || when >= to - cycleTolerance) continue;
       const duration = (Number(hap.whole.end) - onset) / result.cps;
-      output(line, when)?.trigger(hap, when, duration, result.cps);
+      output(line, when)?.trigger(hap, when, duration, result.cps, line.line, canStartLate);
     }
   } catch {
     // A time-varying pattern can fail beyond the initial evaluation window.
   }
 }
 
-export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
+export function createEditorPlayer(
+  onOutput: (output?: EditorOutput) => void,
+  options: { teaching?: boolean; soundStatus?: EditorSoundStatus } = {},
+) {
   let generation = 0;
   let previewRequest = 0;
   let latest: LearningEvaluation | undefined;
@@ -130,10 +136,10 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     let handedOver = false;
     let scheduledThrough = start;
     let frame = 0;
-    const group = createEditorAudioGroup(context, mix(context), 'music');
+    const group = createEditorAudioGroup(context, mix(context), 'music', options);
     music = group;
     const fade = timed?.fade;
-    const fadingGroup = fade && createEditorAudioGroup(context, mix(context), 'music');
+    const fadingGroup = fade && createEditorAudioGroup(context, mix(context), 'music', options);
     const route = (line: LearningLine, time: number) => {
       if (!fade || !fadingGroup || !fade.includes(line)) return group;
       if (time < handoverTime) return fadingGroup;
@@ -186,7 +192,11 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
         const index = revisionIndexAt(scheduledThrough);
         const revision = revisions[index];
         const until = Math.min(horizon, revisions[index + 1]?.time ?? Infinity);
-        scheduleEvents(route, revision, scheduledThrough, until);
+        scheduleEvents(route, revision, scheduledThrough, until, () => {
+          const time = context.currentTime;
+          return time < end && revisions[revisionIndexAt(time)] === revision
+            && (!fade || time < handoverTime);
+        });
         scheduledThrough = until;
       }
     }
@@ -269,7 +279,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     if (current !== generation || request !== previewRequest) return;
 
     stopExample?.();
-    const group = createEditorAudioGroup(context, mix(context), 'example');
+    const group = createEditorAudioGroup(context, mix(context), 'example', options);
     const start = context.currentTime + attackLead;
     const end = start + Math.min(2 / result.cps, 5);
     const revision = { time: start, cycle: 0, result };
@@ -300,7 +310,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
       const from = Math.max(scheduledThrough, now + renderGuard);
       const to = Math.min(end, now + lookAhead);
       if (from >= to) return;
-      scheduleEvents(() => group, revision, from, to);
+      scheduleEvents(() => group, revision, from, to, () => context.currentTime < end);
       scheduledThrough = to;
     }
 

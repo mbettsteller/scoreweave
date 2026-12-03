@@ -1,8 +1,7 @@
 import { readPitch } from '../staff-band/reading';
 import type { LearningEvaluation, LearningLine } from '../staff-band/strudel';
-import { canPlayEditorSound, editorEventSound } from './sound-names';
+import { canPlayEditorSound, editorDrumName, editorEventSound } from './sound-names';
 
-const drumSounds = new Set(['bd', 'sd', 'hh', 'cp']);
 export const lowestMelodyPitch = 48; // C3
 
 export type PlayedEvent = {
@@ -11,6 +10,7 @@ export type PlayedEvent = {
   duration: number;
   sound: string;
   drum: boolean;
+  drumName?: string;
   pitch: number | undefined;
   value: Record<string, unknown>;
 };
@@ -27,10 +27,11 @@ export function playedLineEvents({ line, pattern }: LearningLine, cps: number, c
     const audible = [value.gain, value.velocity].every(level => typeof level !== 'number' || (Number.isFinite(level) && level > 0));
     if (!canPlayEditorSound(sound) || !audible) return [];
     const onset = Number(hap.whole.begin);
-    const drum = drumSounds.has(sound);
+    const drumName = editorDrumName(sound);
+    const drum = drumName !== undefined;
     // A sample index does not set the oscillator pitch, even when the editor
     // supplies triangle as the default sound.
     const pitch = !drum && (value.note !== undefined || value.freq !== undefined) ? readPitch(value)?.midi : undefined;
-    return [{ line, onset, duration: Number(hap.whole.end) - onset, sound, drum, pitch, value }];
+    return [{ line, onset, duration: Number(hap.whole.end) - onset, sound, drum, drumName, pitch, value }];
   }).sort((a, b) => a.onset - b.onset);
 }
