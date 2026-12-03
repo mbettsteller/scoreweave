@@ -1,7 +1,9 @@
 import type { Hap, Pattern } from '@strudel/core';
 
 const sliceWidth = 1 / 16;
-const maxSlices = 256;
+// Bass suggestions sample 32 cycles to detect phrases of up to 16 cycles.
+const maxCycles = 32;
+const maxSlices = maxCycles / sliceWidth;
 const maxEvents = 1024;
 
 type QueryOptions = {

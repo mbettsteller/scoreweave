@@ -40,5 +40,5 @@ test('bounds query work for an enormous playback window even with no events', ()
   let slices = 0;
   const result = queryLearningEvents({ queryArc: () => { slices++; return []; } }, 0, 1e100);
   expect(result).toEqual({ events: [], limited: true });
-  expect(slices).toBeLessThan(300);
+  expect(slices).toBeLessThan(600);
 });
