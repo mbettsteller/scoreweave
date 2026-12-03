@@ -8,16 +8,18 @@ declare global {
   interface Window { editorTempoStarts: number[] }
 }
 
-async function observeNoteStarts(page: Page, sound: 'synth' | 'sample' = 'synth') {
-  await page.addInitScript(sound => {
+async function observeNoteStarts(page: Page, sound: 'synth' | 'sample' = 'synth', frequency?: number) {
+  await page.addInitScript(({ sound, frequency }) => {
     const prototype = sound === 'synth' ? OscillatorNode.prototype : AudioBufferSourceNode.prototype;
     const start = prototype.start;
     window.editorTempoStarts = [];
     prototype.start = function (this: AudioScheduledSourceNode, ...args: number[]) {
       Reflect.apply(start, this, args);
-      if (args[0] > 0) window.editorTempoStarts.push(args[0]);
+      const matchesPitch = frequency === undefined
+        || (this instanceof OscillatorNode && Math.abs(this.frequency.value - frequency) <= 0.1);
+      if (args[0] > 0 && matchesPitch) window.editorTempoStarts.push(args[0]);
     };
-  }, sound);
+  }, { sound, frequency });
 }
 
 async function expectSpacing(page: Page, seconds: number) {
@@ -76,7 +78,8 @@ test('a sound help example keeps its explicit tempo', async ({ page }) => {
 
 for (const [prefix, line, seconds] of [['', 1, 0.5], ['setcpm(60)\n', 2, 0.25]] as const) {
   test(`a suggestion audition follows the ${prefix ? 'authored' : 'default'} score tempo`, async ({ page }) => {
-    await observeNoteStarts(page);
+    // Transposition raises A4 to A#4. The Mission-success chime uses different pitches.
+    await observeNoteStarts(page, 'synth', 466.16);
     const editor = await gotoLearningEditor(page);
     await writeCode(page, editor, prefix + melody);
     const chip = new RegExp(`^(Melody, line|Melodie, Zeile) ${line}$`);
