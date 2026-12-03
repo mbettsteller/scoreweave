@@ -3,7 +3,7 @@ import {
   type SampleBank, type SoundHandle, type SoundTrigger,
 } from '@strudel/webaudio';
 import { editorSampleBanks } from './sound-banks';
-import { canPlayEditorSound, editorSynthNames } from './sound-names';
+import { canPlayEditorSound, editorSoundAliases, editorSynthNames } from './sound-names';
 
 export { offeredEditorSounds, editorSoundNames, canPlayEditorSound } from './sound-names';
 
@@ -65,7 +65,7 @@ export function editorSoundExample(sound: string) {
 export function editorSoundOutputName(sound: string) {
   const name = sound.toLowerCase();
   if (!canPlayEditorSound(name)) return undefined;
-  return `scoreweave_editor_${name === 'saw' ? 'sawtooth' : name}`;
+  return `scoreweave_editor_${editorSoundAliases.get(name) ?? name}`;
 }
 
 type VoiceScope = { context: AudioContext; active: boolean; handles: Set<SoundHandle> };

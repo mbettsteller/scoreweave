@@ -12,7 +12,7 @@ declare global {
   }
 }
 
-export async function observeOutput(page: Page, captureDrumOutput = false) {
+export async function observeOutput(page: Page, captureDrumOutput: boolean | 'audible' = false) {
   test.skip(Boolean(process.env.SCOREWEAVE_BASE_URL), 'Local-only test requires the headless audio analyser.');
   // Observe the live graph at its output without replacing or muting it.
   await page.addInitScript(captureDrumOutput => {
@@ -22,6 +22,20 @@ export async function observeOutput(page: Page, captureDrumOutput = false) {
       spectrum: Float32Array<ArrayBuffer>;
       waveform: Float32Array<ArrayBuffer>;
     }[] = [];
+    const drumProbes: {
+      hasOutput: () => boolean;
+      steps: NonNullable<Window['drumOutputSteps']>;
+      tone: NonNullable<Window['drumOutputStepTone']>;
+    }[] = [];
+    if (captureDrumOutput) {
+      // The audio engine can also connect an unused default output. Read
+      // the most recently connected probe that actually received a signal.
+      const activeProbe = () => captureDrumOutput === 'audible'
+        ? drumProbes.find(probe => probe.hasOutput())
+        : drumProbes[0];
+      window.drumOutputSteps = (...args) => activeProbe()?.steps(...args);
+      window.drumOutputStepTone = (...args) => activeProbe()?.tone(...args);
+    }
     window.outputLevel = () => {
       let level = 0;
       for (const { analyser, waveform } of outputs) {
@@ -85,7 +99,7 @@ export async function observeOutput(page: Page, captureDrumOutput = false) {
         return frame >= 0 ? blocks[Math.floor(frame / size)][frame % size] : 0;
       }
 
-      window.drumOutputSteps = (from, count, windowMs = 36) => {
+      const steps: NonNullable<Window['drumOutputSteps']> = (from, count, windowMs = 36) => {
         const frames = Math.ceil(sampleRate * windowMs / 1000);
         if (firstAttack === undefined || stepStart(from + count - 1) + frames > blocks.length * size) return;
 
@@ -104,7 +118,7 @@ export async function observeOutput(page: Page, captureDrumOutput = false) {
         });
       };
 
-      window.drumOutputStepTone = (step, frequency) => {
+      const tone: NonNullable<Window['drumOutputStepTone']> = (step, frequency) => {
         if (firstAttack === undefined || stepStart(step) + length > blocks.length * size) return;
         const start = stepStart(step);
         let real = 0;
@@ -118,6 +132,7 @@ export async function observeOutput(page: Page, captureDrumOutput = false) {
         }
         return 4 * Math.hypot(real, imaginary) / length;
       };
+      drumProbes.unshift({ hasOutput: () => firstAttack !== undefined, steps, tone });
     }
 
     AudioNode.prototype.connect = function (
@@ -186,11 +201,11 @@ export async function drumOutputSteps(page: Page, from: number, count: number, w
   return steps!;
 }
 
-export async function drumOutputStepTone(page: Page, step: number, frequency: number) {
+export async function drumOutputStepTone(page: Page, step: number, frequency: number, timeout?: number) {
   let tone: number | undefined;
   await expect.poll(async () => {
     tone = await page.evaluate(({ step, frequency }) => window.drumOutputStepTone?.(step, frequency), { step, frequency });
     return tone;
-  }, { intervals: [20, 40] }).toBeDefined();
+  }, { intervals: [20, 40], timeout }).toBeDefined();
   return tone!;
 }

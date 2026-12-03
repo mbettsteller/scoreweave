@@ -46,7 +46,7 @@ export const en = {
     again: 'Intro again',
     source: 'Strudel code of the Intro',
     pianoRoll: 'Piano roll of the Intro',
-    lines: { melody: 'The melody' },
+    lines: { melody: 'The melody', drum: 'The drums', bass: 'The bass', effect: 'Add reverb' },
   },
   learningEditor: {
     missions: {
