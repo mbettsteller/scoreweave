@@ -54,7 +54,20 @@ function checkCors(response) {
   });
 }
 
+async function checkAppCachePolicy() {
+  for (const path of ['/service-worker.js', '/']) {
+    const response = await send(path);
+    assert.equal(response.status, 200, path);
+    assert.match(response.headers['cache-control'] ?? '', /\bno-cache\b/, `${path} must revalidate on every load`);
+    assert.doesNotMatch(response.headers['cache-control'], /max-age=[1-9]|immutable/, path);
+  }
+  const worker = await send('/service-worker.js');
+  assert.deepEqual(worker.headersDistinct['cache-control'], ['no-cache, no-store'], 'the worker policy is pinned, with no duplicate header');
+  console.log('Served the offline worker and the page with a revalidating Cache-Control');
+}
+
 async function checkRoute() {
+  await checkAppCachePolicy();
   assert.deepEqual(await upstreamRequests(), [], 'loading the app does not fetch sound data');
   for (const host of upstreamHosts) {
     const path = '/dir/caf%C3%A9%20kick.wav';
