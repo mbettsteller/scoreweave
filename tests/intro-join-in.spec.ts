@@ -165,7 +165,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       for (const label of ['Die Melodie', 'Die Trommeln', 'Der Bass']) {
         await expect(intro.getByRole('textbox').getByText(label, { exact: true })).toBeInViewport({ ratio: 1 });
       }
-      await expect(intro.getByRole('img', { name: 'Klavierrolle des Intros', exact: true })).toBeInViewport({ ratio: 1 });
+      // WebKit can round the card's intersection area down at fractional pixel bounds.
+      await expect(intro.getByRole('img', { name: 'Klavierrolle des Intros', exact: true })).toBeInViewport({ ratio: 0.99 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
     });
   });
