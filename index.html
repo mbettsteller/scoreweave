@@ -14,6 +14,18 @@
       </header>
       <h1 id="pitch-heading" tabindex="-1" hidden>C-major phrase</h1>
 
+      <section id="intro" aria-labelledby="intro-heading" hidden>
+        <header class="intro-header">
+          <h1 id="intro-heading" tabindex="-1"></h1>
+          <button id="intro-skip" type="button"></button>
+        </header>
+        <button id="intro-go" class="loom-primary" type="button"></button>
+        <p id="intro-label" role="status"></p>
+        <div class="learning-editor-frame intro-frame"></div>
+        <div class="intro-card" hidden></div>
+        <p id="intro-status" role="status"></p>
+      </section>
+
       <section id="backstage" aria-labelledby="backstage-heading" hidden>
         <div class="backstage-desk">
           <div class="backstage-intro">
@@ -42,6 +54,7 @@
           <button id="backstage-open-tune" type="button"></button>
           <button id="backstage-open-exercises" type="button"></button>
           <button id="backstage-open-code" type="button"></button>
+          <button id="backstage-open-intro" type="button"></button>
         </nav>
       </section>
 

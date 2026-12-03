@@ -1,0 +1,83 @@
+#intro {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  margin-top: clamp(0.75rem, 3vw, 2rem);
+}
+
+#intro[hidden] {
+  display: none;
+}
+
+.intro-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+#intro-heading {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3rem);
+}
+
+#intro-skip {
+  flex: none;
+  font-size: 0.9375rem;
+}
+
+#intro-go {
+  justify-self: start;
+  min-width: min(100%, 14rem);
+  min-height: 4rem;
+  padding: 0.75rem 2rem;
+  font-size: clamp(1.5rem, 6vw, 2.25rem);
+}
+
+#intro-go[hidden],
+.intro-card[hidden] {
+  display: none;
+}
+
+#intro-label,
+#intro-status {
+  margin: 0;
+  min-height: 1.4em;
+  overflow-wrap: anywhere;
+}
+
+#intro-label:empty,
+#intro-status:empty {
+  display: none;
+}
+
+.intro-frame .cm-editor {
+  min-height: 7rem;
+}
+
+.intro-card {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--frame-border);
+  border-radius: var(--radius-panel);
+}
+
+@media (min-width: 66rem) {
+  #intro {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .intro-header,
+  #intro-go,
+  #intro-label,
+  #intro-status,
+  .intro-frame {
+    grid-column: 1;
+  }
+
+  .intro-card {
+    grid-column: 2;
+    grid-row: 2 / span 4;
+  }
+}
