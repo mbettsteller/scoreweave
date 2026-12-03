@@ -53,6 +53,9 @@ export const en = {
     noDrumLines: 'No drum lines found. A drum line looks like $: s("bd*4").',
     drumMisfits: (lines: string) => `These lines do not fit a Drum Loop and stay in your code: ${lines}`,
     drumMisfitLine: (line: number, text: string) => `Line ${line}: ${text}`,
+    openAsTune: 'Open as Tune',
+    noTuneLines: 'No melody found. A melody line looks like $: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("piano").',
+    tuneMisfits: (lines: string) => `These lines do not fit a Tune and stay in your code: ${lines}`,
     missions: {
       options: 'Mission options', reset: 'Start over', cancel: 'Cancel',
       confirmHeading: 'Start over?', confirmDetail: 'This clears your code and mission progress on this device.',

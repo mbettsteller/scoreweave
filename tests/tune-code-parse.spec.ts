@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { middleC } from '../src/rhythm';
 import { freshTune, type Tune } from '../src/tune';
 import { tuneCode } from '../src/tune-code';
-import { parseTuneCode } from '../src/tune-code-parse';
+import { parseTuneCode, readTuneLines } from '../src/tune-code-parse';
 import { cMajorPitches } from '../src/phrase';
 
 const pitch = (name: string) => cMajorPitches.find(candidate => candidate.token === name)!;
@@ -45,4 +45,14 @@ test('any other melody does not fit', () => {
     '_$: note("<[c4 e4 ~ g4] [c5 ~ b4 d4]>").s("piano")',
     'note("<[c4 e4 ~ g4] [c5 ~ b4 d4]>").s("piano")',
   ]) expect(parseTuneCode(code), code).toBeUndefined();
+});
+
+test('melody lines are read from mixed code; the first fitting one opens and the others are named', () => {
+  const fit = '$: note("<[c4 e4 ~ g4] [c5 ~ b4 d4]>").s("piano")._staff()';
+  const code = `setcpm(100/4)\n${fit}\n$: s("bd*4")\n$: note("c4").s("piano")\n${fit}`;
+  const read = readTuneLines(code);
+  expect(read.parsed).toEqual({ tune: sample, sound: 'piano' });
+  expect(read.misfits).toEqual([{ line: 4, text: '$: note("c4").s("piano")' }, { line: 5, text: fit }]);
+  expect(readTuneLines('$: s("bd")').misfits).toEqual([]);
+  expect(readTuneLines('$: note("c4")').parsed).toBeUndefined();
 });

@@ -33,17 +33,29 @@ export function setupTuneInstrumentPicker(
     if (sound) change({ name: 'voice', sound });
   });
 
-  function open() {
+  // `preferred` is the sound a melody read from code asks for; a voice that is not available leaves the piano.
+  function open(preferred?: TuneInstrument['name']) {
     const opened = ++visit;
     piano.checked = true;
     change(tunePiano);
+    if (preferred === 'marimba') {
+      marimba.checked = true;
+      change({ name: 'marimba' });
+    }
+    const chooseVoice = () => {
+      voiceLabel.hidden = !sound;
+      if (preferred === 'voice' && sound) {
+        voice.checked = true;
+        change({ name: 'voice', sound });
+      }
+    };
     sound = sessionVoice();
-    voiceLabel.hidden = !sound;
+    chooseVoice();
     if (!sound) {
       void listKeptVoices().then(entries => {
         if (opened !== visit) return;
         sound = entries[0]?.sound;
-        voiceLabel.hidden = !sound;
+        chooseVoice();
       }).catch(error => console.error('Kept Voice Sounds could not be loaded', error));
     }
   }

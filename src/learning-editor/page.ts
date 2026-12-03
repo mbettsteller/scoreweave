@@ -8,6 +8,7 @@ import {
   type LearningEvaluation, type LearningResult,
 } from '../staff-band/strudel';
 import { readDrumLines, type DrumLoop } from '../drum-loop';
+import { readTuneLines, type ParsedTune } from '../tune-code-parse';
 import { drawStaffBand } from '../staff-band/view';
 import { appendCode } from './append-code';
 import { codeAutocomplete } from './autocomplete';
@@ -40,12 +41,14 @@ import './style.css';
 export function setupLearningEditor(
   copy: typeof en, language: string, back: () => void,
   openDrums: (loop: DrumLoop, note: string) => void,
+  openTune: (parsed: ParsedTune) => void,
 ) {
   const page = document.querySelector<HTMLElement>('#learning-editor')!;
   const heading = page.querySelector<HTMLElement>('#learning-editor-heading')!;
   const play = page.querySelector<HTMLButtonElement>('#learning-editor-play')!;
   const undo = page.querySelector<HTMLButtonElement>('#learning-editor-undo')!;
   const drums = page.querySelector<HTMLButtonElement>('#learning-editor-drums')!;
+  const tuneButton = page.querySelector<HTMLButtonElement>('#learning-editor-tune')!;
   const status = page.querySelector<HTMLElement>('#learning-editor-status')!;
   const returnButton = page.querySelector<HTMLButtonElement>('#learning-editor-back')!;
   const frame = page.querySelector<HTMLElement>('.learning-editor-frame')!;
@@ -109,6 +112,7 @@ export function setupLearningEditor(
   play.textContent = copy.instrumentDemo.play;
   undo.setAttribute('aria-label', labels.undo);
   drums.textContent = labels.openAsDrums;
+  tuneButton.textContent = labels.openAsTune;
   returnButton.textContent = copy.backstage.back;
   symbols.setAttribute('aria-label', labels.symbols);
 
@@ -520,9 +524,27 @@ export function setupLearningEditor(
       status.textContent = misfits.length ? labels.drumMisfits(named) : labels.noDrumLines;
       return;
     }
+    saveEditorCode(editor.view.state.doc.toString());
     closeEditor();
     page.hidden = true;
     openDrums(loop, misfits.length ? labels.drumMisfits(named) : '');
+  });
+
+  // Reads the melody line out of the code. The code itself is never changed.
+  tuneButton.addEventListener('click', () => {
+    if (!editor) return;
+    flushEvaluation();
+    const source = editor.view.state.doc.toString();
+    const { parsed, misfits } = readTuneLines(source);
+    if (!parsed) {
+      const named = misfits.map(({ line, text }) => labels.drumMisfitLine(line, text)).join(' · ');
+      status.textContent = misfits.length ? labels.tuneMisfits(named) : labels.noTuneLines;
+      return;
+    }
+    saveEditorCode(source);
+    closeEditor();
+    page.hidden = true;
+    openTune(parsed);
   });
 
   function stop() {
@@ -574,6 +596,11 @@ export function setupLearningEditor(
     playing = true;
     play.textContent = copy.instrumentDemo.stop;
     try {
+      // A voice kept in Backstage after the editor opened is picked up here, so the first play is not silent.
+      const hadVoice = hasSavedMyVoice();
+      await refreshMyVoice();
+      if (request !== transportRequest) return;
+      if (editor && hadVoice !== hasSavedMyVoice()) evaluate(editor.view.state.doc.toString());
       while (asyncEvaluation) {
         await asyncEvaluation;
         if (request !== transportRequest) return;

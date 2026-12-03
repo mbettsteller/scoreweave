@@ -31,3 +31,22 @@ export function parseTuneCode(source: string): ParsedTune | undefined {
   }
   return { tune, sound };
 }
+
+export type TuneLineMisfit = { line: number; text: string };
+
+// A melody line is a `$:` line that starts with note(...). Other code is not looked at.
+const melodyCandidate = /^[ \t]*\$:[ \t]*note[ \t]*\(/;
+
+// Reads the melody out of any code: the first line that fits opens as the Tune. Candidate lines that do not fit,
+// and further fitting lines (a Tune holds one melody), are reported with their line numbers.
+export function readTuneLines(source: string): { parsed?: ParsedTune; misfits: TuneLineMisfit[] } {
+  let parsed: ParsedTune | undefined;
+  const misfits: TuneLineMisfit[] = [];
+  source.split(/\r\n|\r|\n/).forEach((text, index) => {
+    if (!melodyCandidate.test(text)) return;
+    const read = parsed ? undefined : parseTuneCode(text);
+    if (read) parsed = read;
+    else misfits.push({ line: index + 1, text: text.trim() });
+  });
+  return { parsed, misfits };
+}

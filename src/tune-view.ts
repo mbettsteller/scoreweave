@@ -9,6 +9,7 @@ import { freshTune, tuneMeasures, type Tune, type TuneBeat } from './tune';
 import { createTuneAudition } from './tune-audition';
 import { createTuneAudio, type TuneOutput } from './tune-audio';
 import { tuneCode } from './tune-code';
+import type { ParsedTune } from './tune-code-parse';
 import { setupTuneDrums } from './tune-drums';
 import { downloadTune } from './tune-export';
 import { setupTuneInstrumentPicker } from './tune-instrument-picker';
@@ -366,12 +367,12 @@ export function setupTuneView(
   });
   window.addEventListener('pagehide', close);
 
-  function open() {
+  function open(parsed?: ParsedTune) {
     copyStatus.textContent = '';
     audio.setDrumMeasure();
     void drums.open();
-    tune = freshTune();
-    instruments.open();
+    tune = parsed?.tune ?? freshTune();
+    instruments.open(parsed?.sound);
     selected = undefined;
     clearEditHistory();
     section.hidden = false;
@@ -386,5 +387,5 @@ export function setupTuneView(
     if (!section.hidden) drawTune();
   }).observe(staff);
 
-  return { open };
+  return { open: () => open(), openTune: (parsed: ParsedTune) => open(parsed) };
 }

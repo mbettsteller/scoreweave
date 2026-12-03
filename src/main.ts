@@ -179,7 +179,7 @@ returnFromRhythm.addEventListener('click', () => {
 });
 
 const backstage = setupBackstage(copy, language);
-const learningEditor = setupLearningEditor(copy, language, backstage.open, drumLoop.openLoop);
+const learningEditor = setupLearningEditor(copy, language, backstage.open, drumLoop.openLoop, parsed => tune.openTune(parsed));
 const intro = setupIntro(copy, language, backstage);
 document.querySelector('#backstage-activities')!.setAttribute('aria-label', copy.backstage.activities);
 
