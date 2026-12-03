@@ -30,6 +30,7 @@ import { retryEditorSoundLoads } from './sound-loading';
 import { registeredEditorSoundNames } from './sound-names';
 import { prepareEditorPrebake } from './sound-prebake';
 import { createEditorSampleBindings, soundMapNeedsNetwork, type SoundNotice } from './sound-sources';
+import { hasSavedMyVoice, refreshMyVoice } from './my-voice';
 import { prepareEditorSounds } from './sounds';
 import type { VisualSource } from './visual-sources';
 import { drawLearningVisual } from './visual-view';
@@ -313,7 +314,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     }
     const title = evaluation.metadata?.title;
     document.title = title ? `${title} · ${editorTitle}` : editorTitle;
-    const warnings = explainSoundWarnings(evaluation.patterns, registeredEditorSoundNames());
+    const warnings = explainSoundWarnings(evaluation.patterns, registeredEditorSoundNames(), hasSavedMyVoice());
     if (!mapsReady) warnings.clear();
     showDiagnostics([...(evaluation.warnings ?? []).map(warning => explainLearningError(warning, source)), ...warnings.values()]);
     const result = warnings.size
@@ -448,7 +449,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     void prepareEditorSounds().catch(() => {
       if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
     });
-    void prepareEditorPrebake().then(() => {
+    void Promise.all([prepareEditorPrebake(), refreshMyVoice()]).then(() => {
       if (editor !== openedEditor) return;
       mapsReady = true;
       if (pending === undefined && !asyncEvaluation) evaluate(editor.view.state.doc.toString());
