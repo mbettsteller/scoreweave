@@ -4,6 +4,7 @@ import { defaultEditorOrbit, editorLogicalOrbit, editorOrbitCount } from './audi
 import { appendLineChange, parseLine, type LineBlock, type NumberField, type TextChange } from './line-vocabulary';
 import { miniSoundRanges } from './mini-sounds';
 import { lowestMelodyPitch, playedEvents, playedLineEvents, type PlayedEvent } from './played-events';
+import { editorDrumName } from './sound-names';
 
 const pitchClasses = ['c', 'c#', 'd', 'eb', 'e', 'f', 'f#', 'g', 'ab', 'a', 'bb', 'b'];
 const bassPhraseCycles = 16;
@@ -62,6 +63,10 @@ function numberChanges(line: Line, block: LineBlock, controls: Partial<Record<Co
   return changes;
 }
 
+function isKick(name: string | undefined) {
+  return name === 'bd' || name === 'sbd' || name === 'kick';
+}
+
 function splitDrums(pattern: string) {
   const source = JSON.stringify(pattern);
   let atoms: ReturnType<typeof miniSoundRanges>;
@@ -70,15 +75,15 @@ function splitDrums(pattern: string) {
   } catch {
     return;
   }
-  const isKick = (atom: (typeof atoms)[number]) => atom.sound.toLowerCase() === 'bd';
-  if (!atoms.some(isKick)) return;
-  if (atoms.every(isKick)) return { kick: pattern };
+  const isKickAtom = (atom: (typeof atoms)[number]) => isKick(editorDrumName(atom.sound));
+  if (!atoms.some(isKickAtom)) return;
+  if (atoms.every(isKickAtom)) return { kick: pattern };
   // Simple parallel parts can drop an entirely silent branch. For nested
   // patterns keep all structure, timing operators and random branch seeds.
   const simple = /^[a-z0-9~:*!+,\s-]+$/i.test(pattern);
   function mask(removeKick: boolean) {
     let masked = source;
-    for (const { from, to } of atoms.filter(atom => isKick(atom) === removeKick).reverse()) {
+    for (const { from, to } of atoms.filter(atom => isKickAtom(atom) === removeKick).reverse()) {
       masked = masked.slice(0, from) + '~' + masked.slice(to);
     }
     const mini = JSON.parse(masked) as string;
@@ -112,23 +117,24 @@ function duckingSuggestion(doc: Text, line: Line, block: LineBlock, events: Play
     changes.push({ from: line.from + block.pattern.from, to: line.from + block.pattern.to, insert: JSON.stringify(parts.kick).slice(1, -1) });
     const chain = block.numbers.filter(field => field.role !== 'mult' && field.role !== 'other' && !Object.hasOwn(controls, field.role))
       .map(field => `.${field.role}(${field.value})`).join('');
-    changes.push({ from: line.to, to: line.to, insert: `\n$: s(${JSON.stringify(parts.rest)})${chain}` });
+    const bank = block.bank ? line.text.slice(block.bank.from, block.bank.to) : '';
+    changes.push({ from: line.to, to: line.to, insert: `\n$: s(${JSON.stringify(parts.rest)})${bank}${chain}` });
   }
   return { kind: 'ducking', changes, drumSplit: parts.rest ? true : undefined };
 }
 
-function plansForLine(doc: Text, result: LearningEvaluation, line: Line, block: LineBlock, events: PlayedEvent[]): SuggestionPlan[] {
+function plansForLine(doc: Text, result: LearningEvaluation, line: Line, block: ReturnType<typeof parseLine>, events: PlayedEvent[]): SuggestionPlan[] {
   const lineEvents = events.filter(event => event.line === line.number);
-  if (block.kind === 'drum' && lineEvents.some(event => event.drum)) {
-    const kicks = lineEvents.filter(event => event.sound === 'bd');
+  if (lineEvents.some(event => event.drum)) {
+    const kicks = lineEvents.filter(event => isKick(event.drumName));
     const offbeats = kicks.length > 0 && kicks.every(event => Number.isInteger(event.onset * 4));
     const pattern = offbeats ? '[~ hh]*4' : 'hh*8';
     const suggestions: SuggestionPlan[] = [{ kind: 'hiHats', changes: [appendLineChange(doc, `$: s("${pattern}")`)] }];
-    const ducking = kicks.length && duckingSuggestion(doc, line, block, events);
+    const ducking = kicks.length && block?.kind === 'drum' && duckingSuggestion(doc, line, block, events);
     if (ducking) suggestions.push(ducking);
     return suggestions;
   }
-  if (block.kind !== 'melody' || !lineEvents.some(event => event.pitch !== undefined)) return [];
+  if (block?.kind !== 'melody' || !lineEvents.some(event => event.pitch !== undefined)) return [];
   const transpose = block.numbers.find(field => field.role === 'transpose')?.value ?? 0;
   return [
     { kind: 'bass', changes: [appendLineChange(doc, bassSuggestion(result, line.number))] },
@@ -140,8 +146,7 @@ function drumAttacks(events: PlayedEvent[]) {
   return events.map(event => JSON.stringify([event.sound, event.value.n, event.onset, event.duration])).sort();
 }
 
-export function suggestionsForLine(doc: Text, result: LearningEvaluation, line: Line, block: LineBlock): Suggestion[] {
-  if (block.kind !== 'melody' && block.kind !== 'drum') return [];
+export function suggestionsForLine(doc: Text, result: LearningEvaluation, line: Line, block: ReturnType<typeof parseLine>): Suggestion[] {
   const events = playedEvents(result);
   return plansForLine(doc, result, line, block, events).flatMap(plan => {
     const changes = ChangeSet.of(plan.changes, doc.length);
@@ -151,7 +156,7 @@ export function suggestionsForLine(doc: Text, result: LearningEvaluation, line: 
     if (plan.drumSplit) {
       const original = drumAttacks(events.filter(event => event.line === line.number));
       const split = playedEvents(audition).filter(event => event.line === line.number || event.line === line.number + 1);
-      if (split.some(event => (event.line === line.number) !== (event.sound === 'bd'))) return [];
+      if (split.some(event => (event.line === line.number) !== isKick(event.drumName))) return [];
       const revised = drumAttacks(split);
       if (original.length !== revised.length || original.some((attack, index) => attack !== revised[index])) return [];
     }

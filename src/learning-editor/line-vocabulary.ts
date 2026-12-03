@@ -26,12 +26,13 @@ export type NumberField = TextRange & {
 export type LineKind = 'melody' | 'drum' | 'bass' | 'raw';
 
 type RawReason = 'comment' | 'label' | 'syntax' | 'statement' | 'head' | 'control' | 'duplicate' | 'arguments';
-type RawLine = { kind: 'raw'; reason: RawReason; numbers: NumberField[]; drumHead: boolean };
+type RawLine = { kind: 'raw'; reason: RawReason; numbers: NumberField[] };
 export type LineBlock = {
   kind: Exclude<LineKind, 'raw'>;
   head: 'note' | 's';
   pattern: TextField;
   sound?: TextField;
+  bank?: TextRange;
   numbers: NumberField[];
   staff?: TextRange;
   end: number;
@@ -132,9 +133,7 @@ function isBass(pattern: string, transpose: number) {
 export function parseLine(source: string): LineBlock | RawLine | undefined {
   const trimmed = source.trimStart();
   if (!trimmed) return;
-  const raw = (reason: RawReason): RawLine => ({
-    kind: 'raw', reason, numbers: rawNumbers(source), drumHead: /^\$\s*:\s*s\s*\(/.test(trimmed),
-  });
+  const raw = (reason: RawReason): RawLine => ({ kind: 'raw', reason, numbers: rawNumbers(source) });
   if (trimmed.startsWith('//') || trimmed.startsWith('/*')) return raw('comment');
   if (!/^\$\s*:/.test(trimmed)) return raw('label');
 
@@ -156,6 +155,7 @@ export function parseLine(source: string): LineBlock | RawLine | undefined {
   const seen = new Set<string>();
   let staff: TextRange | undefined;
   let sound: TextField | undefined;
+  let bank: TextRange | undefined;
   while (expression.type === 'CallExpression' && expression.callee.type === 'MemberExpression') {
     const { property, object, computed, optional } = expression.callee;
     if (computed || optional || expression.optional || property.type !== 'Identifier' || object.type === 'Super') return raw('control');
@@ -172,6 +172,10 @@ export function parseLine(source: string): LineBlock | RawLine | undefined {
       if (name === 's') {
         sound = textField(arg, source);
         if (!sound) return raw('arguments');
+      } else if (name === 'bank') {
+        if (arg.type !== 'Literal' || typeof arg.value !== 'string') return raw('arguments');
+        const nameToken = tokens.findIndex(token => token.start === property.start);
+        bank = { from: tokens[nameToken - 1].start, to: expression.end };
       } else if (isNumericControl(name)) {
         const value = numberValue(arg);
         if (value === undefined) return raw('arguments');
@@ -190,6 +194,7 @@ export function parseLine(source: string): LineBlock | RawLine | undefined {
   if (expression.type !== 'CallExpression' || expression.optional || expression.callee.type !== 'Identifier') return raw('head');
   const head = expression.callee.name;
   if (head !== 'note' && head !== 's') return raw('head');
+  if (bank && head !== 's') return raw('control');
   const [arg] = expression.arguments;
   if (expression.arguments.length !== 1 || arg.type === 'SpreadElement' || (sound && head === 's')) return raw('arguments');
   const pattern = textField(arg, source);
@@ -199,7 +204,7 @@ export function parseLine(source: string): LineBlock | RawLine | undefined {
   numbers.sort((a, b) => a.from - b.from);
   const transpose = numbers.find(number => number.role === 'transpose')?.value ?? 0;
   const kind = head === 's' ? 'drum' : isBass(pattern.value, transpose) ? 'bass' : 'melody';
-  return { kind, head, pattern, sound, numbers, staff, end };
+  return { kind, head, pattern, sound, bank, numbers, staff, end };
 }
 
 export function roomChange(block: LineBlock): TextChange | undefined {

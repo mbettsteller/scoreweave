@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { gotoLearningEditor } from './navigation';
-import { observeOutput } from './web-audio';
+import { drumOutputSteps, observeOutput } from './web-audio';
 
 const bass = /^Bass$/;
 const close = /^(Close|Schließen)$/;
@@ -115,9 +115,54 @@ test('learning-editor transposition temporarily replaces the melody, marks its c
 });
 
 const hats = /^Hi-Hats$/;
+const ducking = /^(Ducking|Absenken)$/;
+
+test('drum tools follow evaluated variable references and bank aliases in the editor', async ({ page }) => {
+  await page.route('**/sounds/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/tidal-drum-machines.json')) {
+      return route.fulfill({ json: { RolandTR909_bd: 'RolandTR909/kick.wav', RolandTR909_sd: 'RolandTR909/snare.wav' } });
+    }
+    if (path.endsWith('/tidal-drum-machines-alias.json')) return route.fulfill({ json: { RolandTR909: ['tr909'] } });
+    return route.fulfill({ json: {} });
+  });
+  const editor = await gotoLearningEditor(page);
+  await expect(editor.getByRole('button', { name: play })).toBeEnabled();
+  const source = editor.getByRole('textbox');
+  const code = [
+    '$: note("c4").s("sine")',
+    'const drums = s("sbd!4")',
+    '  $: drums // preserve the reference',
+    `$: s("bd!4, sd").bank('tr909') // preserve the bank`,
+    '$: s("triangle")',
+  ];
+  await source.press('Control+a');
+  await page.keyboard.insertText(code.join('\n'));
+
+  for (const number of [3, 4]) {
+    await expect(editor.getByRole('img', { name: new RegExp(`^(Drum pattern, line|Trommelmuster, Zeile) ${number}$`) })).toBeVisible();
+  }
+  await expect(editor.getByRole('img', { name: /^(Drum pattern, line|Trommelmuster, Zeile) 5$/ })).toHaveCount(0);
+
+  const variable = /^(Code, line|Code, Zeile) 3$/;
+  await editor.getByRole('button', { name: variable }).click();
+  const variableSheet = editor.getByRole('region', { name: variable });
+  await expect(variableSheet.locator('pre')).toHaveJSProperty('textContent', code[2]);
+  await variableSheet.getByRole('article', { name: hats }).getByRole('button', { name: take }).click();
+  await expect(source.locator('.cm-line').nth(2)).toHaveJSProperty('textContent', code[2]);
+  await expect(source.locator('.cm-line').last()).toHaveText('$: s("[~ hh]*4")');
+
+  const bank = /^(Drum, line|Trommel, Zeile) 4$/;
+  await editor.getByRole('button', { name: bank }).click();
+  const bankSheet = editor.getByRole('region', { name: bank });
+  await expect(bankSheet.getByRole('article', { name: hats })).toBeVisible();
+  await bankSheet.getByRole('article', { name: ducking }).getByRole('button', { name: take }).click();
+  await expect(source.locator('.cm-line').nth(3)).toHaveText(`$: s("bd!4").bank('tr909').duckorbit(2).duckattack(0.2).duckdepth(1) // preserve the bank`);
+  await expect(source.locator('.cm-line').nth(4)).toHaveText(`$: s("sd").bank('tr909')`);
+});
 
 test('learning-editor hi-hats preview adds offbeats around the kick and places steady eighths against a shifted kick', async ({ page }) => {
-  await observeOutput(page);
+  await observeOutput(page, 'audible');
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const drums = '$: s("bd ~ bd ~").gain(0.01)';
@@ -130,7 +175,9 @@ test('learning-editor hi-hats preview adds offbeats around the kick and places s
   await openSheet();
   await expect(proposal).toBeVisible({ timeout: 2000 });
   await proposal.getByRole('button', { name: preview }).click();
-  await expect.poll(() => page.evaluate(() => window.outputLevel!()), { intervals: [20, 40] }).toBeGreaterThan(0.025);
+  // Capture the short hi-hat attack from the output rather than polling analyser windows.
+  const [attack] = await drumOutputSteps(page, 0, 1, 16);
+  expect(attack.rms).toBeGreaterThan(0.01);
   await expect(source.locator('.cm-line').nth(1)).toHaveText(drums);
   await expect(source).not.toContainText('hh');
   await expect(editor.getByRole('button', { name: play })).toBeVisible();
@@ -143,8 +190,6 @@ test('learning-editor hi-hats preview adds offbeats around the kick and places s
   await proposal.getByRole('button', { name: take }).click();
   await expect(source.locator('.cm-line').last()).toHaveText('$: s("hh*8")');
 });
-
-const ducking = /^(Ducking|Absenken)$/;
 
 test('learning-editor ducking gives the melody a free orbit and keeps the snare and hi-hats on their own line', async ({ page }) => {
   await observeOutput(page);

@@ -3,7 +3,7 @@ import { MapMode, RangeSet, StateEffect, StateField, type ChangeSet, type Line, 
 import { Decoration, EditorView, GutterMarker, gutter } from '@codemirror/view';
 import type { en } from '../locales/en';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
-import { appendLineChange, blockTemplates, parseLine, roomChange, type LineBlock, type LineKind, type NumberField, type TextChange, type TextField } from './line-vocabulary';
+import { appendLineChange, blockTemplates, parseLine, roomChange, type LineKind, type NumberField, type TextChange, type TextField } from './line-vocabulary';
 import { bassSuggestion, suggestionsForLine, type SuggestionKind } from './suggestions';
 import './blocks.css';
 
@@ -291,7 +291,7 @@ export function setupBlocks(
     frame.querySelector<HTMLButtonElement>(`.learning-block-chip[data-line="${changedLine}"]`)?.focus({ preventScroll: true });
   }
 
-  function renderSuggestions(view: EditorView, line: Line, block: LineBlock) {
+  function renderSuggestions(view: EditorView, line: Line, block: ReturnType<typeof parseLine>) {
     const doc = view.state.doc;
     const result = evaluateLearningCode(doc.toString());
     if (!result.ok) return;
@@ -355,7 +355,7 @@ export function setupBlocks(
       }));
     }
     if (fields.childElementCount) panel.append(fields);
-    if (block.kind === 'melody' || block.kind === 'drum') renderSuggestions(view, line, block);
+    renderSuggestions(view, line, block);
     panel.append(footer);
   }
 

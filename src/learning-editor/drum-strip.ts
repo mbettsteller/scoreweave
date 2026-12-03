@@ -2,6 +2,7 @@ import type { Text } from '@codemirror/state';
 import type { Pattern } from '@strudel/core';
 import type { LearningEvaluation } from '../staff-band/strudel';
 import { parseLine } from './line-vocabulary';
+import { playedLineEvents } from './played-events';
 import './drum-strip.css';
 
 export type DrumStripSource = { id: string; to: number; line: number; pattern: Pattern; weavable: boolean };
@@ -16,21 +17,21 @@ function hasNestedGroups(pattern: string) {
 }
 
 export function drumStripSources(doc: Text, result: LearningEvaluation): DrumStripSource[] {
-  const sources: DrumStripSource[] = [];
-  const patterns = new Map(result.patterns.map(({ line, pattern }) => [line, pattern]));
-  for (const [line, pattern] of patterns) {
+  const sources = new Map<number, DrumStripSource>();
+  for (const item of result.patterns) {
+    const { line, pattern } = item;
+    if (!playedLineEvents(item, result.cps, 2).some(event => event.drum)) continue;
     const source = doc.line(line);
     const block = parseLine(source.text);
-    if (block?.kind !== 'drum' && !(block?.kind === 'raw' && block.drumHead)) continue;
-    sources.push({
+    sources.set(line, {
       id: `learning-drum-${line}`,
       to: source.to,
       line,
       pattern,
-      weavable: block.kind === 'drum' && !hasNestedGroups(block.pattern.value),
+      weavable: block?.kind === 'drum' && !hasNestedGroups(block.pattern.value),
     });
   }
-  return sources;
+  return [...sources.values()];
 }
 
 const maxSteps = 32;
