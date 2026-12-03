@@ -14,8 +14,13 @@ LABEL org.opencontainers.image.title="ScoreWeave" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.revision="${REVISION}"
 COPY container/nginx.conf /etc/nginx/nginx.conf
+COPY container/sound-route.conf /etc/nginx/sound-route.conf
+COPY container/start-nginx /usr/local/bin/start-nginx
 COPY --from=build /app/dist/ /srv/scoreweave/
+USER 0
+RUN install -d -o 101 -g 0 /var/cache/scoreweave/sounds
+USER 101
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
     CMD wget -q --spider http://127.0.0.1:8080/ || exit 1
-ENTRYPOINT ["nginx"]
+ENTRYPOINT ["/usr/local/bin/start-nginx"]
 CMD ["-g", "daemon off;"]

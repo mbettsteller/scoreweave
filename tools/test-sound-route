@@ -1,0 +1,96 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ]; then
+    echo "Usage: tools/test-sound-route <locally-built ScoreWeave image>" >&2
+    exit 2
+fi
+
+repo=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+image=$1
+fixture=$(mktemp -d)
+name="scoreweave-sound-test-$$"
+
+cleanup() {
+    podman rm -f --time 2 "$name-proxy" "$name-upstream" >/dev/null 2>&1 || true
+    podman volume rm "$name-cache" >/dev/null 2>&1 || true
+    podman network rm "$name" >/dev/null 2>&1 || true
+    rm -rf "$fixture"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+cp "$repo"/tools/sound-route/*.mjs "$fixture/"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=Sound route test' \
+    -addext 'subjectAltName=DNS:strudel.b-cdn.net,DNS:felixroos.github.io,DNS:raw.githubusercontent.com,DNS:shabda.ndre.gr' \
+    -keyout "$fixture/upstream.key" -out "$fixture/upstream.crt" >/dev/null 2>&1
+chmod 755 "$fixture"
+
+podman network create --internal "$name" >/dev/null
+podman volume create "$name-cache" >/dev/null
+
+podman run -d --pull=never --name "$name-upstream" --network "$name" \
+    --network-alias strudel.b-cdn.net --network-alias felixroos.github.io \
+    --network-alias raw.githubusercontent.com --network-alias shabda.ndre.gr \
+    -v "$fixture:/fixture:ro,Z" docker.io/library/node:26-alpine node /fixture/upstream.mjs >/dev/null
+
+start_proxy() {
+    podman run -d --pull=never --name "$name-proxy" --network "$name" \
+        --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+        --tmpfs /tmp:rw,noexec,nosuid,nodev,size=8m,mode=1777 --memory=128m --pids-limit=128 \
+        "$@" "$image" >/dev/null
+    attempts=0
+    until podman exec "$name-proxy" wget -q --spider http://127.0.0.1:8080/; do
+        attempts=$((attempts + 1))
+        if [ "$attempts" -ge 10 ]; then
+            podman logs "$name-proxy" >&2
+            exit 1
+        fi
+        sleep 1
+    done
+}
+
+check() {
+    podman exec "$name-upstream" node /fixture/check.mjs "$name-proxy" "$@"
+}
+
+trust="$fixture/upstream.crt:/etc/ssl/certs/ca-certificates.crt:ro,z"
+start_proxy -v "$name-cache:/var/cache/scoreweave/sounds" -v "$trust"
+check
+podman rm -f --time 2 "$name-proxy" >/dev/null
+
+start_proxy -v "$name-cache:/var/cache/scoreweave/sounds"
+check untrusted-tls
+podman rm -f --time 2 "$name-proxy" >/dev/null
+
+# Scale only the eviction target and dedicated filesystem for a small, fast test.
+sed 's/max_size=[[:alnum:]]*/max_size=1m/' "$repo/container/nginx.conf" > "$fixture/nginx.conf"
+start_proxy -v "$trust" -v "$fixture/nginx.conf:/etc/nginx/nginx.conf:ro,z" \
+    --tmpfs /var/cache/scoreweave/sounds:rw,noexec,nosuid,nodev,size=2m,mode=1777
+check fill-cache
+attempts=0
+while :; do
+    size=$(podman exec "$name-proxy" du -sk /var/cache/scoreweave/sounds | cut -f 1)
+    if [ "$size" -le 1024 ]; then
+        break
+    fi
+    attempts=$((attempts + 1))
+    if [ "$attempts" -ge 15 ]; then
+        echo "Cache remained at ${size} KiB after reaching a 1 MiB target" >&2
+        exit 1
+    fi
+    sleep 1
+done
+check eviction
+echo "Cache settled at ${size} KiB"
+
+podman exec "$name-proxy" sh -ec '
+    probe=/var/cache/scoreweave/sounds/.capacity-probe
+    trap "rm -f $probe" EXIT
+    if dd if=/dev/zero of="$probe" bs=1024 count=3072 2>/tmp/cache-capacity.log; then
+        exit 1
+    fi
+    grep -q "No space left on device" /tmp/cache-capacity.log
+'
+echo "The 2 MiB cache filesystem refused an over-limit write"

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+# Use the container runtime's DNS, even when nginx starts with no network.
+: > /tmp/scoreweave-resolver.conf
+if [ -r /etc/resolv.conf ]; then
+    awk '
+    $1 == "nameserver" && $2 ~ /^[0-9.]+$/ { servers = servers " " $2 }
+    $1 == "nameserver" && $2 ~ /^[0-9a-fA-F:]+$/ && $2 ~ /:/ { servers = servers " [" $2 "]" }
+    END { if (servers) print "resolver" servers ";" }
+    ' /etc/resolv.conf > /tmp/scoreweave-resolver.conf
+fi
+
+exec nginx "$@"
