@@ -1,10 +1,9 @@
 Learning editor dependencies
 
-Exact versions and tarball integrity hashes are recorded in package-lock.json.
-
-chord-voicings 0.0.1 identifies Felix Roos as the author and declares an ISC license in its package metadata.
-The published tarball and upstream repository provide that declaration without a separate license file.
-https://github.com/felixroos/chord-voicings/blob/main/package.json
+The ScoreWeave lockfile records the npm packages installed by ScoreWeave. The
+pinned Strudel lockfile records Tonal and other dependencies installed for the
+vendored music build.
+https://codeberg.org/uzu/strudel/src/commit/1686ff877c4090b93497c9cef9c0a639e2035bf7/pnpm-lock.yaml
 
 ---
 
@@ -86,7 +85,13 @@ THE SOFTWARE.
 
 ---
 
-@tonaljs/abc-notation, @tonaljs/array, @tonaljs/chord, @tonaljs/chord-detect, @tonaljs/chord-type, @tonaljs/collection, @tonaljs/core, @tonaljs/pitch-distance, @tonaljs/pitch-interval, @tonaljs/pitch-note, @tonaljs/duration-value, @tonaljs/interval, @tonaljs/key, @tonaljs/pitch, @tonaljs/midi, @tonaljs/mode, @tonaljs/note, @tonaljs/pcset, @tonaljs/range, @tonaljs/roman-numeral, @tonaljs/scale, @tonaljs/scale-type, @tonaljs/time-signature, @tonaljs/tonal
+@tonaljs/abc-notation, @tonaljs/array, @tonaljs/chord, @tonaljs/chord-detect, @tonaljs/chord-type, @tonaljs/collection, @tonaljs/core, @tonaljs/pitch-distance, @tonaljs/pitch-interval, @tonaljs/pitch-note, @tonaljs/duration-value, @tonaljs/interval, @tonaljs/key, @tonaljs/pitch, @tonaljs/midi, @tonaljs/mode, @tonaljs/note, @tonaljs/pcset, @tonaljs/progression, @tonaljs/range, @tonaljs/roman-numeral, @tonaljs/scale, @tonaljs/scale-type, @tonaljs/time-signature, @tonaljs/tonal
+
+The @tonaljs/progression 4.9.1 package declares MIT and names danigb@gmail.com
+as author. It has no separate LICENSE file. The text below is the Tonal MIT
+text from the same upstream revision.
+https://github.com/tonaljs/tonal/blob/04eb532e0148df59a8c852db51678e28c94f6f32/packages/progression/package.json
+https://github.com/tonaljs/tonal/blob/04eb532e0148df59a8c852db51678e28c94f6f32/packages/tonal/LICENSE
 
 The MIT License (MIT)
 
