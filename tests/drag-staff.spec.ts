@@ -16,6 +16,8 @@ test.beforeAll(async () => {
     configFile: false,
     publicDir: false,
     logLevel: 'error',
+    // The injected browser bundle has no Node process global.
+    define: { 'process.env.NODE_ENV': JSON.stringify('production') },
     build: {
       write: false,
       lib: {
