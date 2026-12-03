@@ -17,4 +17,10 @@ declare module '@strudel/webaudio' {
 
 declare module '@strudel/core' {
   export function getSoundIndex(index: number, numberOfSounds: number): number;
+  export function valueToMidi(value: object): number;
+  interface Pattern {
+    clip(value: number): Pattern;
+    release(value: number): Pattern;
+    piano(): Pattern;
+  }
 }
