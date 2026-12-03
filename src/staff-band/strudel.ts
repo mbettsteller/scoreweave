@@ -151,8 +151,8 @@ function metadataFields(source: string) {
   return Object.keys(metadata).length ? { metadata } : {};
 }
 
-const emptyLearningEvaluation = (source: string): LearningEvaluation => ({
-  ok: true, patterns: [], bands: [], punchCards: [], locations: [], visuals: [], sliders: [], cps: defaultCps,
+const emptyLearningEvaluation = (source: string, cps = defaultCps): LearningEvaluation => ({
+  ok: true, patterns: [], bands: [], punchCards: [], locations: [], visuals: [], sliders: [], cps,
   ...metadataFields(source),
 });
 
@@ -172,10 +172,21 @@ export function learningCodeNeedsAsync(source: string): boolean {
 }
 
 export function evaluateLearningCode(source: string, soundBindings?: LearningSoundBindings, clock?: LearningClock): LearningResult {
+  return evaluateLearningProgram(source, defaultCps, soundBindings, clock);
+}
+
+export function evaluateHelpPreview(source: string): LearningResult {
+  // Standalone help examples were authored at 112 BPM unless they set their own tempo.
+  return evaluateLearningProgram(source, 112 / 4 / 60);
+}
+
+function evaluateLearningProgram(
+  source: string, initialCps: number, soundBindings?: LearningSoundBindings, clock?: LearningClock,
+): LearningResult {
   const location: EvaluationLocation = { kind: 'syntax' };
   try {
-    const execution = prepareLearningExecution(source, soundBindings, location, clock);
-    return execution ? execution.finish(execution.run(false)) : emptyLearningEvaluation(source);
+    const execution = prepareLearningExecution(source, soundBindings, location, clock, initialCps);
+    return execution ? execution.finish(execution.run(false)) : emptyLearningEvaluation(source, initialCps);
   } catch (error) {
     return failedLearningEvaluation(error, location);
   }
@@ -192,7 +203,7 @@ export async function evaluateLearningCodeAsync(
 ): Promise<LearningResult> {
   const location: EvaluationLocation = { kind: 'syntax' };
   try {
-    const execution = prepareLearningExecution(source, soundBindings, location, clock, guard);
+    const execution = prepareLearningExecution(source, soundBindings, location, clock, defaultCps, guard);
     if (!execution) return emptyLearningEvaluation(source);
     if (execution.usesTidal) await prepareLearningTidal();
     if (guard?.isCurrent?.() === false) return emptyLearningEvaluation(source);
@@ -209,6 +220,7 @@ function prepareLearningExecution(
   soundBindings: LearningSoundBindings | undefined,
   location: EvaluationLocation,
   clock: LearningClock | undefined,
+  initialCps: number,
   guard?: LearningExecutionGuard,
 ) {
   if (!source.trim()) return;
@@ -216,7 +228,7 @@ function prepareLearningExecution(
   const parsed = parse(source, { ecmaVersion: 2022, locations: true, ranges: true, allowAwaitOutsideFunction: true });
   if (!parsed.body.length) return;
   const { body } = parsed;
-  const repl = createLearningRepl(() => clock?.getTime() ?? 0);
+  const repl = createLearningRepl(() => clock?.getTime() ?? 0, initialCps);
   let statementIndex: number | undefined;
   const widgetStatements = new Map<string, number>();
   const bindings: Record<string, unknown> = { ...repl.bindings, slider: pure };

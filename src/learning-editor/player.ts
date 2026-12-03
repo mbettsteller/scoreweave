@@ -2,7 +2,7 @@ import type { Hap } from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
 import { createOutputClock } from '../output-clock';
 import { queryLearningEvents } from '../staff-band/learning-query';
-import { evaluateLearningCode, type LearningEvaluation, type LearningLine } from '../staff-band/strudel';
+import { evaluateHelpPreview, type LearningEvaluation, type LearningLine } from '../staff-band/strudel';
 import { createEditorAudioGroup, type EditorSoundStatus } from './audio-output';
 import { prepareEditorSounds } from './sounds';
 import { createVisualAnalysis } from './visual-analysis';
@@ -298,7 +298,7 @@ export function createEditorPlayer(
   }
 
   async function preview(source: string) {
-    const result = evaluateLearningCode(source);
+    const result = evaluateHelpPreview(source);
     if (!result.ok || !result.patterns.length) return;
     const current = generation;
     const request = ++previewRequest;

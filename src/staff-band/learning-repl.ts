@@ -6,8 +6,8 @@ export type LearningPatternLine = { pattern: Pattern; line: number; statementInd
 export const defaultCps = 0.5;
 export const learningReplNames = ['setcpm', 'setCpm', 'setcps', 'setCps', 'cpm', 'hush', 'all', 'each', 'getTime'];
 
-export function createLearningRepl(getTime: () => number) {
-  let cps = defaultCps;
+export function createLearningRepl(getTime: () => number, initialCps: number) {
+  let cps = initialCps;
   let anonymous = 0;
   const labelled = new Map<string, LearningPatternLine>();
   const labelStatements = new Set<number>();

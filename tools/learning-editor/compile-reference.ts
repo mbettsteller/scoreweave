@@ -3,7 +3,7 @@ import { beginnerFunctions } from '../../src/learning-editor/beginner-help';
 import type { ReferenceEntry } from '../../src/learning-editor/reference-types';
 import { canPlayEditorSoundOffline, editorEventSound } from '../../src/learning-editor/sound-names';
 import { isLearningCallable, learningFunctionNames } from '../../src/staff-band/learning-expressions';
-import { evaluateLearningCode } from '../../src/staff-band/strudel';
+import { evaluateHelpPreview } from '../../src/staff-band/strudel';
 import { offlineExamples } from './offline-examples';
 
 type Doclet = {
@@ -31,7 +31,7 @@ function plainText(html: string) {
 function canPreview(source: string) {
   // Each reference example starts at the upstream default alignment.
   setDefaultJoin('in');
-  const result = evaluateLearningCode(source);
+  const result = evaluateHelpPreview(source);
   if (!result.ok || !result.patterns.length) return false;
   try {
     const end = Math.min(2, 5 * result.cps);
