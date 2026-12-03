@@ -200,6 +200,8 @@ export function setupInstrumentDemo() {
       });
       if (attempt.signal.aborted) return;
       showVoicePanel({ kind: 'draft', sound });
+      // The trim bar and effects push Use it below the fold on a phone.
+      useVoice.scrollIntoView({ block: 'nearest' });
       void audio.previewVoice(sound).catch(reportPlaybackError);
     } catch (error) {
       if (attempt.signal.aborted) return;

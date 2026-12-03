@@ -76,3 +76,17 @@ test.describe('German touch controls', () => {
     await hearPitch(330);
   });
 });
+
+test.describe('small phone screen', () => {
+  test.use({ viewport: { width: 360, height: 640 }, hasTouch: true });
+
+  test('brings Use it into view when the recording finishes', async ({ page }) => {
+    await installVoiceMicrophone(page);
+    await gotoInstrumentDemo(page);
+    const demo = page.getByRole('region', { name: 'Instrument demo' });
+    await demo.getByRole('button', { name: 'My voice', exact: true }).tap();
+    const useIt = demo.getByRole('button', { name: 'Use it' });
+    await expect(useIt).toBeVisible();
+    await expect(useIt).toBeInViewport({ ratio: 1 });
+  });
+});
