@@ -90,6 +90,24 @@ test('shows the Intro with Go and Skip on a first visit and sounds nothing befor
   expect(await seenFlag(page)).toBeNull();
 });
 
+test('keyboard Go moves focus to the Intro heading and Tab reaches Skip', async ({ page }) => {
+  await page.goto('/');
+  const heading = intro(page).getByRole('heading', { level: 1 });
+  const go = intro(page).getByRole('button', { name: 'Go', exact: true });
+  const skip = intro(page).getByRole('button', { name: 'Skip' });
+  await expect(go).toBeEnabled();
+  await expect(heading).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(go).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(go).toBeHidden();
+  await expect(heading).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(skip).toBeFocused();
+});
+
 test('types the melody and joins it on a measure', async ({ page }) => {
   test.setTimeout(75_000);
   await observeOutput(page);
@@ -184,6 +202,51 @@ test('Skip in the middle of the piece stops the sound at once', async ({ page })
   await page.getByRole('button', { name: 'Skip' }).click();
   await expectBackstageSilent(page);
   expect(await seenFlag(page)).toBe('1');
+});
+
+test('Skip during Join-in opens silent Backstage with focus and remembers the visit', async ({ page }) => {
+  await observeOutput(page);
+  await page.addInitScript(() => { window.__introStart = 'join-in'; });
+  await page.goto('/');
+  await intro(page).getByRole('button', { name: 'Go', exact: true }).click();
+  await expect(intro(page).getByText('Drag a note up or down.')).toBeVisible();
+  await expect.poll(() => outputPitch(page)).toBeGreaterThan(0);
+  await intro(page).getByRole('button', { name: 'Skip' }).click();
+  await expectBackstageSilent(page);
+  expect(await seenFlag(page)).toBe('1');
+});
+
+test('reloading during playback returns to a silent Intro without marking the visit', async ({ page }) => {
+  await observeOutput(page);
+  await page.goto('/');
+  await intro(page).getByRole('button', { name: 'Go', exact: true }).click();
+  await expect.poll(() => outputPitch(page), { timeout: 20_000 }).toBeGreaterThan(0);
+  expect(await seenFlag(page)).toBeNull();
+
+  await page.reload();
+  await expect(intro(page).getByRole('button', { name: 'Go', exact: true })).toBeEnabled();
+  expect(await codeText(page)).toBe('setcpm(112/4)');
+  await expectSilentOutput(page, 300);
+  expect(await seenFlag(page)).toBeNull();
+});
+
+test('restoring the page after pagehide resets Intro to the silent Go screen', async ({ page }) => {
+  await observeOutput(page);
+  await page.goto('/');
+  const go = intro(page).getByRole('button', { name: 'Go', exact: true });
+  await go.click();
+  await expect.poll(() => outputPitch(page), { timeout: 20_000 }).toBeGreaterThan(0);
+  expect(await codeText(page)).toBe(wholeCode);
+
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
+  await expectSilentOutput(page, 300);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(go).toBeEnabled();
+  await expect(intro(page).getByRole('heading', { level: 1 })).toBeFocused();
+  expect(await codeText(page)).toBe('setcpm(112/4)');
+  await expect(intro(page).getByRole('img', { name: 'Piano roll of the Intro' })).toBeHidden();
+  await expectSilentOutput(page, 300);
+  expect(await seenFlag(page)).toBeNull();
 });
 
 test('still works without device storage', async ({ page }) => {
@@ -317,7 +380,7 @@ test.describe('on a desktop', () => {
 });
 
 test('ignores an unknown starting section and starts at the melody', async ({ page }) => {
-  await page.addInitScript(() => { window.scoreweaveIntroStart = { section: 'nowhere' }; });
+  await page.addInitScript(() => { Reflect.set(window, '__introStart', 'nowhere'); });
   await page.goto('/');
   expect(await codeText(page)).toBe('setcpm(112/4)');
   await page.getByRole('button', { name: 'Skip' }).click();
