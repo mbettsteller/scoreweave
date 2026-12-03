@@ -3,7 +3,7 @@ import { fast, Pattern, reify, silence, stack, type Hap } from '@strudel/core';
 type Transform = (pattern: Pattern) => Pattern;
 export type LearningPatternLine = { pattern: Pattern; line: number; statementIndex?: number };
 
-export const defaultCps = 112 / 4 / 60;
+export const defaultCps = 0.5;
 export const learningReplNames = ['setcpm', 'setCpm', 'setcps', 'setCps', 'cpm', 'hush', 'all', 'each', 'getTime'];
 
 export function createLearningRepl(getTime: () => number) {

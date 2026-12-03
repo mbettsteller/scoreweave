@@ -50,6 +50,8 @@ function scheduleEvents(
   revision: Revision, from: number, to: number, canStartLate: () => boolean,
 ) {
   const result = revision.audition ?? revision.result;
+  // The pinned website biases filter envelopes for programs marked @version 1.0.
+  const filterAnchor = result.metadata?.version === '1.0' ? 0.5 : undefined;
   try {
     const start = cycleAt(revision, from);
     const end = cycleAt(revision, to);
@@ -64,7 +66,7 @@ function scheduleEvents(
       const when = timeAt(revision, onset);
       if (when < from - cycleTolerance || when >= to - cycleTolerance) continue;
       const duration = (Number(hap.whole.end) - onset) / result.cps;
-      output(line, when)?.trigger(hap, when, duration, result.cps, line.line, canStartLate);
+      output(line, when)?.trigger(hap, when, duration, result.cps, line.line, canStartLate, filterAnchor);
     }
   } catch {
     // A time-varying pattern can fail beyond the initial evaluation window.

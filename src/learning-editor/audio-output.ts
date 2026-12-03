@@ -44,6 +44,7 @@ export function createEditorAudioGroup(
 
   function trigger(
     hap: Hap, when: number, duration: number, cps: number, line: number, canStartLate: () => boolean,
+    filterAnchor?: number,
   ) {
     if (typeof hap.value !== 'object' || hap.value === null || !hap.whole) return;
     const cycle = Number(hap.whole.begin);
@@ -64,7 +65,7 @@ export function createEditorAudioGroup(
       const nativeBank = typeof value.bank === 'string' && sound === requested;
       const event = voices.track({
         ...value, s: nativeBank ? value.s : sound, bank: nativeBank ? value.bank : undefined,
-        orbit, duckorbit, cut, ir: editorImpulseResponse(value.ir, teaching),
+        orbit, duckorbit, cut, ir: editorImpulseResponse(value.ir, teaching), fanchor: value.fanchor ?? filterAnchor,
         source: undefined, bus: undefined, workletSrc: undefined, FX: [],
       });
       void superdough(event, time, duration, cps, cycle).catch(() => {

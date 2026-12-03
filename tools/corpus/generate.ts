@@ -89,6 +89,13 @@ function tuneCycles(checkout: string): Record<string, number> {
   return JSON.parse(table.replace(/^(\s*)(\w+):/gm, '$1"$2":').replace(/,\s*\}$/, '\n}'));
 }
 
+export function parseCorpusSnapshot(snapshot: string): unknown {
+  // Vitest's array display escapes quotes but preserves the event's backslashes.
+  // Escape them for JSON so parsing the display does not decode event text again.
+  const json = snapshot.trim().replace(/\\(?!")/g, '\\\\').replace(/,\s*\]$/, '\n]');
+  return JSON.parse(json);
+}
+
 function collectSuite(
   checkout: string,
   report: UpstreamReport,
@@ -110,7 +117,7 @@ function collectSuite(
     inputs.delete(title);
     const { source, cycles } = candidates[0];
     // These upstream snapshots are arrays of compact Hap.show(true) strings with a trailing comma.
-    const events = JSON.parse(snapshots[key].trim().replace(/,\s*\]$/, '\n]'));
+    const events = parseCorpusSnapshot(snapshots[key]);
     if (!Array.isArray(events) || !events.every(event => typeof event === 'string')) {
       throw new Error(`Expected an array of event strings for ${key}.`);
     }

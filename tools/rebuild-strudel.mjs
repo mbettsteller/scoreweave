@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { excludedStrudelNames } from './strudel-excluded-names.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const vendor = join(root, 'vendor/strudel');
@@ -43,7 +44,7 @@ function replace(file, before, after = '') {
 try {
   const archive = execFileSync('git', [
     '-C', upstream, 'archive', revision, 'LICENSE', 'package.json',
-    'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'packages',
+    'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'packages', 'website/src/metadata_parser.js',
   ], { maxBuffer: 256 * 1024 * 1024 });
   execFileSync('tar', ['-xf', '-'], { cwd: scratch, input: archive });
   const filter = [...Object.values(packages), 'vite-plugin-bundle-audioworklet'].flatMap(name => ['--filter', `${name}...`]);
@@ -183,6 +184,17 @@ const compileKabel = code => graph.evaluate(code, { ...graph, ...units }).compil
       { name, version, license, author, repository, type: 'module', main: './index.mjs' }, null, 2) + '\n');
   }
   cpSync(join(scratch, 'LICENSE'), join(staged, 'LICENSE'));
+  cpSync(join(scratch, 'website/src/metadata_parser.js'), join(staged, 'metadata-parser.mjs'));
+  writeFileSync(join(staged, 'metadata-parser.d.mts'), [
+    'export interface PatternMetadata {',
+    '  readonly title?: string;',
+    '  readonly version?: string;',
+    '  readonly [tag: string]: string | readonly string[] | undefined;',
+    '}',
+    'export function getMetadata(source: string): PatternMetadata;',
+    '',
+  ].join('\n'));
+  writeFileSync(join(staged, 'excluded-names.json'), JSON.stringify(excludedStrudelNames(scratch), null, 2) + '\n');
   if (process.argv.includes('--check')) {
     const files = directory => readdirSync(directory, { recursive: true, withFileTypes: true })
       .filter(entry => entry.isFile() && !['COMMIT', 'README.md'].includes(entry.name))

@@ -5,6 +5,7 @@ import {
 import { h, m, mini, minify } from '@strudel/mini';
 import { getWidgetID, registerWidgetType, transpiler } from '@strudel/transpiler';
 import { parse } from 'acorn';
+import { getMetadata, type PatternMetadata } from '../../vendor/strudel/metadata-parser.mjs';
 import { collectLearningSliders, type LiveSlider } from '../learning-editor/slider-sources';
 import { collectLearningVisuals, type VisualSource } from '../learning-editor/visual-sources';
 import { runLearningExpressions, transpileLearningExpressions, type LearningPatternMethods } from './learning-expressions';
@@ -121,6 +122,7 @@ export type LearningEvaluation = {
   sliders: LiveSlider[];
   cps: number;
   warnings?: LearningError[];
+  metadata?: PatternMetadata;
 };
 export type LearningError = {
   line?: number;
@@ -144,8 +146,15 @@ class UnknownLearningName extends Error {
 }
 
 const longestLearningSource = 32_000;
-const emptyLearningEvaluation = (): LearningEvaluation =>
-  ({ ok: true, patterns: [], bands: [], punchCards: [], locations: [], visuals: [], sliders: [], cps: defaultCps });
+function metadataFields(source: string) {
+  const metadata = getMetadata(source);
+  return Object.keys(metadata).length ? { metadata } : {};
+}
+
+const emptyLearningEvaluation = (source: string): LearningEvaluation => ({
+  ok: true, patterns: [], bands: [], punchCards: [], locations: [], visuals: [], sliders: [], cps: defaultCps,
+  ...metadataFields(source),
+});
 
 export function learningCodeNeedsAsync(source: string): boolean {
   if (source.length > longestLearningSource || !source.trim()) return false;
@@ -161,7 +170,7 @@ export function evaluateLearningCode(source: string, soundBindings?: LearningSou
   const location: EvaluationLocation = { kind: 'syntax' };
   try {
     const execution = prepareLearningExecution(source, soundBindings, location, clock);
-    return execution ? execution.finish(execution.run(false)) : emptyLearningEvaluation();
+    return execution ? execution.finish(execution.run(false)) : emptyLearningEvaluation(source);
   } catch (error) {
     return failedLearningEvaluation(error, location);
   }
@@ -173,7 +182,7 @@ export async function evaluateLearningCodeAsync(
   const location: EvaluationLocation = { kind: 'syntax' };
   try {
     const execution = prepareLearningExecution(source, soundBindings, location, clock);
-    return execution ? execution.finish(await execution.run(true)) : emptyLearningEvaluation();
+    return execution ? execution.finish(await execution.run(true)) : emptyLearningEvaluation(source);
   } catch (error) {
     return failedLearningEvaluation(error, location);
   }
@@ -200,9 +209,10 @@ function prepareLearningExecution(
     const name = `d${id}`;
     bindings[name] = (pattern: Pattern) => repl.label(pattern, name, location.line ?? 1, statementIndex);
   }
-  const { error, unsupported } = analyzeLearningNames(parsed, source, { ...learningScope(), ...bindings });
+  const compiled = transpileLearningExpressions(source);
+  const { error, unsupported } = analyzeLearningNames(parsed, source, { ...learningScope(), ...bindings }, compiled.retainedNames);
   if (error) throw new UnknownLearningName(error);
-  const program = transpileLearningExpressions(source, new Set(unsupported.keys()));
+  const program = unsupported.size ? transpileLearningExpressions(source, new Set(unsupported.keys())) : compiled;
   const { sliderWithID, sliders } = collectLearningSliders(program.widgets ?? []);
   const visual = collectLearningVisuals(program.widgets ?? [], id => {
     if (statementIndex !== undefined) widgetStatements.set(id, statementIndex);
@@ -264,6 +274,7 @@ function prepareLearningExecution(
     const inline = bands.flatMap(band => band.kind === 'inline' ? visibleWidget(band) : []);
     return {
       ok: true, patterns, bands: inline,
+      ...metadataFields(source),
       punchCards: punchCards.flatMap(visibleWidget),
       visuals: [...visual.visuals.values()].flatMap(visibleWidget), sliders: [...sliders.values()],
       locations: program.miniLocations ?? [], cps,

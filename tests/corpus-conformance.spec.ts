@@ -1,3 +1,4 @@
+import { parseCorpusSnapshot } from '../tools/corpus/generate';
 import { installCorpusAudio } from '../tools/corpus/audio-fixture';
 import { expect, test } from '@playwright/test';
 import { compareCorpus, expectedCounts, loadLearningRuntime, upstreamClone } from '../tools/corpus/verify';
@@ -28,4 +29,31 @@ s('sax').cps(1 / duration)
   } finally {
     restore();
   }
+});
+
+test('keeps multiline Kabelsalat source intact through evaluation and snapshot decoding', async () => {
+  const { core, evaluate } = await loadLearningRuntime();
+  const { transpiler } = await import('@strudel/transpiler');
+  const source = [
+    "note('c4').K(() => {",
+    '  const f = n(sFreq)',
+    '  saw(f).out()',
+    '})',
+  ].join('\n');
+
+  const upstream: import('@strudel/core').Pattern = Function('note', transpiler(source).output)(core.note);
+  const event = upstream.queryArc(0, 1)[0];
+  const result = evaluate(source);
+  if (!result.ok) throw new Error(result.error.raw);
+  const expectedValue = event.value as { workletSrc: string };
+  expect(expectedValue.workletSrc).toContain('\n');
+  expect(result.patterns[0].pattern.queryArc(0, 1)[0].value).toMatchObject({ workletSrc: expectedValue.workletSrc });
+
+  // Vitest's snapshot text after loading its JavaScript template literal.
+  const snapshot = [
+    '[',
+    '  "[ 0/1 → 1/1 | note:c4 workletSrc:(() => {\\n    const f = n(sFreq);\\n    saw(f).out()\\n})() workletInputs:[null] ]",',
+    ']',
+  ].join('\n');
+  expect(parseCorpusSnapshot(snapshot)).toEqual([(event as typeof event & { show(compact: boolean): string }).show(true)]);
 });

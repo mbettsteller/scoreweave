@@ -17,6 +17,11 @@ $: cpm(120, s("hh"))`);
   }
 });
 
+test('starts tempo-less code at the pinned website tempo', () => {
+  expect(evaluate('s("bd")').cps).toBe(0.5);
+  expect(evaluate('').cps).toBe(0.5);
+});
+
 test('uses the pinned label counter, muting, solo and per-line id controls', () => {
   const result = evaluate(`const labelSound = new Pattern(state => pure({ s: state.controls.id }).query(state))
 $: labelSound
@@ -135,5 +140,21 @@ $: ((kb) => kb('bd'))(s)`;
     [1, 'external', 'midikeys', 'midikeys'],
     [2, 'external', 'midikeys', 'kb'],
     [3, 'external', 'midikeys', 'keyPattern'],
+  ]);
+});
+
+test('reports names from the JavaScript that survives the pinned transpiler', () => {
+  const result = evaluate('note(`c4${ignoredInMini}`).s("sine")');
+  expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value)).toEqual([{ note: 'c4', s: 'sine' }]);
+});
+
+test('recognizes unavailable exports and Pattern methods from pinned integration packages', () => {
+  const result = evaluate(`defaultmidimap({})
+$: note("c4").robot(1)
+const x = accelerationX
+$: s("bd")`);
+  expect(result.patterns.map(({ line }) => line)).toEqual([4]);
+  expect(result.warnings?.map(({ line, functionName, kind }) => [line, functionName, kind])).toEqual([
+    [1, 'defaultmidimap', 'external'], [2, 'robot', 'external'], [3, 'accelerationX', 'external'],
   ]);
 });
