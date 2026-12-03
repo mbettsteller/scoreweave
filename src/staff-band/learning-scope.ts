@@ -10,9 +10,13 @@ import * as tidal from '@strudel/tidal';
 import * as mondo from '@strudel/mondo';
 import * as dough from '@strudel/dough';
 import '@strudel/kabelsalat';
+import { getEditorSampleDuration } from '../learning-editor/website-sounds';
 
 // The vendor entry points omit the REPL, its clocks and hardware integrations.
-const modules = { ...core, ...draw, ...edo, ...tonal, ...mini, ...xen, ...webaudio, ...soundfonts, ...tidal, ...mondo, ...dough };
+const modules = {
+  ...core, ...draw, ...edo, ...tonal, ...mini, ...xen, ...webaudio, ...soundfonts, ...tidal, ...mondo, ...dough,
+  getDuration: getEditorSampleDuration, getDur: getEditorSampleDuration,
+};
 
 // Tree-sitter initializes its WASM before the editor needs to run a Tidal expression.
 export const learningScopeReady = typeof window === 'undefined'
