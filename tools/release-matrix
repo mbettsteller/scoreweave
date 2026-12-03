@@ -44,6 +44,7 @@ check_sinks() {
     fi
     printf 'Expected sink %s (scoreweave_tests).\n' "$silent_sink" > "$evidence/$label-audio.log"
     pactl list sink-inputs | awk -v sink="$silent_sink" '
+        /^Sink Input #/ || /^[[:space:]]*application\.(name|process\.id) = / { print }
         /^[[:space:]]*Sink: / { print; if ($2 != sink) wrong = 1 }
         END { if (NR == 0) print "No active sink inputs."; exit wrong }
     ' | tee -a "$evidence/$label-audio.log"
@@ -61,7 +62,7 @@ run_browser() {
     return "$status"
 }
 
-run_browser matrix-test-list npm test -- --browser=all --list
+"$wrapper" timeout --kill-after=5s 45s npm test -- --browser=all --list 2>&1 | tee "$evidence/matrix-test-list.log"
 browsers=(chromium firefox webkit)
 for browser in "${browsers[@]}"; do
     for device in 'German phone' 'English desktop'; do
