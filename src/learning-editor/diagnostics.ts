@@ -8,7 +8,8 @@ export type EditorDiagnostic = {
   end?: number;
   severity: 'error' | 'warning';
   key: 'missingQuote' | 'missingBracket' | 'extraBracket' | 'missingDot' | 'miniCharacter'
-    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'generic';
+    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound'
+    | 'shortLink' | 'invalidLink' | 'generic';
   detail?: string;
   suggestion?: string;
   raw?: string;

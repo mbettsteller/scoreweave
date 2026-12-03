@@ -10,6 +10,7 @@ import { explainLearningError, explainSoundWarnings, type EditorDiagnostic } fro
 import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-strip';
 import { createCodeEditor, type CodeLocations } from './editor';
 import { codeHelp } from './help-card';
+import { strudelLinkPaste } from './link-paste';
 import { createEditorPlayer } from './player';
 import { checkMissionPath, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
 import { missionSolution } from './mission-solution';
@@ -277,6 +278,11 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
         evaluate(code);
       }, 280);
     }, showSymbols, available => { undo.disabled = !available; }, [
+      strudelLinkPaste({
+        startCode,
+        confirmReplacement: () => window.confirm(labels.replaceLinkCode),
+        showProblem: key => showDiagnostics([{ key, severity: 'warning' }]),
+      }),
       codeAutocomplete({ language, label: labels.completions, play: copy.instrumentDemo.play, preview }),
       codeHelp({ language, ...labels.help, play: copy.instrumentDemo.play, preview }),
       blocks.extensions,
