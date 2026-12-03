@@ -1,11 +1,9 @@
 import { stack, type Pattern } from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
-import { EditorState } from '@codemirror/state';
-import { EditorView } from '@codemirror/view';
 import type { en } from '../locales/en';
 import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
-import { createCodeEditor, type CodeLocations } from '../learning-editor/editor';
+import { createReadOnlyCodeEditor, type CodeLocations } from '../learning-editor/editor';
 import { createEditorPlayer } from '../learning-editor/player';
 import { drawPunchCard } from '../learning-editor/punch-card';
 import { prepareEditorSounds } from '../learning-editor/sounds';
@@ -42,7 +40,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
   skip.textContent = labels.skip;
   frame.setAttribute('aria-label', labels.source);
 
-  let editor: ReturnType<typeof createCodeEditor> | undefined;
+  let editor: ReturnType<typeof createReadOnlyCodeEditor> | undefined;
   let bandView: { element: HTMLElement; view: InlineView } | undefined;
   let punchView: InlineView | undefined;
   let visible: LearningEvaluation | undefined;
@@ -149,7 +147,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
     return matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  function begin() {
+  function begin(autoStart: boolean) {
     if (editor) teardown();
     stopClock();
     status.textContent = '';
@@ -162,20 +160,23 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
     bandView = punchView = undefined;
     const requested = window.scoreweaveIntroStart?.section;
     origin = (requested === undefined ? undefined : sectionStart(requested)) ?? 0;
-    editor = createCodeEditor(frame, introTempo, labels.source, () => {}, () => {}, () => {}, [
-      EditorState.readOnly.of(true),
-      EditorView.editable.of(false),
-    ]);
+    editor = createReadOnlyCodeEditor(frame, introTempo, labels.source);
     const opening = evaluateLearningCode(introTempo);
     if (opening.ok) player.replace(opening);
     advance(introState(origin));
-    go.hidden = false;
+    // Intro again starts at once, so Go never shows.
+    go.hidden = autoStart;
     go.disabled = true;
     const opened = ++session;
-    void prepareEditorSounds().catch(() => {
-      if (opened === session) status.textContent = copy.instrumentDemo.audioError;
-    }).finally(() => {
-      if (opened === session) go.disabled = false;
+    prepareEditorSounds().then(() => {
+      if (opened !== session) return undefined;
+      go.disabled = false;
+      return autoStart ? start(opened) : undefined;
+    }, () => {
+      if (opened !== session) return;
+      status.textContent = copy.instrumentDemo.audioError;
+      go.hidden = false;
+      go.disabled = false;
     });
   }
 
@@ -224,19 +225,14 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
 
   go.addEventListener('click', () => { void start(); });
   skip.addEventListener('click', end);
-  window.addEventListener('pagehide', () => { if (!view.hidden) player.stop(); });
+  window.addEventListener('pagehide', () => { if (!view.hidden) { stopClock(); player.stop(); } });
 
   function open(options: { autoStart?: boolean } = {}) {
     // The tap that opens the Intro again already allows sound.
     if (options.autoStart) void getAudioContext().resume().catch(() => { /* Go reports audio errors. */ });
-    begin();
+    begin(options.autoStart === true);
     heading.focus();
-    if (options.autoStart) {
-      const opened = session;
-      void prepareEditorSounds().then(() => opened === session ? start(opened) : undefined)
-        .catch(() => { /* begin reports audio errors. */ });
-    }
   }
 
-  return { open, close: teardown };
+  return { open };
 }

@@ -28,16 +28,15 @@ export const introSections: readonly IntroSection[] = [
   },
 ];
 
-type Timed = IntroSection & { start: number; typed: number; joins: number; end: number };
+type Timed = IntroSection & { start: number; typed: number; end: number };
 
 const timeline: readonly Timed[] = introSections.reduce<Timed[]>((placed, section) => {
   const start = placed.at(-1)?.end ?? 0;
   const typed = start + section.typingMeasures;
-  // A complete line joins the music on the next measure boundary.
-  return [...placed, { ...section, start, typed, joins: Math.floor(typed) + 1, end: typed + section.holdMeasures }];
+  return [...placed, { ...section, start, typed, end: typed + section.holdMeasures }];
 }, []);
 
-export const introLength = timeline.at(-1)?.end ?? 0;
+const introLength = timeline.at(-1)?.end ?? 0;
 
 export function sectionStart(id: string) {
   return timeline.find(section => section.id === id)?.start;
@@ -76,17 +75,4 @@ export function introState(position: number, options: { instant?: boolean } = {}
     if (position < section.end) current = { section: section.id, label: section.label, typed, total: text.length };
   }
   return { measure: Math.floor(position), code, playable, complete, current, finished: position >= introLength };
-}
-
-export type BoundaryAction =
-  | { action: 'join'; measure: number; section: IntroSectionId }
-  | { action: 'end'; measure: number };
-
-// What happens on the next measure boundary after this position.
-export function nextBoundary(position: number): BoundaryAction | undefined {
-  const actions: BoundaryAction[] = [
-    ...timeline.map(section => ({ action: 'join' as const, measure: section.joins, section: section.id })),
-    { action: 'end', measure: Math.ceil(introLength) },
-  ];
-  return actions.find(({ measure }) => measure > position);
 }

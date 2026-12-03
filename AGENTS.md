@@ -33,3 +33,7 @@ Inspect git status and existing changes before editing. No destructive git comma
 ## Agent skills
 
 Use the local Markdown tracker described in `docs/agents/issue-tracker.md` and the standard roles in `docs/agents/triage-labels.md`. Read `docs/agents/domain.md` for glossary and decision conventions. When present, resume first-milestone planning at `.scratch/first-milestone/map.md`.
+
+## Silent host tests
+
+Every host Playwright test, probe, capture and preview-driven browser run goes through `/home/markus/projects/tech/scoreweave/.scratch/first-milestone/silent-host-browser` (it is gitignored, so use that absolute path from any worktree): `silent-host-browser npx playwright test ...`. It sets `PULSE_SINK=scoreweave_tests` and silences speech. Never run a browser without it. Real sound only after asking Markus. Verify with `pactl list sink-inputs`: every input must sit on sink `scoreweave_tests`.
