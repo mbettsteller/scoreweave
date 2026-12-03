@@ -6,6 +6,7 @@ import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/str
 import { drawStaffBand } from '../staff-band/view';
 import { codeAutocomplete } from './autocomplete';
 import { setupBlocks } from './blocks';
+import { clearInterruptedEvaluation, guardEvaluation, interruptedEvaluation } from './crash-guard';
 import { explainLearningError, explainSoundWarnings, type EditorDiagnostic } from './diagnostics';
 import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-strip';
 import { createCodeEditor, type CodeLocations } from './editor';
@@ -60,6 +61,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   let lastWorkingSource = startCode;
   let visible: LearningEvaluation | undefined;
   let pending: number | undefined;
+  let recoveryPending = false;
   let playing = false;
   let transportRequest = 0;
   const player = createEditorPlayer(output => {
@@ -100,7 +102,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
 
   function skipMission() {
     const mission = active;
-    if (!mission || !editor || !opening.ok || !openingScore) return;
+    if (recoveryPending || !mission || !editor || !opening.ok || !openingScore) return;
     flushEvaluation();
     if (active !== mission) return;
 
@@ -111,12 +113,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       : ChangeSet.of(missionSolution(mission, doc, result, score, progress.hatGoal), doc.length);
     if (changes) {
       const proposed = changes.apply(doc).toString();
-      if (!evaluateLearningCode(proposed, undefined, player).ok) {
+      if (!guardEvaluation(() => evaluateLearningCode(proposed, undefined, player)).ok) {
         const workingDoc = Text.of(lastWorkingSource.split('\n'));
         const workingResult = latest ?? opening;
         const example = missionSolution(mission, workingDoc, workingResult, missionScore(workingResult), progress.hatGoal);
         const recovered = ChangeSet.of(example, workingDoc.length).apply(workingDoc).toString();
-        if (!evaluateLearningCode(recovered, undefined, player).ok) return;
+        if (!guardEvaluation(() => evaluateLearningCode(recovered, undefined, player)).ok) return;
         changes = ChangeSet.of({ from: 0, to: doc.length, insert: recovered }, doc.length);
       }
       let selection: { anchor: number; head: number } | undefined;
@@ -195,6 +197,11 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   }
 
   function evaluate(source: string) {
+    if (recoveryPending) return;
+    guardEvaluation(() => applyEvaluation(source));
+  }
+
+  function applyEvaluation(source: string) {
     if (!editor) return;
     const evaluation = evaluateLearningCode(source, undefined, player);
     if (!evaluation.ok) {
@@ -264,6 +271,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     document.title = `${labels.heading} · ScoreWeave`;
     void player.enableMissionFeedback().catch(() => { /* Sound remains optional. */ });
     const source = loadEditorCode();
+    recoveryPending = interruptedEvaluation();
     progress = loadMissionProgress();
     announced = progress.done.length;
     active = nextMission(progress.done);
@@ -272,6 +280,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     undo.disabled = true;
     editor = createCodeEditor(frame, source, labels.source, code => {
       saveEditorCode(code);
+      if (recoveryPending) return;
       window.clearTimeout(pending);
       pending = window.setTimeout(() => {
         pending = undefined;
@@ -281,7 +290,10 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       strudelLinkPaste({
         startCode,
         confirmReplacement: () => window.confirm(labels.replaceLinkCode),
-        showProblem: key => showDiagnostics([{ key, severity: 'warning' }]),
+        showProblem: key => {
+          if (recoveryPending) status.textContent = labels.diagnostics[key]();
+          else showDiagnostics([{ key, severity: 'warning' }]);
+        },
       }),
       codeAutocomplete({ language, label: labels.completions, play: copy.instrumentDemo.play, preview }),
       codeHelp({ language, ...labels.help, play: copy.instrumentDemo.play, preview }),
@@ -289,7 +301,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       sliders.extensions,
     ]);
     blocks.attach(editor.view);
-    evaluate(source);
+    if (recoveryPending) showDiagnostics([{ key: 'interruptedCode', severity: 'warning' }]);
+    else evaluate(source);
     status.textContent = '';
     const openedEditor = editor;
     play.disabled = true;
@@ -320,6 +333,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   function reset() {
     closeEditor();
     clearEditorProgress();
+    clearInterruptedEvaluation();
     open();
   }
 
@@ -370,7 +384,10 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       stop();
       return;
     }
-    flushEvaluation();
+    if (recoveryPending && editor) {
+      recoveryPending = false;
+      evaluate(editor.view.state.doc.toString());
+    } else flushEvaluation();
     const request = ++transportRequest;
     status.textContent = '';
     playing = true;

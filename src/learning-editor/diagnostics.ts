@@ -9,7 +9,7 @@ export type EditorDiagnostic = {
   severity: 'error' | 'warning';
   key: 'missingQuote' | 'missingBracket' | 'extraBracket' | 'missingDot' | 'miniCharacter'
     | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound'
-    | 'shortLink' | 'invalidLink' | 'generic';
+    | 'shortLink' | 'invalidLink' | 'interruptedCode' | 'generic';
   detail?: string;
   suggestion?: string;
   raw?: string;
