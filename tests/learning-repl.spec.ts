@@ -142,3 +142,14 @@ test('reports names from the JavaScript that survives the pinned transpiler', ()
   const result = evaluate('note(`c4${ignoredInMini}`).s("sine")');
   expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value)).toEqual([{ note: 'c4', s: 'sine' }]);
 });
+
+test('recognizes unavailable exports and Pattern methods from pinned integration packages', () => {
+  const result = evaluate(`defaultmidimap({})
+$: note("c4").robot(1)
+const x = accelerationX
+$: s("bd")`);
+  expect(result.patterns.map(({ line }) => line)).toEqual([4]);
+  expect(result.warnings?.map(({ line, functionName, kind }) => [line, functionName, kind])).toEqual([
+    [1, 'defaultmidimap', 'external'], [2, 'robot', 'external'], [3, 'accelerationX', 'external'],
+  ]);
+});

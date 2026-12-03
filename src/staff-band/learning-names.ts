@@ -1,15 +1,11 @@
 import { isControlName, Pattern } from '@strudel/core';
 import type { AnyNode, Program } from 'acorn';
 import { analyze, type Reference } from 'eslint-scope';
+import excludedNames from '../../vendor/strudel/excluded-names.json' with { type: 'json' };
 import { isLearningNode, isLearningPatternProperty, propertyName, walkLearningNodes } from './learning-expressions';
 import type { LearningError } from './strudel';
 
-const external = new Set([
-  'midi', 'midin', 'midikeys', 'midimaps', 'enableWebMidi', 'WebMidi',
-  'osc', 'oscOutput', 'superdirt', 'superdirtOutput', 'serial', 'getWriter', 'mqtt',
-  'websocket', 'gamepad', 'getGamepadStates', 'clearGamepadStates', 'motion', 'enableMotion',
-  'hydra', 'initHydra', 'clearHydra', 'csound', 'csoundm', 'loadCSound', 'loadCsound', 'loadcsound', 'loadOrc',
-]);
+const external = new Set(excludedNames);
 const patternFactories = new Set([
   'note', 'freq', 'n', 's', 'sound', 'stack', 'cat', 'slowcat', 'seq', 'sequence',
   'fastcat', 'mini', 'pure', 'h', 'm', 'tidal', 'mondo', 'reify', 'cpm',

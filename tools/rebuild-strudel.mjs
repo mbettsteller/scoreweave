@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { excludedStrudelNames } from './strudel-excluded-names.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const vendor = join(root, 'vendor/strudel');
@@ -159,6 +160,7 @@ const compileKabel = code => graph.evaluate(code, { ...graph, ...units }).compil
       { name, version, license, author, repository, type: 'module', main: './index.mjs' }, null, 2) + '\n');
   }
   cpSync(join(scratch, 'LICENSE'), join(staged, 'LICENSE'));
+  writeFileSync(join(staged, 'excluded-names.json'), JSON.stringify(excludedStrudelNames(scratch), null, 2) + '\n');
   if (process.argv.includes('--check')) {
     const files = directory => readdirSync(directory, { recursive: true, withFileTypes: true })
       .filter(entry => entry.isFile() && !['COMMIT', 'README.md'].includes(entry.name))
