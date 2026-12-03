@@ -4,32 +4,54 @@ import {
   div, early, echo, euclid, euclidRot, every, fast, fastcat, fit, freq, hurry, inside, irand,
   isControlName, iter, iterBack, jux, juxBy, late, mask, mod, mul, n, never, note, off, often,
   outside, pace, palindrome, Pattern, perlin, pick, ply, pow, pure, rand, range, range2, rarely,
-  repeatCycles, rev, s, saw, scramble, seed, segment, seq, sequence, shuffle, silence, sine, slow,
+  repeatCycles, rev, ribbon, s, saw, scramble, seed, segment, seq, sequence, shuffle, silence, sine, slow,
   slowcat, sometimes, sometimesBy, sound, square, stack, struct, sub, superimpose, swing,
   timeCat, tri, undegrade, undegradeBy, when, within, zoom, always,
 } from '@strudel/core';
 import * as tonal from '@strudel/tonal';
 import { h, m, mini, minify } from '@strudel/mini';
 import { checkedDensity, checkedFactor, miniEventEstimate, patternedFactor } from './learning-density';
+import { registeredAliasGroups } from './learning-registered-aliases';
 
 const patternBindings = {
   add, arp, arrange, beat, cat, choose, chooseCycles, chord, chunk, compress, degrade, degradeBy,
   div, early, echo, euclid, euclidRot, every, fast, fastcat, fit, freq, hurry, inside, irand,
   iter, iterBack, jux, juxBy, late, mask, mod, mul, n, never, note, off, often, outside, pace,
-  palindrome, perlin, pick, ply, pow, pure, rand, range, range2, rarely, repeatCycles, rev, s, saw,
+  palindrome, perlin, pick, ply, pow, pure, rand, range, range2, rarely, repeatCycles, rev, ribbon, s, saw,
   scramble, seed, segment, seq, sequence, shuffle, silence, sine, slow, slowcat, sometimes,
   sometimesBy, sound, square, stack, struct, sub, superimpose, swing, timeCat, tri, undegrade,
   undegradeBy, when, within, zoom, always,
 };
+const patternAliases = new Map<string, keyof typeof patternBindings>();
+for (const group of registeredAliasGroups) {
+  const canonical = group.find((name): name is keyof typeof patternBindings => Object.hasOwn(patternBindings, name));
+  if (!canonical) continue;
+  for (const name of group) {
+    if (!Object.hasOwn(patternBindings, name)) patternAliases.set(name, canonical);
+  }
+}
+const aliasBindings = Array.from(patternAliases, ([name, canonical]) => [name, patternBindings[canonical]] as const);
+
+function patternMethod(name: string) {
+  return Object.getOwnPropertyDescriptor(Pattern.prototype, name);
+}
+
+// Core installs each operator as a getter alongside its unpatterned _method.
+const operatorNames = new Set(Object.getOwnPropertyNames(Pattern.prototype).filter(name =>
+  typeof patternMethod(name)?.get === 'function' && typeof patternMethod(`_${name}`)?.value === 'function'));
+const hasPatternMethod = (name: string) => operatorNames.has(name) || typeof patternMethod(name)?.value === 'function';
 const isControl = (name: string) => isControlName(name) && name !== 'source' && name !== 'src';
 const safeControls = Object.entries(controls).filter(([name]) => isControl(name));
 const safeTonal = { scale: tonal.scale, transpose: tonal.transpose, trans: tonal.trans,
   scaleTranspose: tonal.scaleTranspose, scaleTrans: tonal.scaleTrans, strans: tonal.strans,
   rootNotes: tonal.rootNotes, voicing: tonal.voicing, voicings: tonal.voicings };
-const methodNames = new Set([...Object.keys(patternBindings), ...Object.keys(safeTonal), 'layer', 'p', 'staff', '_staff', '_pianoroll']);
+const methodNames = new Set([
+  ...Object.keys(patternBindings), ...patternAliases.keys(), ...operatorNames, ...Object.keys(safeTonal),
+  'layer', 'p', 'staff', '_staff', '_pianoroll',
+]);
 const expansionArgs = new Map<string, number[]>([
   ['fast', [0]], ['slow', [0]], ['hurry', [0]], ['ply', [0]], ['segment', [0]], ['echo', [0]],
-  ['iter', [0]], ['iterBack', [0]], ['repeatCycles', [0]], ['pace', [0]], ['chunk', [0]], ['swing', [0]],
+  ['iter', [0]], ['iterBack', [0]], ['repeatCycles', [0]], ['pace', [0]], ['chunk', [0]], ['swing', [0]], ['ribbon', [1]],
   ['euclid', [0, 1]], ['euclidRot', [0, 1, 2]], ['inside', [0]], ['outside', [0]], ['every', [0]],
 ]);
 const functionNames = new Map<unknown, string>(Object.entries(patternBindings).map(([name, value]) => [value, name]));
@@ -38,17 +60,15 @@ const alternateCallbacks = new Set(['always', 'every', 'when', 'chunk', 'inside'
 
 const methodCandidates = [...new Set([...safeControls.map(([name]) => name), ...methodNames])]
   .filter(name => name !== 'p');
-export const learningFunctionNames = [...methodCandidates, 'h', 'mini', 'minify', 'setcpm', 'setcps'];
+export const learningFunctionNames = [...methodCandidates, 'h', 'mini', 'minify', 'setcpm', 'setcps', 'setCps'];
 
 export function learningMethodNames() {
-  return methodCandidates.filter(name => name === '_staff' || name === '_pianoroll'
-    || typeof Object.getOwnPropertyDescriptor(Pattern.prototype, name)?.value === 'function');
+  return methodCandidates.filter(name => name === '_staff' || name === '_pianoroll' || hasPatternMethod(name));
 }
 
 // Some controls expose methods under names beyond their exported binding names.
 export function isLearningCallable(name: string) {
-  return learningFunctionNames.includes(name) || (isControl(name)
-    && typeof Object.getOwnPropertyDescriptor(Pattern.prototype, name)?.value === 'function');
+  return learningFunctionNames.includes(name) || (isControl(name) && hasPatternMethod(name));
 }
 
 export type LiteralControls = { notes?: ReadonlySet<string>; sounds?: ReadonlySet<string>; banked?: boolean };
@@ -62,7 +82,7 @@ type PatternMetadata = {
 // These methods change timing or presentation without introducing note or sound values.
 const timeAndDisplayMethods = new Set([
   'fast', 'slow', 'hurry', 'early', 'late', 'rev', 'palindrome', 'iter', 'iterBack', 'repeatCycles',
-  'ply', 'swing', 'zoom', 'fit', 'compress', 'euclid', 'euclidRot', 'staff', '_staff', '_pianoroll',
+  'ply', 'swing', 'zoom', 'fit', 'compress', 'euclid', 'euclidRot', 'ribbon', 'staff', '_staff', '_pianoroll',
 ]);
 
 export class UnknownLearningFunction extends Error {
@@ -106,9 +126,9 @@ export function runLearningExpressions(
       return typeof value === 'string' ? trackedMini.mini(value) : minify(value);
     },
   };
-  const scope = new Map<string, unknown>([...safeControls, ...Object.entries({ ...patternBindings, ...safeTonal,
-    ...trackedMini, setcpm,
-    setcps: (value: unknown) => setcpm(Number(value) * 60),
+  const setcps = (value: unknown) => setcpm(Number(value) * 60);
+  const scope = new Map<string, unknown>([...safeControls, ...aliasBindings, ...Object.entries({ ...patternBindings, ...safeTonal,
+    ...trackedMini, setcpm, setcps, setCps: setcps,
   })]);
   let value: unknown;
   const { body } = parse(output, { ecmaVersion: 2022 });
@@ -222,20 +242,34 @@ function expression(node: AnyNode, scope: ReadonlyMap<string, unknown>, metadata
   }
 }
 
+type MethodAccess = Extract<Expression, { type: 'MemberExpression' }>;
+
+function methodName(node: MethodAccess) {
+  if (node.computed || node.optional || node.property.type !== 'Identifier') throw unsupported(node);
+  return node.property.name;
+}
+
 function callPatternMethod(
-  node: Extract<Expression, { type: 'MemberExpression' }>,
+  node: MethodAccess,
   read: (node: AnyNode) => unknown,
   args: unknown[],
   metadata: PatternMetadata,
 ) {
-  if (node.computed || node.optional || node.property.type !== 'Identifier') throw unsupported(node);
-  const name = node.property.name;
+  const property = methodName(node);
+  const operatorAccess = node.object.type === 'MemberExpression' ? node.object : undefined;
+  const name = operatorAccess ? methodName(operatorAccess) : property;
+  const operator = operatorNames.has(name);
+  if (operatorAccess && !operator) throw unsupported(operatorAccess);
   if (!methodNames.has(name) && !isControl(name)) throw new UnknownLearningFunction(name);
-  const receiver = read(node.object);
+  const receiver = read(operatorAccess?.object ?? node.object);
   if (!(receiver instanceof Pattern)) throw new Error(`Expected a pattern before .${name}()`);
-  const method: unknown = Object.getOwnPropertyDescriptor(Pattern.prototype, name)?.value;
+  const descriptor = patternMethod(name);
+  const method: unknown = operator ? descriptor?.get?.call(receiver) : descriptor?.value;
   if (typeof method !== 'function') throw new UnknownLearningFunction(name);
-  return applyPatternCall(name, method, receiver, args, metadata);
+  // The getter captures its Pattern receiver. Only its own join functions can be called.
+  const callable: unknown = operatorAccess ? Object.getOwnPropertyDescriptor(method, property)?.value : method;
+  if (typeof callable !== 'function') throw new UnknownLearningFunction(property);
+  return applyPatternCall(patternAliases.get(name) ?? name, callable, receiver, args, metadata);
 }
 
 function applyPatternCall(
@@ -244,11 +278,14 @@ function applyPatternCall(
   const { estimates } = metadata;
   const estimate = (value: unknown): number => value instanceof Pattern ? estimates.get(value) ?? 1
     : Array.isArray(value) ? value.reduce((count, item) => count + estimate(item), 0) : 0;
-  let events = Math.max(1, estimate(receiver) + args.reduce<number>((count, value) => count + estimate(value), 0));
+  // An operator may combine every event from one side with every event from the other.
+  let events = receiver && operatorNames.has(name)
+    ? Math.max(1, estimate(receiver)) * Math.max(1, args.reduce<number>((count, value) => count + Math.max(1, estimate(value)), 0))
+    : Math.max(1, estimate(receiver) + args.reduce<number>((count, value) => count + estimate(value), 0));
   let callbackFactor = 1;
   for (const index of expansionArgs.get(name) ?? []) {
     if (index >= args.length) continue;
-    const inverse = name === 'slow';
+    const inverse = name === 'slow' || name === 'ribbon';
     const arg = args[index];
     const factor = arg instanceof Pattern ? patternedFactor(metadata.values.get(arg), inverse) : checkedFactor(arg, inverse);
     if (arg instanceof Pattern) {

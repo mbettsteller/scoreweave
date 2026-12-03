@@ -41,7 +41,7 @@ declare module '@strudel/core' {
     mask: PatternFunction, mod: PatternFunction, mul: PatternFunction, never: PatternFunction,
     off: PatternFunction, often: PatternFunction, outside: PatternFunction, pace: PatternFunction,
     palindrome: PatternFunction, pick: PatternFunction, ply: PatternFunction, pow: PatternFunction,
-    range: PatternFunction, range2: PatternFunction, rarely: PatternFunction, repeatCycles: PatternFunction,
+    range: PatternFunction, range2: PatternFunction, rarely: PatternFunction, repeatCycles: PatternFunction, ribbon: PatternFunction,
     scramble: PatternFunction, seed: PatternFunction, segment: PatternFunction, shuffle: PatternFunction,
     sometimes: PatternFunction, sometimesBy: PatternFunction, struct: PatternFunction, sub: PatternFunction,
     superimpose: PatternFunction, swing: PatternFunction, undegrade: PatternFunction, undegradeBy: PatternFunction,
