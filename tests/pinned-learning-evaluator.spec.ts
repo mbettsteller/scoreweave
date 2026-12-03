@@ -46,6 +46,13 @@ $: card(note("c4"))`);
   expect(result.punchCards.map(({ line }) => line)).toEqual([4]);
 });
 
+test('validates the notes and sounds after an operator replaces their values', () => {
+  const result = evaluateLearningCode('note("fish").s("unknown").set(note("c4").s("bd"))');
+  if (!result.ok) throw new Error(result.error.raw);
+  expect(result.patterns[0].sounds).toEqual(['bd']);
+  expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value)).toEqual([{ note: 'c4', s: 'bd' }]);
+});
+
 test('plays Tidal notation through the editor scope', async ({ page }) => {
   await observeOutput(page);
   const editor = await gotoLearningEditor(page);
