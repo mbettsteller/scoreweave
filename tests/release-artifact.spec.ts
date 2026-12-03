@@ -70,7 +70,9 @@ test('the served JavaScript includes the audio processor and excludes unused wor
     expect.soft(sources.some(source => marker.test(source)), name + ' marker').toBe(false);
     expect.soft(digests, name + ' digest').not.toContain(digest);
   }
-  expect(sources.some(source => /registerProcessor\(\s*["']dough-processor["']/.test(source))).toBe(true);
+  expect(sources.some(source => /registerProcessor\(\s*["']envelope-processor["']/.test(source))).toBe(true);
+  expect(sources.some(source => /registerProcessor\(\s*["']generic-processor["']/.test(source))).toBe(true);
+  expect(sources.some(source => /requestMIDIAccess\(|navigator\.serial\b/.test(source))).toBe(false);
 });
 
 test('the playtest page and robots.txt ask crawlers to stay away', async ({ page, request }) => {

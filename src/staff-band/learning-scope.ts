@@ -14,9 +14,18 @@ import '@strudel/kabelsalat';
 // The vendor entry points omit the REPL, its clocks and hardware integrations.
 const modules = { ...core, ...draw, ...edo, ...tonal, ...mini, ...xen, ...webaudio, ...soundfonts, ...tidal, ...mondo, ...dough };
 
+// Tree-sitter initializes its WASM before the editor needs to run a Tidal expression.
+export const learningScopeReady = typeof window === 'undefined'
+  ? Promise.resolve()
+  : tidal.initTidal().then(() => undefined, () => undefined);
+
 export function learningScope(): Record<string, unknown> {
   const names = { ...core.strudelScope, ...modules };
   // Only legal strict-mode parameter names can enter the function.
   return Object.fromEntries(Object.entries(names).filter(([name]) =>
     /^[$A-Z_a-z][$\w]*$/.test(name) && !['default', 'eval', 'arguments'].includes(name)));
+}
+
+export function bindLearningTidal(scope: Record<string, unknown>) {
+  scope.tidal = (code: string, offset?: number) => tidal.tidal(code, offset, scope);
 }

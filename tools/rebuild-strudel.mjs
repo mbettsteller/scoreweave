@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -27,6 +27,7 @@ const packages = {
   dough: '@strudel/dough',
   kabelsalat: '@strudel/kabelsalat',
 };
+const allowedPackages = new Set([...Object.keys(packages), 'hs2js', 'mondo']);
 
 const scratch = mkdtempSync(join(root, 'node_modules/.strudel-build-'));
 const upstream = join(homedir(), 'src/strudel-upstream');
@@ -66,6 +67,32 @@ try {
   if (scheduledTime !== undefined) {
     return superdough(hap2value(hap), scheduledTime, cps, scheduledCps, hap.whole?.begin.valueOf());
   }`);
+  // Tidal needs a context for identifier lookup. Pass the same bindings as the
+  // JavaScript evaluator and leave the REPL's global d1–d9 registration out.
+  const tidalFile = 'packages/tidal/tidal.mjs';
+  const tidalSource = read(tidalFile);
+  const tidalInit = tidalSource.match(/export async function initTidal\(\) \{[^}]+window\.d9[^}]+\}/)?.[0];
+  if (!tidalInit) throw new Error('The pinned Tidal initialization changed.');
+  replace(tidalFile, tidalInit, 'export const initTidal = loadParser;');
+  replace(tidalFile, 'export function tidal(code, offset = 0)', 'export function tidal(code, offset = 0, scope = globalThis)');
+  replace(tidalFile, 'return evaluate(code, window, {', 'return evaluate(code, scope, {');
+  // Strudel only uses SalatRepl to compile a graph. Use that compiler directly
+  // so its standalone player, MIDI input and recording never enter the bundle.
+  const kabelFile = 'packages/kabelsalat/kabelsalat.mjs';
+  const kabelSource = read(kabelFile);
+  const kabelRepl = kabelSource.slice(kabelSource.indexOf('let kabel;'), kabelSource.indexOf('registerWorklet(workletUrl);'));
+  if (!kabelRepl.startsWith('let kabel;') || !kabelRepl.includes('new SalatRepl')) {
+    throw new Error('The pinned Kabelsalat compiler integration changed.');
+  }
+  replace(kabelFile, kabelRepl, `import * as graph from '@kabelsalat/core';
+import * as units from '@kabelsalat/lib';
+const compileKabel = code => graph.evaluate(code, { ...graph, ...units }).compile({ log: false });
+
+`);
+  const fromKabel = createRequire(join(scratch, 'packages/kabelsalat/package.json'));
+  const fromKabelLib = createRequire(fromKabel.resolve('@kabelsalat/lib'));
+  const kabelManifest = fromKabelLib.resolve('@kabelsalat/core/package.json');
+  const kabelCore = join(dirname(kabelManifest), JSON.parse(readFileSync(kabelManifest, 'utf8')).module);
 
   // The SoundFont parser's UMD preamble probes window even on its CommonJS path.
   const require = createRequire(join(scratch, 'packages/core/package.json'));
@@ -83,15 +110,33 @@ try {
     root: scratch,
     configFile: false,
     publicDir: false,
-    plugins: [{
-      name: 'soundfont-parser-global',
-      enforce: 'pre',
-      transform(code, id) {
-        if (id.includes('/soundfont2/') && code.includes('(window,')) {
-          return code.replace('(window,', '(globalThis,');
-        }
+    resolve: { alias: { '@kabelsalat/core': kabelCore } },
+    plugins: [
+      {
+        name: 'soundfont-parser-global',
+        enforce: 'pre',
+        transform(code, id) {
+          if (id.includes('/soundfont2/') && code.includes('(window,')) {
+            return code.replace('(window,', '(globalThis,');
+          }
+        },
       },
-    }, bundleWorklet()],
+      {
+        name: 'pinned-music-package-boundary',
+        generateBundle() {
+          const prefix = join(scratch, 'packages') + '/';
+          for (const id of this.getModuleIds()) {
+            if (!id.startsWith(prefix)) continue;
+            const path = id.slice(prefix.length);
+            if (!allowedPackages.has(path.split('/')[0])
+              || /^core\/(?:repl|cyclist|neocyclist|zyklus|clockworker)\./.test(path)) {
+              this.error(`Unexpected module in the music build: ${path}`);
+            }
+          }
+        },
+      },
+      bundleWorklet(),
+    ],
     build: {
       outDir: staged,
       target: 'esnext',
@@ -107,11 +152,22 @@ try {
       { name, version, license, author, repository, type: 'module', main: './index.mjs' }, null, 2) + '\n');
   }
   cpSync(join(scratch, 'LICENSE'), join(staged, 'LICENSE'));
-  for (const directory of [...Object.keys(packages), 'chunks']) {
-    rmSync(join(vendor, directory), { recursive: true, force: true });
+  if (process.argv.includes('--check')) {
+    const files = directory => readdirSync(directory, { recursive: true, withFileTypes: true })
+      .filter(entry => entry.isFile() && !['COMMIT', 'README.md'].includes(entry.name))
+      .map(entry => join(entry.parentPath, entry.name).slice(directory.length + 1)).sort();
+    const expected = files(staged);
+    if (JSON.stringify(files(vendor)) !== JSON.stringify(expected)
+      || expected.some(file => !readFileSync(join(staged, file)).equals(readFileSync(join(vendor, file))))) {
+      throw new Error('The rebuilt packages differ from the vendored files.');
+    }
+  } else {
+    for (const directory of [...Object.keys(packages), 'chunks']) {
+      rmSync(join(vendor, directory), { recursive: true, force: true });
+    }
+    mkdirSync(vendor, { recursive: true });
+    cpSync(staged, vendor, { recursive: true });
   }
-  mkdirSync(vendor, { recursive: true });
-  cpSync(staged, vendor, { recursive: true });
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
