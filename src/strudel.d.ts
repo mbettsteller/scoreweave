@@ -25,6 +25,7 @@ declare module '@strudel/core' {
     gain(level: number): Pattern;
     queryArc(begin: number, end: number, state?: { _cps: number }): Hap[];
     tag(id: string | symbol): Pattern;
+    analyze(id: string): Pattern;
     staff(): Pattern;
     _staff(id: string): Pattern;
     _pianoroll?: (id: string) => Pattern;
@@ -73,6 +74,7 @@ declare module '@strudel/core' {
   export function fastcat(...patterns: unknown[]): Pattern;
   export function irand(max: unknown): Pattern;
   export function pure(value: unknown): Pattern;
+  export function ref(accessor: () => number): Pattern;
   export function reify(value: unknown): Pattern;
   export function rev(pattern: unknown): Pattern;
   export function seq(...patterns: unknown[]): Pattern;
