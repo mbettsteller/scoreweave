@@ -17,7 +17,7 @@ export async function loadLearningRuntime() {
 
 type SnapshotHap = Hap & { show(compact: boolean): string };
 type SnapshotPattern = Pattern & {
-  sortHapsByPart(): { queryArc(begin: number, end: number): SnapshotHap[] };
+  sortHapsByPart(): { queryArc(begin: number, end: number, controls?: { _cps: number }): SnapshotHap[] };
 };
 type AnalyzerProjection = ReadonlyMap<string, 'omit' | 1>;
 
@@ -90,7 +90,9 @@ async function compareItem(
     }
     const patterns = evaluation.patterns.map(({ pattern }) => pattern);
     const pattern = (patterns.length === 1 ? patterns[0] : core.stack(...patterns)) as SnapshotPattern;
-    const haps = patterns.length ? pattern.sortHapsByPart().queryArc(0, item.cycles) : [];
+    const sorted = patterns.length ? pattern.sortHapsByPart() : undefined;
+    // The pinned snapshots query cycle arcs without a transport clock.
+    const haps = sorted?.queryArc(0, item.cycles) ?? [];
     const events = haps.map(hap => snapshotEvent(hap, item.suite));
     if (equalEvents(events, item.events)) return { status: 'passed' };
     const projection = analyzerProjection(item, evaluation);
@@ -103,11 +105,16 @@ async function compareItem(
         && equalEvents(diagnostics, exception.warnings.map(name => `${name} works on strudel.cc only.`))) {
       return { status: 'excepted', exception: exception.id, reason: exception.reason, detail: diagnostics.join(' ') };
     }
-    if (exception?.kind === 'repl' && !warnings.length && replEvents && equalEvents(events, replEvents)) {
-      return {
-        status: 'excepted', exception: exception.id, reason: exception.reason,
-        detail: `All ${events.length} events match the upstream REPL.`,
-      };
+    if (exception?.kind === 'repl' && !warnings.length && replEvents) {
+      // Re-query with the evaluated transport tempo, just as the real REPL oracle does.
+      const playbackEvents = sorted?.queryArc(0, item.cycles, { _cps: evaluation.cps })
+        .map(hap => snapshotEvent(hap, item.suite)) ?? [];
+      if (equalEvents(playbackEvents, replEvents)) {
+        return {
+          status: 'excepted', exception: exception.id, reason: exception.reason,
+          detail: `All ${playbackEvents.length} events match the upstream REPL.`,
+        };
+      }
     }
     if (warnings.some(warning => warning.kind === 'external')) {
       return {

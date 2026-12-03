@@ -42,7 +42,7 @@ test('queries the actual REPL for documented snapshot differences', async () => 
     repl.setCps(baseCps);
     const pattern = await repl.evaluate(source, false);
     if (!pattern) throw new Error(`Upstream REPL could not evaluate ${title}`, { cause: repl.state.evalError });
-    results[title] = pattern.sortHapsByPart().queryArc(0, cycles).map(hap => hap.show(true));
+    results[title] = pattern.sortHapsByPart().queryArc(0, cycles, { _cps: repl.scheduler.cps }).map(hap => hap.show(true));
     core.useRNG('legacy');
     core.setDefaultJoin('in');
   }
