@@ -193,9 +193,14 @@ export function createCodeEditor(
   }
 
   function showDiagnostics(issues: readonly EditorDiagnostic[]) {
-    const marks = issues.flatMap(({ line, severity }) => line && line <= view.state.doc.lines
-      ? [Decoration.line({ class: `learning-code-${severity}` }).range(view.state.doc.line(line).from)]
-      : []);
+    const marks = issues.flatMap(({ line, severity, position, end }) => {
+      if (!line || line > view.state.doc.lines) return [];
+      const ranges = [Decoration.line({ class: `learning-code-${severity}` }).range(view.state.doc.line(line).from)];
+      if (position !== undefined && end !== undefined && position < end && end <= view.state.doc.length) {
+        ranges.push(Decoration.mark({ class: 'learning-code-diagnostic-word' }).range(position, end));
+      }
+      return ranges;
+    });
     view.dispatch({ effects: setDiagnostic.of(Decoration.set(marks, true)) });
   }
 

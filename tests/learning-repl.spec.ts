@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+import { evaluateLearningCode } from '../src/staff-band/strudel';
+
+function evaluate(source: string) {
+  const result = evaluateLearningCode(source);
+  if (!result.ok) throw new Error(result.error.raw);
+  return result;
+}
+
+test('supplies tempo aliases and per-pattern cpm relative to the program tempo', () => {
+  for (const tempo of ['setcpm(240)', 'setCpm(240)', 'setcps(4)', 'setCps(4)']) {
+    const result = evaluate(`${tempo}
+$: s("bd").cpm(480)
+$: cpm(120, s("hh"))`);
+    expect(result.cps).toBe(4);
+    expect(result.patterns.map(({ pattern }) => pattern.queryArc(0, 1).filter(event => event.hasOnset()).length)).toEqual([2, 1]);
+  }
+});
+
+test('uses the pinned label counter, muting, solo and per-line id controls', () => {
+  const result = evaluate(`const labelSound = new Pattern(state => pure({ s: state.controls.id }).query(state))
+$: labelSound
+_muted: labelSound
+S$: labelSound
+ordinary: labelSound
+Solo: labelSound
+tail_: labelSound
+const finished = 1`);
+  expect(result.patterns.map(({ line, sounds }) => [line, sounds])).toEqual([
+    [4, ['S$1']], [6, ['Solo']],
+  ]);
+});
+
+test('hush clears labels and each and resets the counter while retaining the current all transforms', () => {
+  const result = evaluate(`$: s("sd")
+all(fast(2))
+each(fast(3))
+hush()
+$: new Pattern(state => pure({ s: state.controls.id }).query(state))`);
+  expect(result.patterns.map(({ line, sounds }) => [line, sounds])).toEqual([[5, ['$0']]]);
+  expect(result.patterns[0].pattern.queryArc(0, 1)).toHaveLength(2);
+});
+
+test('transforms each line and then the whole stack while preserving the voices and their lines', () => {
+  const result = evaluate(`$: s("bd")
+$: s("hh")
+each(fast(2))
+all(fast(2))`);
+  expect(result.patterns.map(({ line, pattern }) => [line, pattern.queryArc(0, 1).map(event => event.value)])).toEqual([
+    [1, Array(4).fill({ s: 'bd' })], [2, Array(4).fill({ s: 'hh' })],
+  ]);
+});
+
+test('the numbered getters reproduce the pinned REPL numeric label error', () => {
+  expect(evaluateLearningCode('$: s("bd").d1')).toMatchObject({
+    ok: false, error: { line: 1, raw: 'id.includes is not a function' },
+  });
+  expect(evaluateLearningCode('$: s("bd").p9')).toMatchObject({
+    ok: false, error: { line: 1, raw: 'id.includes is not a function' },
+  });
+  expect(evaluate('$: s("bd").q()').patterns.flatMap(({ pattern }) => pattern.queryArc(0, 1))).toEqual([]);
+  expect(evaluate('const unused = s("bd")').patterns).toEqual([]);
+});
+
+test('getTime follows the supplied audible cycle when a pattern is queried', () => {
+  let cycle = 2;
+  const result = evaluateLearningCode('$: new Pattern(state => freq(getTime() * 100).query(state))',
+    undefined, { getTime: () => cycle });
+  if (!result.ok) throw new Error(result.error.raw);
+  cycle = 3.5;
+  expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value)).toEqual([{ freq: 350 }]);
+});
+
+test('reports the exact source token for unknown bindings and pattern methods', () => {
+  for (const [source, word] of [
+    ['\n$: note("c4").rooom(.5)', 'rooom'],
+    ['\n$: ntoe', 'ntoe'],
+  ]) {
+    expect(evaluateLearningCode(source)).toMatchObject({
+      ok: false, error: {
+        kind: 'function', functionName: word, line: 2, position: source.indexOf(word),
+      },
+    });
+  }
+});
+
+test('the name check accepts lexical bindings, object methods and registered pattern methods', () => {
+  const result = evaluate(`register('doubleBeat', p => p.fast(2))
+const helper = { shape({ pattern }) { return pattern.doubleBeat() } }
+$: helper.shape({ pattern: s("bd") })`);
+  expect(result.patterns[0].pattern.queryArc(0, 1)).toHaveLength(2);
+});
+
+test('only the statements using unsupported integrations are skipped', () => {
+  const result = evaluate(`setcpm(240)
+$: s("bd").midi()
+midi()
+$: note("a4").s("sine")`);
+  expect(result.patterns.map(({ line, sounds }) => [line, sounds])).toEqual([[4, ['sine']]]);
+  expect(result).toMatchObject({ warnings: [
+    { line: 2, functionName: 'midi', kind: 'external' },
+    { line: 3, functionName: 'midi', kind: 'external' },
+  ] });
+});

@@ -27,6 +27,19 @@ test('opens localized function help below its line and explores a related functi
   await expect(editor.getByRole('textbox')).toContainText('.s("marimba")');
 });
 
+test('completes smooth and shows its pinned reference help', async ({ page }) => {
+  const editor = await gotoLearningEditor(page);
+  const source = editor.getByRole('textbox');
+  await source.press('Control+a');
+  await page.keyboard.insertText('$: "0 2".smoot');
+  const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
+  await menu.getByRole('button', { name: 'smooth', exact: true }).click();
+  await expect(source).toContainText('.smooth()');
+  await editor.getByRole('heading', { name: 'Code', exact: true }).click();
+  await openWord(page, source.getByText('smooth', { exact: true }));
+  await expect(editor.getByRole('region', { name: /^(Help|Hilfe) smooth$/ })).toContainText(/continuous signal/i);
+});
+
 test('explains a note with its localized name and an installed sound with its own preview', async ({ page }) => {
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');

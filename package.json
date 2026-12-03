@@ -44,12 +44,14 @@
     "@strudel/webaudio": "file:vendor/strudel/webaudio",
     "@strudel/xen": "file:vendor/strudel/xen",
     "acorn": "8.19.0",
+    "eslint-scope": "8.4.0",
     "fraction.js": "5.3.4",
     "superdough": "file:vendor/strudel/superdough",
     "vexflow": "5.11.0"
   },
   "devDependencies": {
     "@playwright/test": "1.61.1",
+    "@types/eslint-scope": "3.7.7",
     "@types/node": "26.6.11",
     "typescript": "6.0.3",
     "vite": "8.4.0"

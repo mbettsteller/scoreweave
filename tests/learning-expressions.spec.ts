@@ -92,8 +92,9 @@ test('evaluates registered aliases above the former timing limit', () => {
 
 test('setCps uses the same tempo conversion and validation as setcps', () => {
   expect(evaluate('setCps(0.75)\n$: s("bd")')).toMatchObject({ ok: true, cps: 0.75 });
-  expect(evaluate('setCps(3)\n$: s("bd")')).toMatchObject({
-    ok: false, error: { raw: 'Tempo must be between 1 and 120 cycles per minute.' },
+  expect(evaluate('setCps(3)\n$: s("bd")')).toMatchObject({ ok: true, cps: 3 });
+  expect(evaluate('setCps(0)\n$: s("bd")')).toMatchObject({
+    ok: false, error: { raw: 'Tempo must be a finite positive number.' },
   });
 });
 
