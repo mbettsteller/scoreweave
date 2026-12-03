@@ -1,9 +1,13 @@
 import { beatsPerMeasure } from './phrase';
 import { tuneBeatDuration } from './tune';
 
-export function nextTuneBeat(start: number, context: BaseAudioContext, release = 0) {
+export function earliestTuneStart(context: BaseAudioContext, release = 0) {
   // Leave two render quanta for the browser to accept the source handoff.
-  const earliest = context.currentTime + release + 256 / context.sampleRate;
+  return context.currentTime + release + 256 / context.sampleRate;
+}
+
+export function nextTuneBeat(start: number, context: BaseAudioContext, release = 0) {
+  const earliest = earliestTuneStart(context, release);
   return Math.max(0, Math.ceil((earliest - start) / tuneBeatDuration));
 }
 

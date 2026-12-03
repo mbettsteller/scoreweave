@@ -6,7 +6,7 @@ import { beatsPerMeasure } from './phrase';
 import { tuneBeatCount, tuneBeatDuration, tuneDuration, type Tune } from './tune';
 import type { SoundingTuneNote } from './tune-audio';
 import { createTuneMelody } from './tune-melody';
-import { createTuneTrack, nextTuneMeasure } from './tune-transport';
+import { createTuneTrack, earliestTuneStart, nextTuneMeasure } from './tune-transport';
 import { voiceSoundDirectDuration, type VoiceSound } from './voice-sound';
 
 const steps: DrumMeasureSteps = [
@@ -21,6 +21,11 @@ const noteGate = 0.38;
 type DrumChoice = 'opening' | AudioBuffer | undefined;
 
 export type BackstageInstrument = { instrument: 'marimba' } | { instrument: 'voice'; voice: VoiceSound };
+
+type BackstageStart = {
+  scheduleStart: (earliestTime: number) => number | undefined;
+  onStart: () => void;
+};
 
 export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) {
   let generation = 0;
@@ -39,7 +44,7 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     follow();
   }
 
-  async function prepareOpeningDrums(context: AudioContext) {
+  async function prepareOpeningDrums(context = getAudioContext()) {
     if (openingMeasure) return openingMeasure;
     const renderer = getDrumRenderer(context);
     await renderer.prepare(steps);
@@ -54,7 +59,7 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     if (replace === replaceDrums && choice === drumChoice) replace(measure);
   }
 
-  async function play(tune: Tune, selection: BackstageInstrument) {
+  async function play(tune: Tune, selection: BackstageInstrument, timing?: BackstageStart) {
     stop();
     const current = generation;
     const context = getAudioContext();
@@ -73,9 +78,10 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     const length = Math.round(tuneDuration * context.sampleRate);
     const output = context.createGain();
     output.gain.value = 0.65;
-    const track = createTuneMelody(output, tune, selection, {
-      hasTails: notes => notes.instrument === 'voice' && (notes.voice.effect === 'echo' || notes.voice.effect === 'hall'),
-      render: (tune, notes, firstBeat) => {
+    const renderer = {
+      hasTails: (notes: BackstageInstrument) =>
+        notes.instrument === 'voice' && (notes.voice.effect === 'echo' || notes.voice.effect === 'hall'),
+      render: (tune: Tune, notes: BackstageInstrument, firstBeat: number) => {
         const timeline: TimedNote[] = [];
         let tailEnd: number | undefined;
         for (let beat = tune.length - 1; beat >= firstBeat; beat--) {
@@ -89,7 +95,12 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
           ? renderVoiceMelody(context, length, timeline, notes.voice)
           : renderMarimba(context, length, timeline);
       },
-    });
+    };
+    const buffer = renderer.render(tune, selection, 0);
+    // Both buffers must be ready before committing to a render-safe shared boundary.
+    const startTime = timing?.scheduleStart(earliestTuneStart(context));
+    if (timing && startTime === undefined) return;
+    const track = createTuneMelody(output, tune, selection, renderer, false, { buffer, start: startTime });
     melody = track;
     const { start } = track;
     const drums = createTuneTrack(output, start);
@@ -98,11 +109,14 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     output.connect(context.destination);
 
     const outputTime = createOutputClock(context);
+    let announceStart = timing?.onStart;
     let frame = requestAnimationFrame(followOutput);
 
     function followOutput() {
       const now = outputTime();
       if (now !== undefined && now >= start) {
+        announceStart?.();
+        announceStart = undefined;
         const elapsed = now - start;
         const elapsedBeats = Math.floor(elapsed / tuneBeatDuration);
         const beat = elapsedBeats % tuneBeatCount;
@@ -130,5 +144,6 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     update: (tune: Tune) => melody?.update(tune),
     select: (selection: BackstageInstrument) => melody?.select(selection),
     selectDrums,
+    prepareOpeningDrums,
   };
 }

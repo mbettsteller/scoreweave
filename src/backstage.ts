@@ -1,5 +1,7 @@
 import { createBackstageAudio, type BackstageInstrument } from './backstage-audio';
 import { setupBackstageScore } from './backstage-score';
+import { createHandoverBeat } from './intro/handover-beat';
+import type { ContinuedPlayback } from './learning-editor/player';
 import type { en } from './locales/en';
 import { beatsPerMeasure } from './phrase';
 import { setupTuneDrums } from './tune-drums';
@@ -23,10 +25,18 @@ export function setupBackstage(locale: typeof en, language: string) {
   const retake = view.querySelector<HTMLButtonElement>('#backstage-retake')!;
   const marimba = view.querySelector<HTMLButtonElement>('#backstage-marimba')!;
   const beats = Array.from(view.querySelectorAll('.backstage-beats i'));
+  const stopIntro = document.createElement('button');
+  stopIntro.type = 'button';
+  stopIntro.className = 'backstage-secondary';
+  stopIntro.textContent = copy.stop;
+  stopIntro.hidden = true;
+  primary.after(stopIntro);
   let phase: Phase = 'idle';
   let selection: BackstageInstrument | undefined;
   let lastVoice: VoiceSound | undefined;
   let operation: AbortController | undefined;
+  let inheritedBeat: ReturnType<typeof createHandoverBeat> | undefined;
+  let beatFrame = 0;
   let withDrums = true;
   const audio = createBackstageAudio(note => {
     staff.follow(note);
@@ -74,6 +84,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     const recording = phase === 'recording';
     const starting = phase === 'starting';
     const playing = phase === 'playing';
+    stopIntro.hidden = !inheritedBeat || playing;
     staff.setEditable(playing || phase === 'stopped');
     drumChoices.hidden = !playing && phase !== 'stopped';
     const marimbaSelected = selection?.instrument === 'marimba';
@@ -98,25 +109,58 @@ export function setupBackstage(locale: typeof en, language: string) {
     marimba.setAttribute('aria-disabled', String(waiting || recording || starting));
   }
 
-  function cancel() {
+  function clearHandover() {
+    inheritedBeat = undefined;
+    cancelAnimationFrame(beatFrame);
+    stopIntro.hidden = true;
+  }
+
+  function cancelHandover() {
+    const beat = inheritedBeat;
+    clearHandover();
+    beat?.cancel();
+  }
+
+  function followHandover(running: ContinuedPlayback) {
+    const beat = createHandoverBeat(running, reason => {
+      const restoreFocus = document.activeElement === stopIntro;
+      clearHandover();
+      if (reason === 'expired' && phase === 'starting') {
+        cancelOperation();
+        selection = undefined;
+        render('idle');
+      }
+      if (restoreFocus) primary.focus();
+    });
+    inheritedBeat = beat;
+    function follow() {
+      beat.update();
+      if (inheritedBeat === beat) beatFrame = requestAnimationFrame(follow);
+    }
+    beatFrame = requestAnimationFrame(follow);
+  }
+
+  function cancelOperation() {
     operation?.abort();
     operation = undefined;
     audio.stop();
   }
 
   function beginOperation() {
-    cancel();
+    cancelOperation();
     operation = new AbortController();
     return operation.signal;
   }
 
   function stop() {
-    cancel();
+    inheritedBeat?.stop();
+    cancelOperation();
     status.textContent = '';
     render(selection ? 'stopped' : 'idle');
   }
 
   async function play(next: BackstageInstrument, message = '') {
+    const beat = inheritedBeat;
     const signal = beginOperation();
     selection = next;
     if (next.instrument === 'voice') lastVoice = next.voice;
@@ -125,8 +169,14 @@ export function setupBackstage(locale: typeof en, language: string) {
     render('starting');
     void drums.open();
     try {
-      await audio.play(staff.current(), selection);
-      if (!signal.aborted) render('playing');
+      function started() {
+        if (!signal.aborted) render('playing');
+      }
+      await audio.play(staff.current(), selection, beat && {
+        scheduleStart: beat.scheduleHandover,
+        onStart: started,
+      });
+      if (!beat) started();
     } catch (error) {
       if (signal.aborted) return;
       stop();
@@ -136,6 +186,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   }
 
   async function record() {
+    cancelHandover();
     const signal = beginOperation();
     status.textContent = '';
     render('opening');
@@ -165,6 +216,7 @@ export function setupBackstage(locale: typeof en, language: string) {
   }
 
   primary.addEventListener('animationend', () => primary.removeAttribute('data-entering'), { once: true });
+  stopIntro.addEventListener('click', stop);
   primary.addEventListener('click', () => {
     if (phase === 'playing') stop();
     else if (phase === 'stopped' && selection) void play(selection);
@@ -181,7 +233,19 @@ export function setupBackstage(locale: typeof en, language: string) {
   });
   window.addEventListener('pagehide', stop);
 
-  function open(focus = true) {
+  function open(focus = true, beat?: ContinuedPlayback) {
+    cancelHandover();
+    if (beat) {
+      cancelOperation();
+      selection = undefined;
+      withDrums = true;
+      drums.reset();
+      void audio.selectDrums('opening');
+      followHandover(beat);
+      void audio.prepareOpeningDrums().catch(() => {
+        // Playback retries preparation if the prefetch fails.
+      });
+    }
     if (selection) void drums.open();
     render(selection ? 'stopped' : 'idle');
     view.hidden = false;
@@ -190,10 +254,17 @@ export function setupBackstage(locale: typeof en, language: string) {
   }
 
   function close() {
+    cancelHandover();
     stop();
     primary.removeAttribute('data-entering');
     view.hidden = true;
   }
 
-  return { open, close, focusFirstControl: () => primary.focus(), voiceSound: () => lastVoice };
+  return {
+    open,
+    close,
+    focusFirstControl: () => primary.focus(),
+    prepareOpeningDrums: audio.prepareOpeningDrums,
+    voiceSound: () => lastVoice,
+  };
 }

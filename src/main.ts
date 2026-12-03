@@ -180,10 +180,7 @@ returnFromRhythm.addEventListener('click', () => {
 
 const backstage = setupBackstage(copy, language);
 const learningEditor = setupLearningEditor(copy, language, backstage.open);
-const intro = setupIntro(copy, language, () => {
-  backstage.open(false);
-  backstage.focusFirstControl();
-});
+const intro = setupIntro(copy, language, backstage);
 document.querySelector('#backstage-activities')!.setAttribute('aria-label', copy.backstage.activities);
 
 let sharedVoice: ReturnType<typeof backstage.voiceSound>;

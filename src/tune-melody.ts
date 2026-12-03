@@ -14,10 +14,11 @@ export function createTuneMelody<Notes>(
   initialNotes: Notes,
   renderer: TuneMelodyRenderer<Notes>,
   once = false,
+  prepared?: { buffer: AudioBuffer; start?: number },
 ) {
   const { context } = output;
-  const buffer = renderer.render(initialTune, initialNotes, 0);
-  const start = context.currentTime + 0.06;
+  const buffer = prepared?.buffer ?? renderer.render(initialTune, initialNotes, 0);
+  const start = prepared?.start ?? (context.currentTime + 0.06);
   const track = createTuneTrack(output, start, once ? tuneBeatCount : undefined, shortAudioRelease);
   let scores = [{ beat: 0, tune: initialTune }];
   const outputRevisions = [{ beat: 0, tune: initialTune, notes: initialNotes }];

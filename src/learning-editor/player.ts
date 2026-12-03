@@ -16,11 +16,21 @@ const duckLevel = 0.25;
 type AudioGroup = ReturnType<typeof createEditorAudioGroup>;
 type Revision = { time: number; cycle: number; result: LearningEvaluation; audition?: LearningEvaluation };
 type SuggestionPreview = { result: LearningEvaluation; finished: () => void };
+export type ContinuedPlayback = {
+  /** The audible handover boundary and render cutoff on the player's audio timeline. */
+  startTime: number;
+  endTime: number;
+  outputTime: () => number | undefined;
+  stopAt: (time: number) => void;
+  stop: () => void;
+};
 type TimedPlayback = {
   fromCycle: number;
   endCycle: number;
+  continueForSeconds: number;
   fade?: { fromCycle: number; includes: (line: LearningLine) => boolean };
-  finished: () => void;
+  onRenderEnd?: () => void;
+  finished: (playback?: ContinuedPlayback) => void;
 };
 export type EditorOutput = { cycle: number; result: LearningEvaluation; locations: NonNullable<Hap['context']['locations']> };
 
@@ -32,7 +42,7 @@ function timeAt(revision: Revision, cycle: number) {
   return revision.time + (cycle - revision.cycle) / revision.result.cps;
 }
 
-function scheduleEvents(output: (line: LearningLine) => AudioGroup, revision: Revision, from: number, to: number) {
+function scheduleEvents(output: (line: LearningLine, time: number) => AudioGroup | undefined, revision: Revision, from: number, to: number) {
   const result = revision.audition ?? revision.result;
   try {
     const onsets = result.patterns.flatMap(line => line.pattern
@@ -45,7 +55,7 @@ function scheduleEvents(output: (line: LearningLine) => AudioGroup, revision: Re
       const when = timeAt(revision, onset);
       if (when < from - cycleTolerance || when >= to - cycleTolerance) continue;
       const duration = (Number(hap.whole.end) - onset) / result.cps;
-      output(line).trigger(hap, when, duration, result.cps);
+      output(line, when)?.trigger(hap, when, duration, result.cps);
     }
   } catch {
     // A time-varying pattern can fail beyond the initial evaluation window.
@@ -115,27 +125,43 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     const start = context.currentTime + attackLead;
     const opening = { time: start, cycle: timed?.fromCycle ?? 0, result: latest, audition: initial?.result };
     const revisions: Revision[] = [opening];
+    let handoverTime = Infinity;
     let end = initial ? start + 2 / latest.cps : Infinity;
+    let handedOver = false;
     let scheduledThrough = start;
     let frame = 0;
     const group = createEditorAudioGroup(context, mix(context), 'music');
     music = group;
     const fade = timed?.fade;
     const fadingGroup = fade && createEditorAudioGroup(context, mix(context), 'music');
-    const route = (line: LearningLine) => fade && fadingGroup && fade.includes(line) ? fadingGroup : group;
+    const route = (line: LearningLine, time: number) => {
+      if (!fade || !fadingGroup || !fade.includes(line)) return group;
+      if (time < handoverTime) return fadingGroup;
+    };
     if (timed) {
       rescheduleWhilePlaying = (endCycle, fadeFromCycle) => {
-        end = timeAt(opening, endCycle);
+        handoverTime = timeAt(opening, endCycle);
+        end = handoverTime + timed.continueForSeconds;
         const now = context.currentTime;
         group.gain.cancelScheduledValues(now);
         group.gain.setValueAtTime(0, end);
         if (fadingGroup && fadeFromCycle !== undefined) {
           fadingGroup.gain.cancelScheduledValues(now);
           fadingGroup.gain.setValueAtTime(1, timeAt(opening, fadeFromCycle));
-          fadingGroup.gain.linearRampToValueAtTime(0, end);
+          fadingGroup.gain.linearRampToValueAtTime(0, handoverTime);
         }
       };
       rescheduleWhilePlaying(timed.endCycle, fade?.fromCycle);
+    }
+
+    function stopPlayback() {
+      if (current === generation) stop();
+    }
+
+    function stopAt(time: number) {
+      if (current !== generation || time >= end) return;
+      end = time;
+      group.gain.setValueAtTime(0, end);
     }
 
     function revisionIndexAt(time: number) {
@@ -145,6 +171,15 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
 
     function schedule() {
       const now = context.currentTime;
+      if (timed && now >= end) {
+        if (handedOver) stopPlayback();
+        else {
+          releaseMusic();
+          // The output follower can still complete the view handover when its clock advances.
+          timed.onRenderEnd?.();
+        }
+        return;
+      }
       const horizon = Math.min(now + lookAhead, end);
       if (scheduledThrough < now + renderGuard) scheduledThrough = now + renderGuard;
       while (scheduledThrough < horizon) {
@@ -157,12 +192,22 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     }
 
     const readOutputTime = createOutputClock(context);
-    const finished = timed?.finished ?? initial?.finished;
     function followOutput() {
       const now = readOutputTime();
-      if (finished && now !== undefined && now >= end) {
+      if (timed && now !== undefined && now >= handoverTime) {
+        if (now >= end) {
+          stopPlayback();
+          timed.finished();
+        } else {
+          handedOver = true;
+          timed.finished({ startTime: handoverTime, endTime: end, outputTime: readOutputTime, stopAt, stop: stopPlayback });
+          if (context.currentTime >= end) stopPlayback();
+        }
+        return;
+      }
+      if (initial && now !== undefined && now >= end) {
         stop();
-        finished();
+        initial.finished();
         return;
       }
       if (now !== undefined && now >= start - cycleTolerance) {
@@ -200,11 +245,14 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     };
 
     const timer = window.setInterval(schedule, scheduleEvery);
-    dispose = () => {
+    function releaseMusic() {
       window.clearInterval(timer);
-      cancelAnimationFrame(frame);
       group.stop();
       fadingGroup?.stop();
+    }
+    dispose = () => {
+      releaseMusic();
+      cancelAnimationFrame(frame);
     };
     schedule();
     frame = requestAnimationFrame(followOutput);
