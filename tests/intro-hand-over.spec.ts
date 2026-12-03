@@ -46,7 +46,7 @@ type FadeOptions = { replay?: boolean; offline?: boolean };
 
 async function playFromFade(page: Page, { replay = false, offline = false }: FadeOptions = {}) {
   await page.addInitScript(() => {
-    Reflect.set(window, '__introStart', 'fade');
+    window.__introStart = 'fade';
     let context: BaseAudioContext | undefined;
     const starts: AudioStart[] = [];
     const start = AudioBufferSourceNode.prototype.start;
@@ -167,6 +167,18 @@ test.describe('Intro continues into Backstage', () => {
     await expect(page.getByRole('button', { name: 'Record my voice' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Play with marimba' })).toBeVisible();
     await expectSilentOutput(page, 600);
+  });
+
+  test('Intro again hands over audible drums that Stop can silence', async ({ page }) => {
+    await page.addInitScript(key => localStorage.setItem(key, '1'), firstVisitKey);
+    await startFromFade(page, { replay: true });
+    await expectAudibleOutput(page);
+    await expect(page.getByRole('button', { name: 'Record my voice' })).toBeFocused();
+
+    await page.getByRole('button', stopName).click();
+    await expect(page.getByRole('button', stopName)).toBeHidden();
+    await expectSilentOutput(page, 600);
+    expect(await page.evaluate(key => localStorage.getItem(key), firstVisitKey)).toBe('1');
   });
 
   test('the beat stops after eight measures when Backstage is left idle', async ({ page }) => {

@@ -21,7 +21,6 @@ declare global {
   interface Window {
     // Test-only: seed the named section before Go, with its preceding lines in place.
     __introStart?: Exclude<IntroSectionId, 'hand-over'>;
-    scoreweaveIntroStart?: { section: string };
   }
 }
 
@@ -196,8 +195,8 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     evaluatedSource = undefined;
     visible = latest = undefined;
     bandView = drumView = punchView = undefined;
-    const requested = window.__introStart ?? window.scoreweaveIntroStart?.section;
-    origin = (requested === undefined || requested === 'hand-over' ? undefined : sectionStart(requested)) ?? 0;
+    const requested = sectionStart(window.__introStart ?? 'melody') ?? 0;
+    origin = requested < introLength ? requested : 0;
     editor = createReadOnlyCodeEditor(frame, introTempo, labels.source, lineLabels);
     advance(introState(origin));
     // Intro again starts at once, so Go never shows.
@@ -243,6 +242,7 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     }
     if (opened !== session || startTime === undefined) return;
     startedAt = startTime;
+    heading.focus();
     timer = window.setInterval(tick, tickEvery);
     tick();
   }
@@ -278,7 +278,15 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
 
   go.addEventListener('click', () => { void start(); });
   skip.addEventListener('click', () => end());
-  window.addEventListener('pagehide', () => { if (!view.hidden) { stopClock(); player.stop(); } });
+  window.addEventListener('pagehide', () => {
+    if (view.hidden) return;
+    session++;
+    stopClock();
+    player.stop();
+  });
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && !view.hidden) open();
+  });
 
   function open(options: { autoStart?: boolean } = {}) {
     // The tap that opens the Intro again already allows sound.
