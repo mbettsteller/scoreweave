@@ -49,6 +49,10 @@ export const en = {
     lines: { melody: 'The melody', drum: 'The drums', bass: 'The bass', effect: 'Add reverb' },
   },
   learningEditor: {
+    openAsDrums: 'Open as Drum Loop',
+    noDrumLines: 'No drum lines found. A drum line looks like $: s("bd*4").',
+    drumMisfits: (lines: string) => `These lines do not fit a Drum Loop and stay in your code: ${lines}`,
+    drumMisfitLine: (line: number, text: string) => `Line ${line}: ${text}`,
     missions: {
       options: 'Mission options', reset: 'Start over', cancel: 'Cancel',
       confirmHeading: 'Start over?', confirmDetail: 'This clears your code and mission progress on this device.',
