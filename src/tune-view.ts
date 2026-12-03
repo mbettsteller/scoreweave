@@ -21,6 +21,7 @@ type Comparison = 'before' | 'after';
 
 export function setupTuneView(
   copy: typeof en, language: string, backToDemo: () => void, sessionVoice: () => VoiceSound | undefined,
+  openInCode: (lines: string) => void,
 ) {
   const section = document.querySelector<HTMLElement>('#tune')!;
   section.lang = language;
@@ -37,6 +38,7 @@ export function setupTuneView(
   const after = section.querySelector<HTMLButtonElement>('#tune-after')!;
   const code = section.querySelector<HTMLElement>('#tune-code code')!;
   const copyCode = section.querySelector<HTMLButtonElement>('#tune-copy-code')!;
+  const openCode = section.querySelector<HTMLButtonElement>('#tune-open-code')!;
   const copyStatus = section.querySelector<HTMLElement>('#tune-copy-status')!;
   const bandContainer = section.querySelector<HTMLElement>('#tune-staff-bands')!;
   const exportSound = section.querySelector<HTMLButtonElement>('#tune-export')!;
@@ -54,6 +56,7 @@ export function setupTuneView(
   exportSound.textContent = copy.drumLoop.exportSound;
   section.querySelector('#tune-code-heading')!.textContent = labels.code;
   copyCode.textContent = labels.copyCode;
+  openCode.textContent = labels.openInCode;
 
   let tune = freshTune();
   let selected: number | undefined;
@@ -319,6 +322,13 @@ export function setupTuneView(
     } catch {
       copyStatus.textContent = labels.copyCodeFailed;
     }
+  });
+
+  openCode.addEventListener('click', () => {
+    const { source } = tuneCode(displayedTune(), instruments.selection(), drums.current());
+    close();
+    section.hidden = true;
+    openInCode(source);
   });
 
   exportSound.addEventListener('click', async () => {

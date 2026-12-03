@@ -8,6 +8,7 @@ import {
   type LearningEvaluation, type LearningResult,
 } from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
+import { appendCode } from './append-code';
 import { codeAutocomplete } from './autocomplete';
 import { setupBlocks } from './blocks';
 import { clearInterruptedEvaluation, guardEvaluation, guardLearnerContinuation, interruptedEvaluation } from './crash-guard';
@@ -393,14 +394,15 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     });
   }
 
-  function open() {
+  function open(append?: string) {
     detachNetworkListener?.();
     detachNetworkListener = onSoundNeedsNetwork(soundNeedsNetwork);
     window.addEventListener('online', retrySoundLoads);
     page.hidden = false;
     document.title = editorTitle;
     void player.enableMissionFeedback().catch(() => { /* Sound remains optional. */ });
-    const source = loadEditorCode();
+    const source = append === undefined ? loadEditorCode() : appendCode(loadEditorCode(), append);
+    if (append !== undefined) saveEditorCode(source);
     recoveryPending = interruptedEvaluation();
     progress = loadMissionProgress();
     announced = progress.done.length;
@@ -564,5 +566,5 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     }
   });
 
-  return { open };
+  return { open: () => open(), openWith: (lines: string) => open(lines) };
 }

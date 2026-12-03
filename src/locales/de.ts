@@ -213,6 +213,7 @@ export const de = {
     after: 'Nachher',
     code: 'Strudel-Code',
     copyCode: 'Code kopieren',
+    openInCode: 'In Code öffnen',
     codeCopied: 'Code kopiert.',
     copyCodeFailed: 'Markiere den Code, um ihn zu kopieren.',
     changedBeat: (beat: string) => `Geänderter Schlag: ${beat}`,
