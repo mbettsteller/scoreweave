@@ -337,4 +337,7 @@ export const de = {
       back: 'Zurück zum Takt',
     },
   },
+  introJoinIn: {
+    prompt: 'Zieh eine Note nach oben oder unten.',
+  },
 };

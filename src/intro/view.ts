@@ -1,3 +1,4 @@
+import { createJoinIn } from './join-in';
 import { stack, type Pattern } from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
 import { EditorState, Text } from '@codemirror/state';
@@ -58,6 +59,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
   let origin = 0;
   let evaluatedSource: string | undefined;
   let session = 0;
+  const joinIn = createJoinIn(sectionStart, copy.introJoinIn.prompt, copy.tune.beat, tick);
 
   const player = createEditorPlayer(output => {
     const result = output?.result ?? latest;
@@ -68,6 +70,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
     punchView?.follow(output?.cycle);
     editor?.showPlaying(source?.locations, output?.locations);
     if (result && source) forgetOldSources(result);
+    joinIn.follow(output);
   });
 
   function forgetOldSources(retain: LearningEvaluation) {
@@ -88,10 +91,9 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
     const [band] = result.bands;
     if (band && !bandView) {
       const element = document.createElement('div');
-      bandView = {
-        element,
-        view: drawStaffBand(element, band.pattern, { measureCount: 1, language, labels: copy.staffBand, respectReducedMotion: true }),
-      };
+      const notation = drawStaffBand(element, band.pattern, { measureCount: 1, language, labels: copy.staffBand, respectReducedMotion: true });
+      bandView = { element, view: notation };
+      joinIn.mount(element, notation);
     }
     if (!band && bandView) {
       bandView.view.disconnect?.();
@@ -124,10 +126,12 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
     const result = evaluateLearningCode(source);
     if (!result.ok) return;
     const [drum] = drumStripSources(Text.of(source.split('\n')), result);
-    const revision = { locations: editor.captureLocations(result.locations, drum ? [...result.bands, drum] : result.bands), drum };
+    const widgets = drum ? [...result.bands, drum] : result.bands;
+    const revision = { locations: editor.captureLocations(result.locations, widgets, source), drum };
     sourceRevisions.set(result, revision);
     latest = result;
     const cycle = player.replace(result);
+    joinIn.evaluated(source, result, cycle);
     const [band] = result.bands;
     if (band) bandView?.view.replacePattern?.(band.pattern, cycle);
     punchView?.replacePattern?.(wholePattern(result), cycle);
@@ -157,6 +161,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
   }
 
   function advance(state: IntroState) {
+    state = joinIn.project(state, startedAt === undefined ? undefined : position(), current => introState(current, { instant: reducedMotion() }));
     show(state);
     evaluate(state.playable);
   }
@@ -237,6 +242,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
 
   function teardown() {
     session++;
+    joinIn.reset();
     stopClock();
     player.stop();
     bandView?.view.disconnect?.();

@@ -336,4 +336,7 @@ export const en = {
       back: 'Back to measure',
     },
   },
+  introJoinIn: {
+    prompt: 'Drag a note up or down.',
+  },
 };

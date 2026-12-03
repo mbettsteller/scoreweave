@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap, undo, undoDepth } from '@codemirror/commands';
 import { javascript } from '@codemirror/lang-javascript';
 import { HighlightStyle, syntaxHighlighting, syntaxTree } from '@codemirror/language';
-import { EditorState, MapMode, StateEffect, StateField, type Range, type Extension } from '@codemirror/state';
+import { ChangeSet, EditorState, MapMode, StateEffect, StateField, type ChangeDesc, type Range, type Extension } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, drawSelection, keymap, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
 import { portableStrudelCode } from '../staff-band/portable-code';
@@ -10,6 +10,25 @@ import type { EditorDiagnostic } from './diagnostics';
 type Location = { start: number; end: number };
 export type CodeLocations = Map<string, Location>;
 const locationKey = (start: number, end: number) => `${start}:${end}`;
+
+function mapLocations(locations: CodeLocations, changes: ChangeDesc) {
+  for (const [id, { start, end }] of locations) {
+    locations.set(id, { start: changes.mapPos(start, 1), end: changes.mapPos(end, -1) });
+  }
+}
+
+function mapTypingLocations(locations: CodeLocations, source: string, displayed: string) {
+  if (source === displayed) return;
+  let from = 0;
+  while (from < source.length && from < displayed.length && source[from] === displayed[from]) from++;
+  let to = source.length;
+  let end = displayed.length;
+  while (to > from && end > from && source[to - 1] === displayed[end - 1]) {
+    to--;
+    end--;
+  }
+  mapLocations(locations, ChangeSet.of({ from, to, insert: displayed.slice(from, end) }, source.length));
+}
 
 const toneStyle = HighlightStyle.define([
   { tag: [tags.string, tags.number], color: 'var(--saffron-on-ink)' },
@@ -120,11 +139,7 @@ export function createCodeEditor(
         EditorView.updateListener.of(update => {
           if (update.docChanged) {
             highlighted = undefined;
-            for (const locations of sources) {
-              for (const [id, { start, end }] of locations) {
-                locations.set(id, { start: update.changes.mapPos(start, 1), end: update.changes.mapPos(end, -1) });
-              }
-            }
+            for (const locations of sources) mapLocations(locations, update.changes);
             onChange(update.state.doc.toString());
             onUndoChanged(undoDepth(update.state) > 0);
           }
@@ -134,9 +149,14 @@ export function createCodeEditor(
     }),
   });
 
-  function captureLocations(ranges: readonly [number, number][], widgets: readonly { id: string; to: number }[]): CodeLocations {
+  function captureLocations(
+    ranges: readonly [number, number][],
+    widgets: readonly { id: string; to: number }[],
+    sourceBeforeTyping?: string,
+  ): CodeLocations {
     const locations = new Map(ranges.map(([start, end]) => [locationKey(start, end), { start, end }]));
     for (const { id, to } of widgets) locations.set(id, { start: to, end: to });
+    if (sourceBeforeTyping !== undefined) mapTypingLocations(locations, sourceBeforeTyping, view.state.doc.toString());
     sources.add(locations);
     return locations;
   }
