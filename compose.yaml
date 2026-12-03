@@ -11,7 +11,7 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=8m,mode=1777
     volumes:
-      - sound-cache:/var/cache/scoreweave/sounds
+      - "${SCOREWEAVE_SOUND_CACHE_SOURCE:-sound-cache}:/var/cache/scoreweave/sounds:Z"
     mem_limit: 128m
     pids_limit: 128
 

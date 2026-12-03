@@ -60,6 +60,12 @@ export const en = {
         hats: 'Make the hi-hats twice as fast.', reverb: 'Give the melody reverb.', bass: 'Get a fitting bass.',
       },
     },
+    soundNotices: {
+      loading: (sound: string) => `Loading sound “${sound}”…`,
+      outside: (host: string) => `This sound comes from an outside address (${host}).`,
+      offline: (sound: string) => `Connect to the internet once to load “${sound}”.`,
+      failed: (sound: string) => `Could not load sound “${sound}”.`,
+    },
     diagnostics: {
       line: (line: number, message: string) => `Line ${line}: ${message}`,
       missingQuote: () => 'A quote is missing around the text.',
@@ -72,6 +78,7 @@ export const en = {
       suggestion: (word: string) => `Did you mean ${word}?`,
       invalidNote: (word: string) => `“${word}” is not a note.`,
       germanNote: (note: string) => `Did you mean ${note}? In Strudel, H is b.`,
+      soundMapOffline: () => 'Connect to the internet once to load this sound map.',
       unknownSound: (word: string) => `This line is silent because “${word}” is an unknown sound.`,
       generic: () => 'This code could not play.',
       shortLink: () => 'This short link needs strudel.cc. Open it there, then copy the code from strudel.cc.',
@@ -104,6 +111,10 @@ export const en = {
     },
     done: 'Done',
     pianoRoll: 'Piano roll',
+    visuals: {
+      full: 'Pattern visual', scope: 'Oscilloscope', spiral: 'Spiral',
+      pitchwheel: 'Pitch wheel', spectrum: 'Spectrum', print: 'Event values',
+    },
     blocks: {
       palette: 'Blocks',
       melody: 'Melody',

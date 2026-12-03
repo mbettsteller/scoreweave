@@ -104,8 +104,8 @@ function melodySolution(mission: 'pitch' | 'sound' | 'reverb', doc: Text, score:
 
 function hatsSolution(doc: Text, score: MissionScore, goal: number) {
   const current = hatAttacks(score);
-  const hatLines = new Set(score.events.filter(event => event.sound === 'hh').map(event => event.line));
-  const otherAttacks = (events: MissionScore['events']) => events.filter(event => event.sound !== 'hh')
+  const hatLines = new Set(score.events.filter(event => event.drumName === 'hh').map(event => event.line));
+  const otherAttacks = (events: MissionScore['events']) => events.filter(event => event.drumName !== 'hh')
     .map(event => JSON.stringify([event.line, event.onset, event.duration, event.value])).sort().join('\n');
   const unchanged = otherAttacks(score.events);
   function meetsGoal(change: TextChange | TextChange[]) {
@@ -151,7 +151,7 @@ function hatsSolution(doc: Text, score: MissionScore, goal: number) {
   for (const number of hatLines) {
     const target = expressions.get(number);
     if (!target) continue;
-    if (score.events.every(event => event.line !== number || event.sound === 'hh')) {
+    if (score.events.every(event => event.line !== number || event.drumName === 'hh')) {
       const change = addControl(target, `.fast(${goal}/${current})`);
       if (meetsGoal(change)) return change;
     }

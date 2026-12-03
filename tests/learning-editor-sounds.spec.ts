@@ -6,7 +6,7 @@ function outputLevel(page: Page) {
   return page.evaluate(() => window.outputLevel!());
 }
 
-test('plays every offered sound with requests and the network blocked after loading', async ({ baseURL, context, page }) => {
+test('keeps the bundled teaching sounds available with the network blocked after loading', async ({ baseURL, context, page }) => {
   await observeOutput(page);
   const external: string[] = [];
   page.on('request', request => {
@@ -39,11 +39,11 @@ test('plays every offered sound with requests and the network blocked after load
   expect(external).toEqual([]);
 });
 
-test('offers beginner functions and shipped sounds while keeping the editor focused', async ({ page }) => {
+test('offers beginner functions and teaching sounds while keeping the editor focused', async ({ page }) => {
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const menu = editor.getByRole('list', { name: /^(Completions|Vorschläge)$/ });
-  await source.focus();
+  await source.click();
 
   async function type(code: string) {
     await source.press('Control+a');
@@ -73,6 +73,9 @@ test('offers beginner functions and shipped sounds while keeping the editor focu
   await expect(source).toBeFocused();
   await expect(source).toContainText('note("c4").s("piano")');
   await expect(menu).toBeHidden();
+
+  await type('$: note("c4").s("gm_pia');
+  await expect(menu.getByRole('button', { name: 'gm_piano', exact: true })).toBeVisible();
 });
 
 test('plays a sound preview over the music, lowers its level and restores it afterwards', async ({ page }) => {

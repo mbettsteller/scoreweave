@@ -55,3 +55,36 @@ test('opens a saved endless loop in recovery without running it', async ({ page 
   await expect(editor.getByRole('status').filter({ hasText: recoveryNotice })).toBeVisible();
   await expect(editor.getByRole('button', { name: /^(Play|Abspielen)$/ })).toBeEnabled();
 });
+
+test('keeps linked async code marked while its sample map is pending across an edit', async ({ page }) => {
+  let releaseMap!: () => void;
+  const held = new Promise<void>(resolve => { releaseMap = resolve; });
+  await page.route(/\/sounds\/[^?#]+\.json(?:\?|$)/, route => route.fulfill({ json: {} }));
+  await page.route('**/crash-guard-map.json', async route => {
+    await held;
+    await route.fulfill({ json: {} });
+  });
+
+  const editor = await gotoLearningEditor(page);
+  await expect(editor.getByRole('button', { name: /^(Play|Abspielen)$/ })).toBeEnabled();
+  const textbox = editor.getByRole('textbox');
+  const source = `samples('/crash-guard-map.json')
+globalThis.__asyncCodeFinished = true
+$: note("a4").s("sine")`;
+  const mark = () => page.evaluate(key => localStorage.getItem(key), evaluatingKey);
+  try {
+    const requested = page.waitForRequest('**/crash-guard-map.json');
+    await pasteCode(textbox, shareLink(source));
+    await requested;
+    expect(await mark()).toEqual(expect.any(String));
+
+    await textbox.press('Control+a');
+    await page.keyboard.insertText('globalThis.__syncCodeFinished = true\n$: note("c4").s("sine")');
+    await expect.poll(() => page.evaluate(() => Reflect.get(globalThis, '__syncCodeFinished'))).toBe(true);
+    expect(await mark()).toEqual(expect.any(String));
+  } finally {
+    releaseMap();
+  }
+  await expect.poll(() => page.evaluate(() => Reflect.get(globalThis, '__asyncCodeFinished'))).toBe(true);
+  await expect.poll(mark).toBeNull();
+});

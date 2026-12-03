@@ -102,3 +102,38 @@ $: note("a4").s("sine")`);
     { line: 3, functionName: 'midi', kind: 'external' },
   ] });
 });
+
+test('keeps scalar patterns as scalar events', () => {
+  for (const [source, value] of [["pure('e4')", 'e4'], ['pure(42)', 42]] as const) {
+    const result = evaluate(source);
+    expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value)).toEqual([value]);
+  }
+});
+
+test('accepts Kabelsalat calls with names resolved by its compiler', () => {
+  const result = evaluate('s("saw").K(audioin())');
+  expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value))
+    .toMatchObject([{ s: 'saw', workletSrc: 'audioin()' }]);
+});
+
+test('still checks JavaScript names passed to a Kabelsalat pattern placeholder', () => {
+  const source = '$: s("saw").K(S(notepat("c4")))';
+  expect(evaluateLearningCode(source)).toMatchObject({
+    ok: false, error: { kind: 'function', functionName: 'notepat', position: source.indexOf('notepat') },
+  });
+});
+
+test('explains omitted MIDI bindings on their dependent lines', () => {
+  const source = `const kb = await midikeys('x')
+const keyPattern = kb()
+$keys: keyPattern.s('tri')
+$: ((kb) => kb('bd'))(s)`;
+  const result = evaluate(source);
+  expect(result.patterns.map(({ line, sounds }) => [line, sounds])).toEqual([[4, ['bd']]]);
+  expect(result.warnings?.map(({ line, kind, functionName, position, end }) =>
+    [line, kind, functionName, source.slice(position, end)])).toEqual([
+    [1, 'external', 'midikeys', 'midikeys'],
+    [2, 'external', 'midikeys', 'kb'],
+    [3, 'external', 'midikeys', 'keyPattern'],
+  ]);
+});

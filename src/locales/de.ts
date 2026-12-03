@@ -61,6 +61,12 @@ export const de = {
         hats: 'Mach die Hihats doppelt so schnell.', reverb: 'Gib der Melodie Hall.', bass: 'Hol dir einen passenden Bass.',
       },
     },
+    soundNotices: {
+      loading: (sound: string) => `Klang „${sound}“ wird geladen …`,
+      outside: (host: string) => `Dieser Klang kommt von einer externen Adresse (${host}).`,
+      offline: (sound: string) => `Stelle einmal eine Internetverbindung her, um „${sound}“ zu laden.`,
+      failed: (sound: string) => `Der Klang „${sound}“ konnte nicht geladen werden.`,
+    },
     diagnostics: {
       line: (line: number, message: string) => `Zeile ${line}: ${message}`,
       missingQuote: () => 'Ein Anführungszeichen um den Text fehlt.',
@@ -73,6 +79,7 @@ export const de = {
       suggestion: (word: string) => `Meintest du ${word}?`,
       invalidNote: (word: string) => `„${word}“ ist keine Note.`,
       germanNote: (note: string) => `Meintest du ${note}? In Strudel heißt H b.`,
+      soundMapOffline: () => 'Stelle einmal eine Internetverbindung her, um diese Klangliste zu laden.',
       unknownSound: (word: string) => `Diese Zeile bleibt stumm, weil der Klang „${word}“ unbekannt ist.`,
       generic: () => 'Dieser Code konnte nicht abgespielt werden.',
       shortLink: () => 'Dieser Kurzlink braucht strudel.cc. Öffne ihn dort und kopiere den Code von strudel.cc.',
@@ -105,6 +112,10 @@ export const de = {
     },
     done: 'Fertig',
     pianoRoll: 'Klavierrolle',
+    visuals: {
+      full: 'Musteransicht', scope: 'Oszilloskop', spiral: 'Spirale',
+      pitchwheel: 'Tonhöhenkreis', spectrum: 'Spektrum', print: 'Ereigniswerte',
+    },
     blocks: {
       palette: 'Blöcke',
       melody: 'Melodie',

@@ -1,84 +1,114 @@
 import { writeFileSync } from 'node:fs';
-import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import type { Hap, Pattern } from '@strudel/core';
+import type { LearningEvaluation } from '../../src/staff-band/strudel';
+import { installCorpusAudio } from './audio-fixture';
 import { generateCorpus, type CorpusItem } from './generate';
 
 export { expectedCounts, upstreamClone } from './generate';
 
 export async function loadLearningRuntime() {
-  // Match the Node evaluator setup in tests/learning-expressions.spec.ts.
-  const resolution = registerHooks({
-    resolve(specifier, context, nextResolve) {
-      const resolved = nextResolve(specifier, context);
-      return specifier === '@kabelsalat/web'
-        ? nextResolve(new URL('index.mjs', resolved.url).href, context)
-        : resolved;
-    },
-  });
-  try {
-    const { evaluateLearningCode: evaluate } = await import('../../src/staff-band/strudel');
-    const core = await import('@strudel/core');
-    return { evaluate, core };
-  } finally {
-    resolution.deregister();
-  }
+  const { evaluateLearningCode: evaluate, evaluateLearningCodeAsync: evaluateAsync, learningCodeNeedsAsync: needsAsync } =
+    await import('../../src/staff-band/strudel');
+  const core = await import('@strudel/core');
+  return { evaluate, evaluateAsync, needsAsync, core };
 }
 
+type SnapshotHap = Hap & { show(compact: boolean): string };
 type SnapshotPattern = Pattern & {
-  sortHapsByPart(): { queryArc(begin: number, end: number): (Hap & { show(compact: boolean): string })[] };
+  sortHapsByPart(): { queryArc(begin: number, end: number): SnapshotHap[] };
 };
+type AnalyzerProjection = ReadonlyMap<string, 'omit' | 1>;
 
 type Outcome =
-  | { status: 'passed' }
-  | { status: 'known-failing'; reason: string; detail: string };
+  | { status: 'passed'; comparison?: 'analyzer routing' }
+  | { status: 'mismatch'; reason: string; detail: string };
 
 function firstLine(text: string) {
   return text.split('\n', 1)[0].slice(0, 240);
 }
 
-function snapshotEvents(pattern: Pattern, { suite, cycles }: CorpusItem) {
-  const haps = (pattern as SnapshotPattern).sortHapsByPart().queryArc(0, cycles);
-  return haps.map(hap => {
-    const text = hap.show(true);
-    // Upstream's tune test rounds decimals to 12 places; its doc-example test retains full precision.
-    return suite === 'tunes'
-      ? text.replace(/-?\d+\.\d+/g, value => Number(value).toFixed(12).replace(/\.?0+$/, '').replace(/\.$/, ''))
-      : text;
-  });
+function analyzerProjection(item: CorpusItem, evaluation: LearningEvaluation): AnalyzerProjection {
+  const hasAnalysis = item.events.some(event => / analyze:\S+/.test(event));
+  const usesDefault = item.events.some(event => / analyze:1(?= |\])/.test(event));
+  const projection = new Map<string, 'omit' | 1>();
+  for (const { analysisId, inline, kind, options } of evaluation.visuals) {
+    if (!analysisId) continue;
+    // The pinned oracle makes _scope and _spectrum pass-throughs. Preserve any analyzer
+    // control the oracle does expose, and reconcile only a generated destination ID.
+    if (inline && (kind === 'scope' || kind === 'spectrum') && !hasAnalysis) {
+      projection.set(analysisId, 'omit');
+    } else if (!inline && options.id === undefined && usesDefault) {
+      projection.set(analysisId, 1);
+    }
+  }
+  return projection;
 }
 
-async function compareItem(item: CorpusItem, { core, evaluate }: Awaited<ReturnType<typeof loadLearningRuntime>>): Promise<Outcome> {
+function snapshotEvent(hap: SnapshotHap, suite: CorpusItem['suite'], projection?: AnalyzerProjection) {
+  const value = hap.value;
+  if (value !== null && typeof value === 'object' && 'analyze' in value && typeof value.analyze === 'string') {
+    const projected = projection?.get(value.analyze);
+    if (projected !== undefined) {
+      hap = hap.withValue(controls => {
+        const projectedControls = { ...controls };
+        if (projected === 'omit') delete projectedControls.analyze;
+        else projectedControls.analyze = projected;
+        return projectedControls;
+      }) as SnapshotHap;
+    }
+  }
+  const text = hap.show(true);
+  // Upstream's tune test rounds decimals to 12 places; its doc-example test retains full precision.
+  return suite === 'tunes'
+    ? text.replace(/-?\d+\.\d+/g, value => Number(value).toFixed(12).replace(/\.?0+$/, '').replace(/\.$/, ''))
+    : text;
+}
+
+function equalEvents(actual: string[], expected: string[]) {
+  return actual.length === expected.length && actual.every((event, index) => event === expected[index]);
+}
+
+async function compareItem(item: CorpusItem, runtime: Awaited<ReturnType<typeof loadLearningRuntime>>): Promise<Outcome> {
   try {
-    const evaluation = await evaluate(item.source);
+    const { evaluate, evaluateAsync, needsAsync, core } = runtime;
+    const evaluation = needsAsync(item.source) ? await evaluateAsync(item.source) : evaluate(item.source);
     if (!evaluation.ok) {
       const { error } = evaluation;
       return {
-        status: 'known-failing',
+        status: 'mismatch',
         reason: error.functionName ? 'Unsupported function' : `Evaluation error (${error.kind})`,
         detail: `${error.functionName ? `${error.functionName}: ` : ''}${firstLine(error.raw)}`,
       };
     }
     const patterns = evaluation.patterns.map(({ pattern }) => pattern);
-    const events = patterns.length ? snapshotEvents(patterns.length === 1 ? patterns[0] : core.stack(...patterns), item) : [];
+    const pattern = (patterns.length === 1 ? patterns[0] : core.stack(...patterns)) as SnapshotPattern;
+    const haps = patterns.length ? pattern.sortHapsByPart().queryArc(0, item.cycles) : [];
+    const events = haps.map(hap => snapshotEvent(hap, item.suite));
+    if (equalEvents(events, item.events)) return { status: 'passed' };
+    const projection = analyzerProjection(item, evaluation);
+    if (projection.size && equalEvents(haps.map(hap => snapshotEvent(hap, item.suite, projection)), item.events)) {
+      return { status: 'passed', comparison: 'analyzer routing' };
+    }
+    const external = evaluation.warnings?.filter(warning => warning.kind === 'external');
+    if (external?.length) {
+      return { status: 'mismatch', reason: 'Excluded hardware or service', detail: external.map(warning => firstLine(warning.raw)).join(' ') };
+    }
     const difference = item.events.findIndex((event, index) => event !== events[index]);
-    if (events.length === item.events.length && difference === -1) return { status: 'passed' };
     return {
-      status: 'known-failing',
+      status: 'mismatch',
       reason: events.length === item.events.length ? 'Event contents differ' : 'Event count differs',
       detail: `Expected ${item.events.length} events, received ${events.length}. First differing event: ${difference < 0 ? item.events.length : difference}.`,
     };
   } catch (error) {
-    return { status: 'known-failing', reason: 'Evaluator or query threw', detail: firstLine(String(error)) };
+    return { status: 'mismatch', reason: 'Evaluator or query threw', detail: firstLine(String(error)) };
   }
 }
 
 function resetRuntime(core: Awaited<ReturnType<typeof loadLearningRuntime>>['core']) {
-  // Upstream restores these settings after every test. They do not exist on the older runtime.
-  for (const [name, value] of [['useRNG', 'legacy'], ['setDefaultJoin', 'in']]) {
-    const reset: unknown = Reflect.get(core, name);
-    if (typeof reset === 'function') reset(value);
-  }
+  // Match upstream's afterEach.
+  Reflect.get(core, 'useRNG')('legacy');
+  core.setDefaultJoin('in');
 }
 
 export async function compareCorpus() {
@@ -86,10 +116,8 @@ export async function compareCorpus() {
   const runtime = await loadLearningRuntime();
   const counts = { tunes: { total: 0, passed: 0, failed: 0 }, examples: { total: 0, passed: 0, failed: 0 } };
   const results: ({ suite: CorpusItem['suite']; title: string; cycles: number } & Outcome)[] = [];
-  const fetch = globalThis.fetch;
+  const restore = installCorpusAudio();
   try {
-    // Upstream's event oracle stubs samples(). Return empty maps so a query never depends on sample downloads.
-    globalThis.fetch = async () => Response.json({});
     for (const item of items) {
       const outcome = await compareItem(item, runtime);
       const { suite, title, cycles } = item;
@@ -101,10 +129,10 @@ export async function compareCorpus() {
       resetRuntime(runtime.core);
     }
   } finally {
-    globalThis.fetch = fetch;
+    restore();
   }
   const reportPath = join(directory, 'results.json');
   writeFileSync(reportPath, JSON.stringify({ upstreamCommit, counts, results }, null, 2) + '\n');
-  console.log(`Corpus: tunes ${counts.tunes.passed}/${counts.tunes.total}, examples ${counts.examples.passed}/${counts.examples.total}, ${counts.tunes.failed + counts.examples.failed} known failures. ${reportPath}`);
+  console.log(`Corpus: tunes ${counts.tunes.passed}/${counts.tunes.total}, examples ${counts.examples.passed}/${counts.examples.total}, ${counts.tunes.failed + counts.examples.failed} mismatches. ${reportPath}`);
   return { counts, reportPath };
 }

@@ -1,6 +1,31 @@
 [
   {
     "name": "Shared drum and bass pattern",
-    "url": "https://strudel.cc/#c2V0Q3BzKDE0MC82MC80KQokOiBzKCJzYmQhNCIpLnRyYW5zKC0yKS5kdWNrKCIyOjM6NCIpLmR1Y2thdHRhY2soLjIpLmR1Y2tkZXB0aCguOCkKJGJhc3M6IG4oaXJhbmQoMTApLnN1Yig3KS5zZWcoMTYpKS5zY2FsZSgiYzptaW5vciIpLnJpYig0NiwxKS5kaXN0b3J0KCIyLjI6LjMiKS5zKCJzYXd0b290aCIpLmxwZigyMDApLmxwZW52KDEuMTA0KS5scHEoMTIpLm9yYml0KDIpLl9waWFub3JvbGwoKQ%3D%3D"
+    "provenance": "Reconstructed from the decoded program preserved in ticket 01.",
+    "url": "https://strudel.cc/#c2V0Q3BzKDE0MC82MC80KQokOiBzKCJzYmQhNCIpLnRyYW5zKC0yKS5kdWNrKCIyOjM6NCIpLmR1Y2thdHRhY2soLjIpLmR1Y2tkZXB0aCguOCkKCiRiYXNzOiBuKGlyYW5kKDEwKS5zdWIoNykuc2VnKDE2KSkuc2NhbGUoImM6bWlub3IiKS5yaWIoNDYsMSkuZGlzdG9ydCgiMi4yOi4zIikKICAucygic2F3dG9vdGgiKS5scGYoMjAwKS5scGVudihzbGlkZXIoMS4xMDQsMCw4KSkubHBxKDEyKS5vcmJpdCgyKS5fcGlhbm9yb2xsKCk%3D",
+    "expectedLines": [
+      {
+        "line": 2,
+        "sound": "sbd",
+        "onsets": 4
+      },
+      {
+        "line": 4,
+        "sound": "sawtooth",
+        "onsets": 16
+      }
+    ],
+    "slider": 1.104
+  },
+  {
+    "name": "Default prebake with ratchet",
+    "provenance": "Fixture built from the pinned default prebake comment and definition.",
+    "url": "https://strudel.cc/#Ly8gUHJlYmFrZSBzY3JpcHQKLy8KLy8gVGhpcyBpcyBjb2RlIHRoYXQgaXMgbG9hZGVkIGJlZm9yZSB5b3VyIHBhdHRlcm4gaXMgcnVuLgovLyBZb3UgY2FuIHVzZSBpdCB0byBkZWZpbmUgY3VzdG9tIGZ1bmN0aW9ucyB0byB1c2UgaW4gYW55IHBhdHRlcm4uCi8vIAovLyBUaGlzIGlzIGFuIGluaXRpYWwgZXhhbXBsZSBzY3JpcHQuIFlvdSBjYW4gZWRpdCBpdCB0byBhZGQgCi8vIHlvdXIgb3duIGZ1bnRpb25zLgovLwovLyBUbyB1c2UgYSBzY3JpcHQgc2hhcmVkIGJ5IHNvbWUgb3RoZXIgdXNlciB5b3UgY2FuIHVzZQovLyB0aGUgaW1wb3J0LWJ1dHRvbiBvciBwYXN0ZSB0aGUgc2NyaXB0IGluIHRoaXMgZWRpdG9yLgoKY29uc3QgcmF0Y2hldCA9IHJlZ2lzdGVyKCdyYXRjaGV0JywgKHBhdCkgPT4gcGF0LnNvbWV0aW1lcyhwbHkoMikpKQoKJDogcygiYmQiKS5yYXRjaGV0KCk%3D",
+    "expectedLines": [
+      {
+        "line": 14,
+        "sound": "bd"
+      }
+    ]
   }
 ]

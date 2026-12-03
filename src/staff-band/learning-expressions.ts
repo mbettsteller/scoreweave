@@ -1,15 +1,16 @@
 import { Pattern, silence } from '@strudel/core';
 import { registerTranspilerPlugin, transpiler } from '@strudel/transpiler';
 import type { AnyNode } from 'acorn';
+import { visualMethodNames } from '../learning-editor/visual-sources';
 import { bindLearningTidal, learningScope } from './learning-scope';
 import { learningReplNames } from './learning-repl';
 
-const localPatternMethods = new Set(['p', 'q', 'cpm', 'staff', '_staff', '_pianoroll']);
+const localPatternMethods = new Set(['p', 'q', 'cpm', 'staff', '_staff', '_pianoroll', ...visualMethodNames]);
 const patternInstanceProperties = new Set(['query', '__pure', '__pure_loc', '__steps', '_Pattern']);
 const isNumberedProperty = (name: string) => /^[dpq][1-9]$/.test(name);
 const isFunction = (node: AnyNode) => node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression'
   || node.type === 'ArrowFunctionExpression';
-export type LearningPatternMethods = Record<string, (pattern: Pattern, argument: unknown) => Pattern>;
+export type LearningPatternMethods = Record<string, (pattern: Pattern, ...args: unknown[]) => Pattern>;
 
 export function propertyName(access: Extract<AnyNode, { type: 'MemberExpression' }>) {
   const { property } = access;
@@ -35,7 +36,7 @@ export function learningMethodNames() {
 
 export const learningFunctionNames = [...new Set([
   ...Object.entries(learningScope()).filter(([, value]) => typeof value === 'function').map(([name]) => name),
-  ...learningMethodNames(), ...learningReplNames,
+  ...learningMethodNames(), ...learningReplNames, 'slider',
 ])];
 
 export function isLearningCallable(name: string) {
@@ -138,7 +139,7 @@ export function runLearningExpressions(
 ): unknown {
   const lookup = (receiver: unknown, name: string, bind = true) => {
     const handler = methods[name];
-    if (receiver instanceof Pattern && handler) return (argument: unknown) => handler(receiver, argument);
+    if (receiver instanceof Pattern && handler) return (...args: unknown[]) => handler(receiver, ...args);
     if (receiver instanceof Pattern && isNumberedProperty(name)) {
       return name[0] === 'q' ? silence : methods.p(receiver, Number(name[1]));
     }

@@ -75,7 +75,7 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     if (result && source) forgetOldSources(result);
     const shift = joinIn.follow(output);
     if (shift) player.rescheduleEnding(introLength + shift, fadeStart + shift);
-  });
+  }, { teaching: true });
 
   function forgetOldSources(retain: LearningEvaluation) {
     for (const [result, { locations }] of sourceRevisions) {

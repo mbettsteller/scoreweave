@@ -1,8 +1,11 @@
 const evaluatingKey = 'scoreweave.learning-editor.evaluating';
+const mark = crypto.getRandomValues(new Uint32Array(2)).join('-');
+let activeEvaluations = 0;
 
 export function interruptedEvaluation() {
   try {
-    return localStorage.getItem(evaluatingKey) !== null;
+    const saved = localStorage.getItem(evaluatingKey);
+    return saved !== null && (saved !== mark || activeEvaluations === 0);
   } catch {
     return false;
   }
@@ -16,17 +19,20 @@ export function clearInterruptedEvaluation() {
   }
 }
 
-export function guardEvaluation<Result>(evaluate: () => Result): Result {
-  const token = crypto.getRandomValues(new Uint32Array(2)).join('-');
+export function guardEvaluation<Result>(evaluate: () => Result): Result;
+export function guardEvaluation(evaluate: () => unknown) {
+  activeEvaluations++;
   try {
-    localStorage.setItem(evaluatingKey, token);
+    localStorage.setItem(evaluatingKey, mark);
   } catch {
-    return evaluate();
+    // Evaluation still works without device storage.
   }
 
   const clear = () => {
+    // An older async revision can still run learner code after a newer edit finishes.
+    if (--activeEvaluations !== 0) return;
     try {
-      if (localStorage.getItem(evaluatingKey) === token) clearInterruptedEvaluation();
+      if (localStorage.getItem(evaluatingKey) === mark) clearInterruptedEvaluation();
     } catch {
       // Storage can become unavailable between starting and finishing an evaluation.
     }
@@ -36,8 +42,9 @@ export function guardEvaluation<Result>(evaluate: () => Result): Result {
   try {
     const result = evaluate();
     if (result instanceof Promise) {
+      const settling = result.finally(clear);
       asynchronous = true;
-      return result.finally(clear) as Result;
+      return settling;
     }
     return result;
   } finally {

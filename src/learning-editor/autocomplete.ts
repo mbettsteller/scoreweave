@@ -3,7 +3,8 @@ import { type EditorState, StateEffect, StateField } from '@codemirror/state';
 import { EditorView, keymap, showTooltip, tooltips, type Tooltip } from '@codemirror/view';
 import { learningMethodNames } from '../staff-band/learning-expressions';
 import { beginnerFunctions, beginnerHelp } from './beginner-help';
-import { editorSoundExample, offeredEditorSounds } from './sounds';
+import { offeredEditorSounds, registeredEditorSoundNames } from './sound-names';
+import { editorSoundExample } from './sounds';
 import './autocomplete.css';
 
 type Completion = { name: string; description?: string; example?: string };
@@ -45,9 +46,13 @@ function getOptions(language: string) {
   const available = learningMethodNames();
   const beginner = Object.keys(beginnerFunctions).filter(name => available.includes(name));
   const order = [...beginner, ...available.filter(name => !beginner.includes(name)).sort()];
-  const methods: Completion[] = order.map(name => ({ name, ...beginnerHelp(name, language) }));
-  const sounds: Completion[] = offeredEditorSounds.map(name => ({ name, example: editorSoundExample(name) }));
-  return { function: methods, sound: sounds };
+  return order.map(name => ({ name, ...beginnerHelp(name, language) }));
+}
+
+function matchingSounds(prefix: string): Completion[] {
+  const names = prefix ? registeredEditorSoundNames() : offeredEditorSounds;
+  return names.filter(name => /^[a-z0-9_]+$/.test(name) && name.startsWith(prefix)).slice(0, 40)
+    .map(name => ({ name, example: editorSoundExample(name) }));
 }
 
 export const dismissCompletion = StateEffect.define<null>();
@@ -75,7 +80,10 @@ export function codeAutocomplete(options: Options) {
       if (!focused) return value.focused ? { focused, selected: -1 } : value;
       if (!focusChanged && !transaction.docChanged && !transaction.selection) return value;
       const match = matchCompletion(transaction.state);
-      const items = match && choices[match.kind].filter(option => option.name.toLowerCase().startsWith(match.prefix.toLowerCase()));
+      const prefix = match?.prefix.toLowerCase() ?? '';
+      const items = match && (match.kind === 'sound'
+        ? matchingSounds(prefix)
+        : choices.filter(option => option.name.toLowerCase().startsWith(prefix)));
       return { focused, selected: -1, menu: match && items?.length ? { match, items } : undefined };
     },
   });

@@ -1,6 +1,7 @@
 import { tokenizer, type Token } from 'acorn';
 import { learningFunctionNames } from '../staff-band/learning-expressions';
 import type { LearningError, LearningLine } from '../staff-band/strudel';
+import { soundMapNeedsNetwork } from './sound-sources';
 
 export type EditorDiagnostic = {
   line?: number;
@@ -8,7 +9,7 @@ export type EditorDiagnostic = {
   end?: number;
   severity: 'error' | 'warning';
   key: 'missingQuote' | 'missingBracket' | 'extraBracket' | 'missingDot' | 'miniCharacter'
-    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound'
+    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'soundMapOffline'
     | 'shortLink' | 'invalidLink' | 'interruptedCode' | 'heavyPattern' | 'generic';
   detail?: string;
   suggestion?: string;
@@ -114,6 +115,7 @@ export function explainLearningError(error: LearningError, source: string): Edit
   if (error.kind === 'external') {
     return { ...diagnosis, key: 'externalFunction', detail: error.functionName, position: error.position, end: error.end };
   }
+  if (error.raw === soundMapNeedsNetwork) return { ...diagnosis, key: 'soundMapOffline' };
   if (error.kind === 'syntax' && /^Unterminated (?:string constant|template)/.test(error.raw)) {
     return { ...diagnosis, key: 'missingQuote' };
   }
@@ -140,9 +142,12 @@ export function explainLearningError(error: LearningError, source: string): Edit
 
 export function explainSoundWarnings(patterns: readonly LearningLine[], names: readonly string[]) {
   const warnings = new Map<number, EditorDiagnostic>();
+  const known = new Set(names);
   for (const { line, sounds } of patterns) {
     if (warnings.has(line)) continue;
-    const unknown = sounds.find(name => !names.includes(name.toLowerCase()));
+    const lineSounds = sounds.map(name => name.toLowerCase());
+    const unknown = sounds.find((name, index) => !known.has(lineSounds[index])
+      && !lineSounds.some(candidate => candidate.endsWith(`_${lineSounds[index]}`) && known.has(candidate)));
     if (unknown !== undefined) {
       warnings.set(line, { line, severity: 'warning', key: 'unknownSound', detail: unknown,
         suggestion: closestName(unknown, names) });

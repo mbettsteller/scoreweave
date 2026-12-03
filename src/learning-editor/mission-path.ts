@@ -42,7 +42,7 @@ function pitchChanged(melody: MissionScore['melody'], opening: MissionScore['mel
 }
 
 export function hatAttacks(score: MissionScore) {
-  return new Set(score.events.filter(event => event.sound === 'hh').map(event => event.onset)).size;
+  return new Set(score.events.filter(event => event.drumName === 'hh').map(event => event.onset)).size;
 }
 
 function hatGoal(score: MissionScore) {

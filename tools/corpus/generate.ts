@@ -6,8 +6,6 @@ import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const expectedCounts = { tunes: 31, examples: 534 };
-// The legacy interpreter has no vendor pin. Keep its baseline on the initial corpus revision.
-const initialCorpusCommit = '1686ff877c4090b93497c9cef9c0a639e2035bf7';
 const repository = join(import.meta.dirname, '../..');
 const upstream = join(homedir(), 'src/strudel-upstream');
 const require = createRequire(import.meta.url);
@@ -28,11 +26,13 @@ export function upstreamClone() {
   return existsSync(join(upstream, '.git')) ? upstream : undefined;
 }
 
-function run(cwd: string, log: string, command: string, args: string[], stdout?: string) {
+function run(cwd: string, log: string, command: string, args: string[],
+  { stdout, env }: { stdout?: string; env?: NodeJS.ProcessEnv } = {},
+) {
   const logFile = openSync(log, 'a');
   const output = stdout ? openSync(stdout, 'w') : logFile;
   try {
-    execFileSync('timeout', ['--kill-after=5s', '120s', command, ...args], { cwd, stdio: ['ignore', output, logFile] });
+    execFileSync('timeout', ['--kill-after=5s', '120s', command, ...args], { cwd, env, stdio: ['ignore', output, logFile] });
   } catch (error) {
     throw new Error(`${command} ${args.join(' ')} failed. See ${log}`, { cause: error });
   } finally {
@@ -83,7 +83,8 @@ export async function generateCorpus() {
   if (!clone) throw new Error(`Corpus did not run. The pinned upstream clone is missing at ${upstream}.`);
 
   const pin = join(repository, 'vendor/strudel/COMMIT');
-  const upstreamCommit = existsSync(pin) ? readFileSync(pin, 'utf8').trim() : initialCorpusCommit;
+  if (!existsSync(pin)) throw new Error('Corpus did not run. The vendor/strudel/COMMIT pin is missing.');
+  const upstreamCommit = readFileSync(pin, 'utf8').trim();
   if (!/^[0-9a-f]{40}$/.test(upstreamCommit)) throw new Error('Expected the full pinned upstream commit.');
 
   const cache = join(repository, '.scratch/corpus');
@@ -95,7 +96,7 @@ export async function generateCorpus() {
   mkdirSync(checkout);
 
   try {
-    run(clone, log, 'git', ['archive', upstreamCommit], archive);
+    run(clone, log, 'git', ['archive', upstreamCommit], { stdout: archive });
     run(checkout, log, 'tar', ['-xf', archive]);
     const packageManager: string = JSON.parse(readFileSync(join(checkout, 'package.json'), 'utf8')).packageManager;
     run(checkout, log, 'npm', ['exec', '--yes', `--package=${packageManager}`, '--', 'pnpm', 'install', '--frozen-lockfile', '--ignore-scripts']);
@@ -107,7 +108,12 @@ export async function generateCorpus() {
     run(checkout, log, './node_modules/.bin/vitest', [
       'run', '--update', '--maxWorkers=1', '--minWorkers=1', '--reporter=json', `--outputFile=${reportPath}`,
       ...suites.map(suite => `test/${suite}`),
-    ]);
+    ], { env: {
+      ...process.env,
+      NODE_OPTIONS: [process.env.NODE_OPTIONS, `--import=${new URL('./oracle-network.mjs', import.meta.url).href}`]
+        .filter(Boolean).join(' '),
+      SCOREWEAVE_ORACLE_REQUEST_LOG: join(directory, 'oracle-requests.log'),
+    } });
     const report: UpstreamReport = JSON.parse(readFileSync(reportPath, 'utf8'));
 
     const tunes: Record<string, string> = await import(pathToFileURL(join(checkout, 'website/src/repl/tunes.mjs')).href);

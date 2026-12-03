@@ -5,6 +5,8 @@ import {
 import { h, m, mini, minify } from '@strudel/mini';
 import { getWidgetID, registerWidgetType, transpiler } from '@strudel/transpiler';
 import { parse } from 'acorn';
+import { collectLearningSliders, type LiveSlider } from '../learning-editor/slider-sources';
+import { collectLearningVisuals, type VisualSource } from '../learning-editor/visual-sources';
 import { runLearningExpressions, transpileLearningExpressions, type LearningPatternMethods } from './learning-expressions';
 import { learningLiteralControls } from './learning-literal-controls';
 import { createLearningRepl, defaultCps } from './learning-repl';
@@ -43,7 +45,7 @@ function createStaffBandCollector(
   collectWidgetLine: (id: string) => void = () => {},
 ) {
   const widgetPositions = new Map(widgets
-    .filter(widget => widget.type === '_staff' || widget.type === '_pianoroll')
+    .filter(widget => ['_staff', '_pianoroll', '_punchcard'].includes(widget.type))
     .map(widget => [getWidgetID(widget), widget.to]));
   const inline = new Map<string, InlineStaffBand>();
   const punchCards = new Map<string, InlineStaffBand>();
@@ -68,6 +70,7 @@ function createStaffBandCollector(
     },
     _staff: (pattern, id) => collectWidget(inline, pattern, id),
     _pianoroll: (pattern, id) => collectWidget(punchCards, pattern, id),
+    _punchcard: (pattern, id) => collectWidget(punchCards, pattern, id),
     p(pattern, label) {
       if (typeof label !== 'string') throw new TypeError('Expected a pattern label.');
       if (label.startsWith('_') || label.endsWith('_')) return silence;
@@ -114,6 +117,8 @@ export type LearningEvaluation = {
   bands: (InlineStaffBand & { line: number })[];
   punchCards: (InlineStaffBand & { line: number })[];
   locations: [number, number][];
+  visuals: (VisualSource & { line: number })[];
+  sliders: LiveSlider[];
   cps: number;
   warnings?: LearningError[];
 };
@@ -140,7 +145,7 @@ class UnknownLearningName extends Error {
 
 const longestLearningSource = 32_000;
 const emptyLearningEvaluation = (): LearningEvaluation =>
-  ({ ok: true, patterns: [], bands: [], punchCards: [], locations: [], cps: defaultCps });
+  ({ ok: true, patterns: [], bands: [], punchCards: [], locations: [], visuals: [], sliders: [], cps: defaultCps });
 
 export function learningCodeNeedsAsync(source: string): boolean {
   if (source.length > longestLearningSource || !source.trim()) return false;
@@ -188,7 +193,7 @@ function prepareLearningExecution(
   const repl = createLearningRepl(() => clock?.getTime() ?? 0);
   let statementIndex: number | undefined;
   const widgetStatements = new Map<string, number>();
-  const bindings: Record<string, unknown> = { ...repl.bindings };
+  const bindings: Record<string, unknown> = { ...repl.bindings, slider: pure };
   if (soundBindings?.samples) bindings.samples = soundBindings.samples;
   if (soundBindings?.aliasBank) bindings.aliasBank = soundBindings.aliasBank;
   for (let id = 1; id <= 9; id++) {
@@ -198,6 +203,13 @@ function prepareLearningExecution(
   const { error, unsupported } = analyzeLearningNames(parsed, source, { ...learningScope(), ...bindings });
   if (error) throw new UnknownLearningName(error);
   const program = transpileLearningExpressions(source, new Set(unsupported.keys()));
+  const { sliderWithID, sliders } = collectLearningSliders(program.widgets ?? []);
+  const visual = collectLearningVisuals(program.widgets ?? [], id => {
+    if (statementIndex !== undefined) widgetStatements.set(id, statementIndex);
+    return { to: statementIndex === undefined ? source.length : body[statementIndex]?.end ?? source.length, statement: statementIndex };
+  });
+  bindings.sliderWithID = sliderWithID;
+  bindings.pianoroll = visual.pianoroll;
   location.kind = 'pattern';
   const { methods, result } = createStaffBandCollector(program.widgets ?? [], id => {
     if (statementIndex !== undefined) widgetStatements.set(id, statementIndex);
@@ -210,7 +222,7 @@ function prepareLearningExecution(
     return runLearningExpressions(program, bindings, (line, index) => {
       location.line = line;
       statementIndex = index;
-    }, methods, allowAsync);
+    }, { ...methods, ...visual.methods }, allowAsync);
   }
 
   function finish(value: unknown): LearningEvaluation {
@@ -231,9 +243,7 @@ function prepareLearningExecution(
         const sample = queryLearningEvents(item.pattern, cycle, cycle + 1, { cps });
         limited ||= sample.limited;
         for (const event of sample.events) {
-          if (typeof event.value !== 'object' || event.value === null) {
-            throw new Error('Expected a note or sound pattern.');
-          }
+          if (typeof event.value !== 'object' || event.value === null) continue;
           const { note, s, bank } = event.value as Record<string, unknown>;
           if (typeof note === 'string' && Number.isNaN(Number(note))) noteToMidi(note);
           if (typeof bank === 'string') sounds.add(`${bank}_${typeof s === 'string' ? s : 'triangle'}`);
@@ -244,7 +254,7 @@ function prepareLearningExecution(
       patterns.push({ line: item.line, pattern: item.pattern, sounds: [...sounds] });
     }
     const statementAt = (offset: number) => body.find(node => node.start <= offset && node.end >= offset);
-    const visibleWidget = (widget: InlineStaffBand) => {
+    const visibleWidget = <T extends { id: string; to: number }>(widget: T) => {
       const index = widgetStatements.get(widget.id);
       const node = index === undefined ? statementAt(widget.to) : body[index];
       if (index !== undefined && repl.labelStatements.has(index) && !audibleStatements.has(index)) return [];
@@ -255,6 +265,7 @@ function prepareLearningExecution(
     return {
       ok: true, patterns, bands: inline,
       punchCards: punchCards.flatMap(visibleWidget),
+      visuals: [...visual.visuals.values()].flatMap(visibleWidget), sliders: [...sliders.values()],
       locations: program.miniLocations ?? [], cps,
       ...(warnings.length ? { warnings } : {}),
     };

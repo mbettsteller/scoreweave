@@ -2,7 +2,11 @@ import { isolateHistory } from '@codemirror/commands';
 import { ChangeSet, Text } from '@codemirror/state';
 import type { Pattern } from '@strudel/core';
 import type { en } from '../locales/en';
-import { evaluateLearningCode, type LearningEvaluation } from '../staff-band/strudel';
+import { onSoundNeedsNetwork } from '../offline/register';
+import {
+  evaluateLearningCode, evaluateLearningCodeAsync, learningCodeNeedsAsync,
+  type LearningEvaluation, type LearningResult,
+} from '../staff-band/strudel';
 import { drawStaffBand } from '../staff-band/view';
 import { codeAutocomplete } from './autocomplete';
 import { setupBlocks } from './blocks';
@@ -12,6 +16,7 @@ import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-st
 import { createCodeEditor, type CodeLocations } from './editor';
 import { codeHelp } from './help-card';
 import { strudelLinkPaste } from './link-paste';
+import { liveSliderExtensions, showLiveSliders } from './live-sliders';
 import { createEditorPlayer } from './player';
 import { checkMissionPath, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
 import { missionSolution } from './mission-solution';
@@ -19,7 +24,13 @@ import { setupMissionStrip } from './mission-strip';
 import { clearEditorProgress, loadEditorCode, loadMissionProgress, saveEditorCode, saveMissionProgress, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
 import { setupNumberSliders } from './sliders';
-import { editorSoundNames, prepareEditorSounds } from './sounds';
+import { retryEditorSoundLoads } from './sound-loading';
+import { registeredEditorSoundNames } from './sound-names';
+import { prepareEditorPrebake } from './sound-prebake';
+import { createEditorSampleBindings, type SoundNotice } from './sound-sources';
+import { prepareEditorSounds } from './sounds';
+import type { VisualSource } from './visual-sources';
+import { drawLearningVisual } from './visual-view';
 import './style.css';
 
 export function setupLearningEditor(copy: typeof en, language: string, back: () => void) {
@@ -35,6 +46,53 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const diagnostic = page.querySelector<HTMLElement>('#learning-editor-diagnostic')!;
   const symbolDiagnostic = symbols.querySelector<HTMLElement>('.learning-editor-symbol-diagnostic')!;
   const labels = copy.learningEditor;
+  const soundStatus = document.createElement('div');
+  soundStatus.className = 'learning-editor-sound-status';
+  soundStatus.setAttribute('role', 'status');
+  status.after(soundStatus);
+  const externalSounds = new Set<string>();
+  const soundLoads = new Map<number, { notice: SoundNotice; detail: string; url?: string }>();
+  const networkMisses = new Set<string>();
+  let detachNetworkListener: (() => void) | undefined;
+
+  function soundNeedsNetwork(url: string) {
+    networkMisses.add(url);
+    for (const load of soundLoads.values()) {
+      if (load.url === url) load.notice = 'offline';
+    }
+    showSoundStatus();
+  }
+
+  function retrySoundLoads() {
+    networkMisses.clear();
+    retryEditorSoundLoads();
+  }
+
+  function showSoundStatus() {
+    const messages = [...Array.from(externalSounds, host => labels.soundNotices.outside(host)),
+      ...Array.from(soundLoads, ([line, { notice, detail }]) =>
+        labels.diagnostics.line(line, labels.soundNotices[notice](detail)))];
+    soundStatus.replaceChildren(...messages.map(message => {
+      const row = document.createElement('div');
+      row.textContent = message;
+      return row;
+    }));
+  }
+
+  function reportSoundStatus(line: number, notice: SoundNotice | undefined, detail: string, path?: string) {
+    const url = path && new URL(path, document.baseURI).href;
+    if (notice === 'failed' && url && networkMisses.has(url)) notice = 'offline';
+    if (notice === 'outside') externalSounds.add(detail);
+    else if (notice) soundLoads.set(line, { notice, detail, url });
+    else soundLoads.delete(line);
+    showSoundStatus();
+  }
+
+  const largeVisual = document.createElement('section');
+  largeVisual.className = 'learning-full-visual';
+  largeVisual.setAttribute('aria-label', labels.visuals.full);
+  largeVisual.hidden = true;
+  frame.before(largeVisual);
 
   page.lang = language;
   heading.textContent = labels.heading;
@@ -44,11 +102,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   symbols.setAttribute('aria-label', labels.symbols);
 
   type InlineView = {
-    follow: (cycle?: number) => void;
+    follow: (cycle?: number, cps?: number) => void;
     replacePattern?: (pattern: Pattern, cycle?: number) => void;
     disconnect?: () => void;
   };
-  const widgets = new Map<string, { element: HTMLElement; view: InlineView; drum?: DrumStripSource }>();
+  const widgets = new Map<string, { element: HTMLElement; view: InlineView; drum?: DrumStripSource; visual?: VisualSource }>();
+  let large: { source: VisualSource; view: InlineView } | undefined;
   const drumRevisions = new WeakMap<LearningEvaluation, DrumStripSource[]>();
   const sourceRevisions = new Map<LearningEvaluation, CodeLocations>();
   let editor: ReturnType<typeof createCodeEditor> | undefined;
@@ -64,14 +123,18 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   let recoveryPending = false;
   let playing = false;
   let transportRequest = 0;
+  let mapsReady = false;
+  let evaluationVersion = 0;
+  let asyncEvaluation: Promise<void> | undefined;
   const player = createEditorPlayer(output => {
     const result = output?.result ?? latest;
     const source = result && sourceRevisions.get(result);
     if (result && source && result !== visible) applyWidgets(result, source);
-    widgets.forEach(widget => widget.view.follow(output?.cycle));
+    widgets.forEach(widget => widget.view.follow(output?.cycle, result?.cps));
+    large?.view.follow(output?.cycle, result?.cps);
     editor?.showPlaying(source, output?.locations);
     if (result && source) forgetOldSources(result);
-  });
+  }, { soundStatus: reportSoundStatus });
 
   let active: Mission | undefined;
   let progress: MissionProgress = { done: [] };
@@ -197,27 +260,55 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   }
 
   function evaluate(source: string) {
-    if (recoveryPending) return;
-    guardEvaluation(() => applyEvaluation(source));
+    if (recoveryPending || !editor) return;
+    const version = ++evaluationVersion;
+    const isCurrent = () => evaluationVersion === version && editor?.view.state.doc.toString() === source;
+    externalSounds.clear();
+    soundLoads.clear();
+    showSoundStatus();
+    const bindings = createEditorSampleBindings((notice, detail) => {
+      if (notice === 'outside' && isCurrent()) {
+        externalSounds.add(detail);
+        showSoundStatus();
+      }
+    }, isCurrent);
+    if (learningCodeNeedsAsync(source)) {
+      evaluated = undefined;
+      const task = prepareEditorPrebake().then(() => {
+        if (!isCurrent()) return;
+        return guardEvaluation(async () => {
+          const result = await evaluateLearningCodeAsync(source, bindings, player);
+          if (isCurrent()) applyEvaluation(source, result);
+        });
+      }).finally(() => {
+        if (task === asyncEvaluation) asyncEvaluation = undefined;
+      });
+      asyncEvaluation = task;
+      return;
+    }
+    asyncEvaluation = undefined;
+    guardEvaluation(() => applyEvaluation(source, evaluateLearningCode(source, bindings, player)));
   }
 
-  function applyEvaluation(source: string) {
+  function applyEvaluation(source: string, evaluation: LearningResult) {
     if (!editor) return;
-    const evaluation = evaluateLearningCode(source, undefined, player);
     if (!evaluation.ok) {
       evaluated = undefined;
       updateMissions();
       showDiagnostics([explainLearningError(evaluation.error, source)]);
       return;
     }
-    const warnings = explainSoundWarnings(evaluation.patterns, editorSoundNames);
+    const warnings = explainSoundWarnings(evaluation.patterns, registeredEditorSoundNames());
+    if (!mapsReady) warnings.clear();
     showDiagnostics([...(evaluation.warnings ?? []).map(warning => explainLearningError(warning, source)), ...warnings.values()]);
     const result = warnings.size
       ? { ...evaluation, patterns: evaluation.patterns.filter(({ line }) => !warnings.has(line)) }
       : evaluation;
     const sources = [...result.bands, ...result.punchCards];
+    const inlineVisuals = result.visuals.filter(visual => visual.inline);
+    showLiveSliders(editor.view, result.sliders);
     const drums = drumStripSources(editor.view.state.doc, result);
-    const locations = editor.captureLocations(result.locations, [...sources, ...drums]);
+    const locations = editor.captureLocations(result.locations, [...sources, ...drums, ...inlineVisuals]);
     sourceRevisions.set(result, locations);
     drumRevisions.set(result, drums);
     lastWorkingSource = source;
@@ -230,11 +321,31 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     forgetOldSources(result);
   }
 
+  function visualLabel({ kind }: VisualSource) {
+    if (kind === 'pianoroll' || kind === 'punchcard' || kind === 'wordfall') return labels.pianoRoll;
+    if (kind === 'tscope' || kind === 'fscope') return labels.visuals.scope;
+    return labels.visuals[kind];
+  }
+
   function applyWidgets(result: LearningEvaluation, locations: CodeLocations) {
     if (!editor) return;
     visible = result;
     const drums = drumRevisions.get(result) ?? [];
-    const sources = [...result.bands, ...result.punchCards, ...drums].sort((a, b) => a.to - b.to);
+    const fullVisual = result.visuals.filter(visual => !visual.inline).at(-1);
+    if (fullVisual !== large?.source) {
+      large?.view.disconnect?.();
+      large = undefined;
+      largeVisual.replaceChildren();
+      largeVisual.hidden = !fullVisual;
+      if (fullVisual) {
+        const element = document.createElement('div');
+        const view = drawLearningVisual(element, fullVisual, visualLabel(fullVisual));
+        largeVisual.append(element);
+        large = { source: fullVisual, view };
+      }
+    }
+    const sources = [...result.bands, ...result.punchCards, ...drums, ...result.visuals.filter(visual => visual.inline)]
+      .sort((a, b) => a.to - b.to);
     const cardIds = new Set(result.punchCards.map(card => card.id));
     for (const [id, widget] of widgets) {
       if (sources.some(source => source.id === id)) continue;
@@ -244,15 +355,17 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     editor.showBands(sources.map(source => {
       const { id, to, pattern } = source;
       const drum = 'weavable' in source ? source : undefined;
+      const visual = 'options' in source ? source : undefined;
       let widget = widgets.get(id);
-      if (!widget || widget.drum !== drum) {
+      if (!widget || widget.drum !== drum || widget.visual !== visual) {
+        widget?.view.disconnect?.();
         const element = document.createElement('div');
-        const view = drum
-          ? drawDrumStrip(element, drum, result.cps, labels.blocks.drumPattern(drum.line))
+        const view = visual ? drawLearningVisual(element, visual, visualLabel(visual))
+          : drum ? drawDrumStrip(element, drum, result.cps, labels.blocks.drumPattern(drum.line))
           : cardIds.has(id) ? drawPunchCard(element, pattern, labels.pianoRoll) : drawStaffBand(element, pattern, {
             measureCount: 1, language, labels: copy.staffBand, respectReducedMotion: true,
           });
-        widget = { element, view, drum };
+        widget = { element, view, drum, visual };
         widgets.set(id, widget);
       }
       return { to: locations.get(id)?.end ?? to, element: widget.element };
@@ -267,6 +380,9 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   }
 
   function open() {
+    detachNetworkListener?.();
+    detachNetworkListener = onSoundNeedsNetwork(soundNeedsNetwork);
+    window.addEventListener('online', retrySoundLoads);
     page.hidden = false;
     document.title = `${labels.heading} · ScoreWeave`;
     void player.enableMissionFeedback().catch(() => { /* Sound remains optional. */ });
@@ -278,13 +394,20 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     missionStrip.render(active, progress.done);
     if (opening.ok) player.replace(opening);
     undo.disabled = true;
-    editor = createCodeEditor(frame, source, labels.source, code => {
+    editor = createCodeEditor(frame, source, labels.source, (code, fromLiveSlider) => {
       saveEditorCode(code);
       if (recoveryPending) return;
+      if (fromLiveSlider) {
+        if (pending === undefined && evaluated) {
+          lastWorkingSource = code;
+          updateMissions(evaluated);
+        }
+        return;
+      }
       window.clearTimeout(pending);
       pending = window.setTimeout(() => {
         pending = undefined;
-        evaluate(code);
+        if (editor) evaluate(editor.view.state.doc.toString());
       }, 280);
     }, showSymbols, available => { undo.disabled = !available; }, [
       strudelLinkPaste({
@@ -299,6 +422,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       codeHelp({ language, ...labels.help, play: copy.instrumentDemo.play, preview }),
       blocks.extensions,
       sliders.extensions,
+      liveSliderExtensions(labels.slider),
     ]);
     blocks.attach(editor.view);
     if (recoveryPending) showDiagnostics([{ key: 'interruptedCode', severity: 'warning' }]);
@@ -306,7 +430,11 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     status.textContent = '';
     const openedEditor = editor;
     play.disabled = true;
-    void prepareEditorSounds().catch(() => {
+    void Promise.all([prepareEditorSounds(), prepareEditorPrebake()]).then(() => {
+      if (editor !== openedEditor) return;
+      mapsReady = true;
+      if (pending === undefined && !asyncEvaluation) evaluate(editor.view.state.doc.toString());
+    }).catch(() => {
       if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
     }).finally(() => {
       if (editor === openedEditor) play.disabled = false;
@@ -316,15 +444,27 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
 
   function closeEditor() {
     stop();
+    evaluationVersion++;
+    asyncEvaluation = undefined;
+    detachNetworkListener?.();
+    detachNetworkListener = undefined;
+    window.removeEventListener('online', retrySoundLoads);
+    networkMisses.clear();
     window.clearTimeout(pending);
     pending = undefined;
     widgets.forEach(widget => widget.view.disconnect?.());
     widgets.clear();
+    large?.view.disconnect?.();
+    large = undefined;
+    largeVisual.replaceChildren();
+    largeVisual.hidden = true;
     blocks.close();
     editor?.view.destroy();
     editor = undefined;
     showSymbols(false);
     showDiagnostics();
+    externalSounds.clear();
+    showSoundStatus();
     sourceRevisions.clear();
     latest = evaluated = visible = undefined;
     lastWorkingSource = startCode;
@@ -351,6 +491,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     playing = false;
     play.textContent = copy.instrumentDemo.play;
     player.stop();
+    soundLoads.clear();
+    showSoundStatus();
   }
 
   function flushEvaluation() {
@@ -393,6 +535,11 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     playing = true;
     play.textContent = copy.instrumentDemo.stop;
     try {
+      while (asyncEvaluation) {
+        await asyncEvaluation;
+        if (request !== transportRequest) return;
+        flushEvaluation();
+      }
       await player.play();
     } catch (error) {
       if (request !== transportRequest) return;
