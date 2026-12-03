@@ -1,7 +1,7 @@
 import { shortAudioRelease } from './audio-mix';
 import { beatsPerMeasure } from './phrase';
 import { tuneBeatCount, type Tune } from './tune';
-import { createTuneTrack, nextTuneBeat } from './tune-transport';
+import { createTuneTrack, earliestTuneStart, nextTuneBeat } from './tune-transport';
 
 type TuneMelodyRenderer<Notes> = {
   hasTails: (notes: Notes) => boolean;
@@ -14,10 +14,11 @@ export function createTuneMelody<Notes>(
   initialNotes: Notes,
   renderer: TuneMelodyRenderer<Notes>,
   once = false,
+  scheduleStart?: (earliestTime: number) => number | undefined,
 ) {
   const { context } = output;
   const buffer = renderer.render(initialTune, initialNotes, 0);
-  const start = context.currentTime + 0.06;
+  const start = scheduleStart?.(earliestTuneStart(context)) ?? (context.currentTime + 0.06);
   const track = createTuneTrack(output, start, once ? tuneBeatCount : undefined, shortAudioRelease);
   let scores = [{ beat: 0, tune: initialTune }];
   const outputRevisions = [{ beat: 0, tune: initialTune, notes: initialNotes }];

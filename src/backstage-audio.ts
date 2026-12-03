@@ -22,6 +22,11 @@ type DrumChoice = 'opening' | AudioBuffer | undefined;
 
 export type BackstageInstrument = { instrument: 'marimba' } | { instrument: 'voice'; voice: VoiceSound };
 
+type BackstageStart = {
+  scheduleStart: (earliestTime: number) => number | undefined;
+  onStart: () => void;
+};
+
 export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) {
   let generation = 0;
   let release: (() => void) | undefined;
@@ -39,7 +44,7 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     follow();
   }
 
-  async function prepareOpeningDrums(context: AudioContext) {
+  async function prepareOpeningDrums(context = getAudioContext()) {
     if (openingMeasure) return openingMeasure;
     const renderer = getDrumRenderer(context);
     await renderer.prepare(steps);
@@ -54,7 +59,7 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     if (replace === replaceDrums && choice === drumChoice) replace(measure);
   }
 
-  async function play(tune: Tune, selection: BackstageInstrument) {
+  async function play(tune: Tune, selection: BackstageInstrument, timing?: BackstageStart) {
     stop();
     const current = generation;
     const context = getAudioContext();
@@ -89,7 +94,7 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
           ? renderVoiceMelody(context, length, timeline, notes.voice)
           : renderMarimba(context, length, timeline);
       },
-    });
+    }, false, timing?.scheduleStart);
     melody = track;
     const { start } = track;
     const drums = createTuneTrack(output, start);
@@ -98,11 +103,14 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     output.connect(context.destination);
 
     const outputTime = createOutputClock(context);
+    let announceStart = timing?.onStart;
     let frame = requestAnimationFrame(followOutput);
 
     function followOutput() {
       const now = outputTime();
       if (now !== undefined && now >= start) {
+        announceStart?.();
+        announceStart = undefined;
         const elapsed = now - start;
         const elapsedBeats = Math.floor(elapsed / tuneBeatDuration);
         const beat = elapsedBeats % tuneBeatCount;
@@ -130,5 +138,6 @@ export function createBackstageAudio(follow: (note?: SoundingTuneNote) => void) 
     update: (tune: Tune) => melody?.update(tune),
     select: (selection: BackstageInstrument) => melody?.select(selection),
     selectDrums,
+    prepareOpeningDrums,
   };
 }
