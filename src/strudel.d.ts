@@ -101,7 +101,11 @@ declare module '@strudel/transpiler' {
     id?: string;
     emitMiniLocations?: boolean;
     addReturn?: boolean;
-    statementMarker?: string;
+    learning?: {
+      statement: string;
+      method: string;
+      markAsync(): void;
+    };
   }
   export function registerTranspilerPlugin(plugin: {
     walk(context: { options: Options }): {
