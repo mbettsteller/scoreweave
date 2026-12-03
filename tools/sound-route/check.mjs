@@ -45,8 +45,10 @@ function upstreamRequests() {
 async function checkRoute() {
   assert.deepEqual(await upstreamRequests(), [], 'loading the app does not fetch sound data');
   for (const host of upstreamHosts) {
-    const path = '/dir/caf%C3%A9%20kick.wav?version=1&strudel=1';
-    const sound = `/sounds/${host}${path}`;
+    const path = '/dir/caf%C3%A9%20kick.wav';
+    const firstQuery = '?version=1&strudel=1';
+    const secondQuery = '?version=2&strudel=1';
+    const sound = `/sounds/${host}${path}${firstQuery}`;
     const miss = await send(sound, {
       headers: { Host: 'outside.invalid', Cookie: 'secret=1', Authorization: 'secret', Referer: 'https://outside.invalid' },
     });
@@ -62,9 +64,12 @@ async function checkRoute() {
     assert.equal(hit.status, 200);
     assert.equal(hit.body, miss.body);
     assert.equal(hit.headers['x-sound-cache'], 'HIT');
+    const variant = await send(`/sounds/${host}${path}${secondQuery}`);
+    assert.equal(variant.status, 200);
+    const keepsQuery = host === 'shabda.ndre.gr';
+    assert.equal(variant.headers['x-sound-cache'], keepsQuery ? 'MISS' : 'HIT');
     const forwarded = (await upstreamRequests()).filter(entry => entry.host === host);
-    assert.equal(forwarded.length, 1, sound);
-    assert.equal(forwarded[0].path, path);
+    assert.deepEqual(forwarded.map(entry => entry.path), keepsQuery ? [path + firstQuery, path + secondQuery] : [path]);
     assert.equal(forwarded[0].servername, host);
     for (const header of ['cookie', 'authorization', 'referer']) {
       assert.equal(forwarded[0].headers[header], undefined, header);
@@ -181,6 +186,24 @@ switch (process.argv[3]) {
     assert.equal((await send(`${cdn}/untrusted.wav`)).status, 502);
     console.log('Refused an untrusted upstream certificate');
     break;
+  case 'rate-limit': {
+    const statuses = [];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      statuses.push((await send(`${cdn}/rate.wav`)).status);
+    }
+    assert.equal(statuses[0], 200);
+    assert.ok(statuses.includes(429), JSON.stringify(statuses));
+    assert.equal((await send('/')).status, 200);
+    console.log('Rate-limited the sound route and kept the app available');
+    break;
+  }
+  case 'connection-limit': {
+    const replies = await Promise.all([0, 1, 2].map(index => send(`${cdn}/slow-${index}.wav`)));
+    assert.deepEqual(replies.map(reply => reply.status).sort(), [200, 200, 429]);
+    assert.equal((await upstreamRequests()).filter(entry => entry.path.startsWith('/slow-')).length, 2);
+    console.log('Limited concurrent sound downloads before reaching the upstream');
+    break;
+  }
   default:
     await checkRoute();
 }

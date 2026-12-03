@@ -5,7 +5,7 @@ const requests = [];
 createServer({
   key: readFileSync('/fixture/upstream.key'),
   cert: readFileSync('/fixture/upstream.crt'),
-}, (request, response) => {
+}, async (request, response) => {
   if (request.url === '/requests') {
     response.end(JSON.stringify(requests));
     return;
@@ -22,6 +22,7 @@ createServer({
     response.writeHead(302, { Location: 'https://outside.invalid/sound.wav' }).end();
     return;
   }
+  if (request.url.startsWith('/slow-')) await new Promise(resolve => setTimeout(resolve, 750));
 
   const bytes = request.url.startsWith('/large-')
     ? Buffer.alloc(300 * 1024, 97)
