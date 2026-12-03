@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pasteCode, shareLink } from './learning-editor-clipboard';
 import { gotoLearningEditor } from './navigation';
 
 const evaluatingKey = 'scoreweave.learning-editor.evaluating';
@@ -35,12 +36,7 @@ test('saves imported source and sets the mark before evaluating it', async ({ pa
   const source = `globalThis.__scoreweaveLinkMark = localStorage.getItem('${evaluatingKey}')
 globalThis.__scoreweaveLinkCode = localStorage.getItem('scoreweave.learning-editor.code')
 $: note("a4").s("sine")`;
-  const link = `https://strudel.cc/#${encodeURIComponent(Buffer.from(source, 'utf8').toString('base64'))}`;
-  await editor.getByRole('textbox').evaluate((element, payload) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', payload);
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-  }, link);
+  await pasteCode(editor.getByRole('textbox'), shareLink(source));
 
   await expect.poll(() => page.evaluate(() => Reflect.get(globalThis, '__scoreweaveLinkCode'))).toBe(source);
   expect(await page.evaluate(() => Reflect.get(globalThis, '__scoreweaveLinkMark'))).toEqual(expect.any(String));

@@ -1,20 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { pasteCode, shareLink } from './learning-editor-clipboard';
 import { gotoLearningEditor } from './navigation';
 import { observeOutput, outputPitch } from './web-audio';
-
-function shareLink(code: string, host = 'strudel.cc') {
-  const hash = encodeURIComponent(Buffer.from(code, 'utf8').toString('base64'));
-  return `https://${host}/#${hash}`;
-}
-
-async function paste(source: Locator, text: string) {
-  await source.focus();
-  await source.evaluate((element, payload) => {
-    const clipboardData = new DataTransfer();
-    clipboardData.setData('text/plain', payload);
-    element.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
-  }, text);
-}
 
 async function code(source: Locator) {
   return (await source.locator('.cm-line').allTextContents()).join('\n');
@@ -28,7 +15,7 @@ $: s("sbd!4").trans(-2).duck("2:3:4").duckattack(.2).duckdepth(.8)
 
 $bass: n(irand(10).sub(7).seg(16)).scale("c:minor").rib(46,1).distort("2.2:.3")
   .s("sawtooth").lpf(200).lpenv(slider(1.104,0,8)).lpq(12).orbit(2)._pianoroll()`;
-  await paste(source, shareLink(shared));
+  await pasteCode(source, shareLink(shared));
   await expect.poll(() => code(source)).toBe(shared);
 });
 
@@ -49,11 +36,11 @@ $: note("a4").s("sine").ratchet()`;
     prompts.push(dialog.type());
     void dialog.dismiss();
   });
-  await paste(source, link);
+  await pasteCode(source, link);
   expect(prompts).toEqual(['confirm']);
   await expect.poll(() => code(source)).toBe(draft);
   page.once('dialog', dialog => { void dialog.accept(); });
-  await paste(source, link);
+  await pasteCode(source, link);
   await expect.poll(() => code(source)).toBe(shared);
   await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
   await expect.poll(() => outputPitch(page)).toBeCloseTo(440, -1);
@@ -63,7 +50,7 @@ test('a short link displays a hint and leaves the code intact', async ({ page })
   const editor = await gotoLearningEditor(page);
   const source = editor.getByRole('textbox');
   const before = await code(source);
-  await paste(source, 'https://strudel.cc/?id=1234');
+  await pasteCode(source, 'https://strudel.cc/?id=1234');
   await expect(editor.getByRole('status').filter({
     hasText: /copy the code from strudel\.cc|kopiere den code von strudel\.cc/i,
   })).toBeVisible();
