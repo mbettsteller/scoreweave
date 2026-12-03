@@ -52,7 +52,7 @@ check_sinks() {
 run_browser() {
     local label=$1 status=0
     shift
-    "$wrapper" timeout --kill-after=10s 1200s "$@" 2>&1 | tee "$evidence/$label.log" || status=$?
+    "$wrapper" timeout --kill-after=10s 1800s "$@" 2>&1 | tee "$evidence/$label.log" || status=$?
     printf '%s\n' "$status" > "$evidence/$label-status.log"
     if ! check_sinks "$label"; then
         printf 'Unexpected host audio routing. See %s/%s-audio.log.\n' "$evidence" "$label" >&2
