@@ -17,6 +17,11 @@ $: cpm(120, s("hh"))`);
   }
 });
 
+test('starts tempo-less code at the pinned website tempo', () => {
+  expect(evaluate('s("bd")').cps).toBe(0.5);
+  expect(evaluate('').cps).toBe(0.5);
+});
+
 test('uses the pinned label counter, muting, solo and per-line id controls', () => {
   const result = evaluate(`const labelSound = new Pattern(state => pure({ s: state.controls.id }).query(state))
 $: labelSound
