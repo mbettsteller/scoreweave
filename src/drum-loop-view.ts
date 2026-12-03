@@ -384,9 +384,9 @@ export function setupDrumLoopView(
     audio.stop();
   });
 
-  function open() {
+  function open(loaded?: { loop: DrumLoop; note: string }) {
     const current = ++opening;
-    exportStatus.textContent = '';
+    exportStatus.textContent = loaded?.note ?? '';
     melody.disabled = true;
     melody.checked = false;
     instrument = 'piano';
@@ -394,8 +394,8 @@ export function setupDrumLoopView(
     voice = sessionVoice();
     voiceLabel.hidden = !voice;
     updateMelody();
-    loop = guidedDrumLoop.slice(0, 1);
-    guide.hidden = false;
+    loop = loaded ? fillDrumLoop(loaded.loop) : guidedDrumLoop.slice(0, 1);
+    guide.hidden = !!loaded;
     weave.replaceChildren();
     renderCode();
     renderGuide();
@@ -413,5 +413,5 @@ export function setupDrumLoopView(
     }
   }
 
-  return { open };
+  return { open: () => open(), openLoop: (loop: DrumLoop, note: string) => open({ loop, note }) };
 }

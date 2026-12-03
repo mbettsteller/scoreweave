@@ -146,3 +146,21 @@ export function parseDrumLoop(source: string): DrumLoop | undefined {
   }
   return fillDrumLoop(lines);
 }
+
+export type DrumLineMisfit = { line: number; text: string };
+
+// A drum line is a `$:` or `_$:` line that starts with s(...). Other code is not looked at.
+const drumCandidate = /^[ \t]*_?\$:[ \t]*s[ \t]*\(/;
+
+// Reads the drum lines out of any code. Lines that start like a drum line but do not fit are reported.
+export function readDrumLines(source: string): { loop?: DrumLoop; misfits: DrumLineMisfit[] } {
+  const lines: DrumLine[] = [];
+  const misfits: DrumLineMisfit[] = [];
+  source.split(/\r\n|\r|\n/).forEach((text, index) => {
+    if (!drumCandidate.test(text)) return;
+    const line = lines.length < drumLineLimit ? parseDrumCodeLine(text) : undefined;
+    if (line) lines.push(line);
+    else misfits.push({ line: index + 1, text: text.trim() });
+  });
+  return { loop: lines.length ? fillDrumLoop(lines) : undefined, misfits };
+}

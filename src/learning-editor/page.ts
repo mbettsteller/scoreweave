@@ -7,6 +7,7 @@ import {
   evaluateLearningCode, evaluateLearningCodeAsync, learningCodeAsyncReason,
   type LearningEvaluation, type LearningResult,
 } from '../staff-band/strudel';
+import { readDrumLines, type DrumLoop } from '../drum-loop';
 import { drawStaffBand } from '../staff-band/view';
 import { appendCode } from './append-code';
 import { codeAutocomplete } from './autocomplete';
@@ -36,11 +37,15 @@ import type { VisualSource } from './visual-sources';
 import { drawLearningVisual } from './visual-view';
 import './style.css';
 
-export function setupLearningEditor(copy: typeof en, language: string, back: () => void) {
+export function setupLearningEditor(
+  copy: typeof en, language: string, back: () => void,
+  openDrums: (loop: DrumLoop, note: string) => void,
+) {
   const page = document.querySelector<HTMLElement>('#learning-editor')!;
   const heading = page.querySelector<HTMLElement>('#learning-editor-heading')!;
   const play = page.querySelector<HTMLButtonElement>('#learning-editor-play')!;
   const undo = page.querySelector<HTMLButtonElement>('#learning-editor-undo')!;
+  const drums = page.querySelector<HTMLButtonElement>('#learning-editor-drums')!;
   const status = page.querySelector<HTMLElement>('#learning-editor-status')!;
   const returnButton = page.querySelector<HTMLButtonElement>('#learning-editor-back')!;
   const frame = page.querySelector<HTMLElement>('.learning-editor-frame')!;
@@ -103,6 +108,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   heading.textContent = labels.heading;
   play.textContent = copy.instrumentDemo.play;
   undo.setAttribute('aria-label', labels.undo);
+  drums.textContent = labels.openAsDrums;
   returnButton.textContent = copy.backstage.back;
   symbols.setAttribute('aria-label', labels.symbols);
 
@@ -503,6 +509,21 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   });
 
   undo.addEventListener('click', () => editor?.undo());
+
+  // Reads the drum lines out of the code. The code itself is never changed.
+  drums.addEventListener('click', () => {
+    if (!editor) return;
+    flushEvaluation();
+    const { loop, misfits } = readDrumLines(editor.view.state.doc.toString());
+    const named = misfits.map(({ line, text }) => labels.drumMisfitLine(line, text)).join(' · ');
+    if (!loop) {
+      status.textContent = misfits.length ? labels.drumMisfits(named) : labels.noDrumLines;
+      return;
+    }
+    closeEditor();
+    page.hidden = true;
+    openDrums(loop, misfits.length ? labels.drumMisfits(named) : '');
+  });
 
   function stop() {
     transportRequest++;

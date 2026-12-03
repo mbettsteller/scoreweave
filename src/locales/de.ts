@@ -50,6 +50,10 @@ export const de = {
     lines: { melody: 'Die Melodie', drum: 'Die Trommeln', bass: 'Der Bass', effect: 'Hall hinzufügen' },
   },
   learningEditor: {
+    openAsDrums: 'Als Drum Loop öffnen',
+    noDrumLines: 'Keine Drum-Zeilen gefunden. Eine Drum-Zeile sieht so aus: $: s("bd*4").',
+    drumMisfits: (lines: string) => `Diese Zeilen passen nicht in einen Drum Loop und bleiben in deinem Code: ${lines}`,
+    drumMisfitLine: (line: number, text: string) => `Zeile ${line}: ${text}`,
     missions: {
       options: 'Missionsoptionen', reset: 'Von vorn', cancel: 'Abbrechen',
       confirmHeading: 'Von vorn anfangen?', confirmDetail: 'Dein Code und dein Missionsfortschritt werden auf diesem Gerät gelöscht.',
