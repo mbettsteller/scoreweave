@@ -1,12 +1,13 @@
 import { tokenizer, type Token } from 'acorn';
 import { learningFunctionNames } from '../staff-band/learning-expressions';
 import type { LearningError, LearningLine } from '../staff-band/strudel';
+import { soundMapNeedsNetwork } from './sound-sources';
 
 export type EditorDiagnostic = {
   line?: number;
   severity: 'error' | 'warning';
   key: 'missingQuote' | 'missingBracket' | 'extraBracket' | 'missingDot' | 'miniCharacter'
-    | 'unknownFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'generic';
+    | 'unknownFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'soundMapOffline' | 'generic';
   detail?: string;
   suggestion?: string;
   raw?: string;
@@ -107,6 +108,7 @@ function closestName(word: string, names: readonly string[]) {
 
 export function explainLearningError(error: LearningError, source: string): EditorDiagnostic {
   const diagnosis = { line: error.line, severity: 'error' } as const;
+  if (error.raw === soundMapNeedsNetwork) return { ...diagnosis, key: 'soundMapOffline' };
   if (error.kind === 'syntax' && /^Unterminated (?:string constant|template)/.test(error.raw)) {
     return { ...diagnosis, key: 'missingQuote' };
   }

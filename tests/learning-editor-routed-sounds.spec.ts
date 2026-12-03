@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pcmWav } from '../src/wav';
 import { gotoLearningEditor } from './navigation';
 import { expectSilentOutput, observeOutput } from './web-audio';
 
@@ -8,29 +9,9 @@ const shabda = '/sounds/shabda.ndre.gr';
 const fonts = '/sounds/felixroos.github.io/webaudiofontdata/sound/';
 const exampleOrigin = 'https://example.org';
 
-function sampleWave() {
-  const size = 8192;
-  const rate = 44100;
-  const bytes = Buffer.alloc(44 + size * 2);
-  bytes.write('RIFF', 0);
-  bytes.writeUInt32LE(bytes.length - 8, 4);
-  bytes.write('WAVEfmt ', 8);
-  bytes.writeUInt32LE(16, 16);
-  bytes.writeUInt16LE(1, 20);
-  bytes.writeUInt16LE(1, 22);
-  bytes.writeUInt32LE(rate, 24);
-  bytes.writeUInt32LE(rate * 2, 28);
-  bytes.writeUInt16LE(2, 32);
-  bytes.writeUInt16LE(16, 34);
-  bytes.write('data', 36);
-  bytes.writeUInt32LE(size * 2, 40);
-  for (let i = 0; i < size; i++) {
-    bytes.writeInt16LE(Math.round(6000 * Math.sin(2 * Math.PI * 440 * i / rate)), 44 + i * 2);
-  }
-  return bytes;
-}
-
-const fixtureWave = sampleWave();
+const sampleRate = 44100;
+const frames = Float32Array.from({ length: 8192 }, (_, index) => 0.18 * Math.sin(2 * Math.PI * 440 * index / sampleRate));
+const fixtureWave = Buffer.from(await pcmWav(frames, sampleRate).arrayBuffer());
 const maps: Record<string, unknown> = {
   [`${cdn}/piano.json`]: { piano: { A4: 'piano.wav' } },
   [`${cdn}/vcsl.json`]: { bell_vcsl: { A4: 'bell%20A4.wav' }, cold_sample: 'cold.wav', offline_sample: 'offline.wav' },
@@ -104,6 +85,7 @@ test('loads only default maps at startup and plays the requested browser sounds 
 
   for (const [part, path] of [
     ['s("sbd!4")', undefined],
+    ['note("a4").s("z_sawtooth")', undefined],
     ['s("bd").bank("RolandTR909")', `${cdn}/tidal-drum-machines/machines/RolandTR909/kick.wav`],
     ['s("bd")', `${cdn}/uzu-drumkit/kick.wav`],
     ['note("a4").s("gm_piano")', fonts],
@@ -198,4 +180,40 @@ test('explains why a never-loaded sample needs a connection', async ({ page, con
   await expect(editor.getByRole('status').filter({ hasText: /Connect to the internet once|einmal eine Internetverbindung/ }))
     .toContainText('offline_sample');
   await expectSilentOutput(page, 200);
+  await page.unroute('**/offline.wav');
+  await context.setOffline(false);
+  await expectOutput(page);
+});
+
+test('uses the service worker network-miss message for the affected line', async ({ page, baseURL }) => {
+  await observeOutput(page);
+  await mockSoundRoute(page, baseURL!);
+  await page.route('**/offline.wav', async route => {
+    await page.evaluate(url => {
+      navigator.serviceWorker.dispatchEvent(new MessageEvent('message', {
+        data: { type: 'scoreweave:sound-needs-network', url },
+      }));
+    }, route.request().url());
+    await route.abort();
+  });
+  const editor = await gotoLearningEditor(page);
+  await enterCode(page, editor, 'setcpm(120)\n$: s("offline_sample")');
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  expect(await page.evaluate(() => navigator.onLine)).toBe(true);
+  await expect(editor.getByRole('status').filter({ hasText: /Line 2: Connect to the internet|Zeile 2: Stelle einmal/ }))
+    .toContainText('offline_sample');
+});
+
+test('plays a sawtooth bass and the synthesized kick in the same tune', async ({ page, baseURL }) => {
+  await observeOutput(page);
+  await mockSoundRoute(page, baseURL!);
+  const editor = await gotoLearningEditor(page);
+  await enterCode(page, editor,
+    'setcpm(60)\n$: s("sbd ~").orbit(1)\n$bass: note("~ a3").s("sawtooth").lpf(200).lpenv(1.104).distort("2.2:.3").orbit(2)');
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expect.poll(() => page.evaluate(() => window.outputLevel!()), { intervals: [20, 40] }).toBeGreaterThan(0.35);
+  await expect.poll(() => page.evaluate(() => {
+    const pitch = window.outputPitch!(-50);
+    return pitch > 210 && pitch < 230;
+  }), { intervals: [20, 40] }).toBe(true);
 });

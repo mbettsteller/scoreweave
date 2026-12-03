@@ -5,8 +5,6 @@ import {
 import { editorSampleBanks } from './sound-banks';
 import { bundledSoundName, canPlayEditorSound, editorDrumName } from './sound-names';
 
-export { offeredEditorSounds, editorSoundNames, canPlayEditorSound } from './sound-names';
-
 let ready: Promise<void> | undefined;
 let sampleRetry = 0;
 
@@ -26,7 +24,7 @@ async function initialize() {
       return onTriggerSample(time, sound === 'marimba'
         ? { ...value, speed: Number(value.speed ?? 1) / 2, clip: value.clip ?? 1 }
         : value, ended, bank);
-    }, { type: 'sample', samples: bank, bundled: true });
+    }, { type: 'sample', samples: bank });
   }
   const loaded = await Promise.allSettled([loadWorklets(), ...banks.flatMap(([sound, bank]) => primeBank(sound, bank))]);
   const failure = loaded.find(result => result.status === 'rejected');

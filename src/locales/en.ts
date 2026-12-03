@@ -77,6 +77,7 @@ export const en = {
       suggestion: (word: string) => `Did you mean ${word}?`,
       invalidNote: (word: string) => `“${word}” is not a note.`,
       germanNote: (note: string) => `Did you mean ${note}? In Strudel, H is b.`,
+      soundMapOffline: () => 'Connect to the internet once to load this sound map.',
       unknownSound: (word: string) => `This line is silent because “${word}” is an unknown sound.`,
       generic: () => 'This code could not play.',
     },

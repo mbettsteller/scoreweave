@@ -9,7 +9,7 @@ export const editorOrbitCount = 16;
 export const defaultEditorOrbit = 1;
 let nextOrbit = 64;
 
-export type EditorSoundStatus = (line: number, notice: SoundNotice | undefined, sound: string) => void;
+export type EditorSoundStatus = (line: number, notice: SoundNotice | undefined, sound: string, url?: string) => void;
 
 export function editorLogicalOrbit(value: unknown) {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < editorOrbitCount ? value : defaultEditorOrbit;
@@ -98,19 +98,19 @@ export function createEditorAudioGroup(
     if (!keys) pending.set(line, keys = new Set());
     if (keys.has(load.key)) return;
     keys.add(load.key);
-    soundStatus?.(line, 'loading', requested);
+    soundStatus?.(line, 'loading', requested, load.url);
     void load.promise.then(() => {
       keys.delete(load.key);
-      if (!active) return;
+      if (!active || (when < context.currentTime && !canStartLate())) return;
       if (!keys.size) soundStatus?.(line, undefined, requested);
-      if (when >= context.currentTime || canStartLate()) play(name, lateTime());
+      play(name, lateTime());
     }, () => {
       keys.delete(load.key);
       if (!active || !canStartLate()) return;
       let failed = unavailable.get(line);
       if (!failed) unavailable.set(line, failed = new Set());
       failed.add(load.key);
-      soundStatus?.(line, navigator.onLine ? 'failed' : 'offline', requested);
+      soundStatus?.(line, navigator.onLine ? 'failed' : 'offline', requested, load.url);
       fallback();
     });
   }

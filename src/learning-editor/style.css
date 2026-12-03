@@ -22,13 +22,15 @@
 }
 
 #learning-editor-status,
-#learning-editor-diagnostic {
+#learning-editor-diagnostic,
+.learning-editor-sound-status {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 #learning-editor-status:empty,
 #learning-editor-diagnostic:empty,
+.learning-editor-sound-status:empty,
 .learning-editor-symbol-diagnostic:empty {
   display: none;
 }

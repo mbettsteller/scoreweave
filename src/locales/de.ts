@@ -78,6 +78,7 @@ export const de = {
       suggestion: (word: string) => `Meintest du ${word}?`,
       invalidNote: (word: string) => `„${word}“ ist keine Note.`,
       germanNote: (note: string) => `Meintest du ${note}? In Strudel heißt H b.`,
+      soundMapOffline: () => 'Stelle einmal eine Internetverbindung her, um diese Klangliste zu laden.',
       unknownSound: (word: string) => `Diese Zeile bleibt stumm, weil der Klang „${word}“ unbekannt ist.`,
       generic: () => 'Dieser Code konnte nicht abgespielt werden.',
     },

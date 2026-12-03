@@ -2,6 +2,7 @@ import { isolateHistory } from '@codemirror/commands';
 import { ChangeSet, Text } from '@codemirror/state';
 import type { Pattern } from '@strudel/core';
 import type { en } from '../locales/en';
+import { onSoundNeedsNetwork } from '../offline/register';
 import {
   evaluateLearningCode, evaluateLearningCodeAsync, learningCodeNeedsAsync,
   type LearningEvaluation, type LearningResult,
@@ -20,6 +21,7 @@ import { setupMissionStrip } from './mission-strip';
 import { clearEditorProgress, loadEditorCode, loadMissionProgress, saveEditorCode, saveMissionProgress, startCode } from './progress';
 import { drawPunchCard } from './punch-card';
 import { setupNumberSliders } from './sliders';
+import { retryEditorSoundLoads } from './sound-loading';
 import { registeredEditorSoundNames } from './sound-names';
 import { prepareEditorPrebake } from './sound-prebake';
 import { createEditorSampleBindings, type SoundNotice } from './sound-sources';
@@ -44,7 +46,22 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   soundStatus.setAttribute('role', 'status');
   status.after(soundStatus);
   const externalSounds = new Set<string>();
-  const soundLoads = new Map<number, { notice: SoundNotice; detail: string }>();
+  const soundLoads = new Map<number, { notice: SoundNotice; detail: string; url?: string }>();
+  const networkMisses = new Set<string>();
+  let detachNetworkListener: (() => void) | undefined;
+
+  function soundNeedsNetwork(url: string) {
+    networkMisses.add(url);
+    for (const load of soundLoads.values()) {
+      if (load.url === url) load.notice = 'offline';
+    }
+    showSoundStatus();
+  }
+
+  function retrySoundLoads() {
+    networkMisses.clear();
+    retryEditorSoundLoads();
+  }
 
   function showSoundStatus() {
     const messages = [...Array.from(externalSounds, host => labels.soundNotices.outside(host)),
@@ -57,9 +74,11 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     }));
   }
 
-  function reportSoundStatus(line: number, notice: SoundNotice | undefined, detail: string) {
+  function reportSoundStatus(line: number, notice: SoundNotice | undefined, detail: string, path?: string) {
+    const url = path && new URL(path, document.baseURI).href;
+    if (notice === 'failed' && url && networkMisses.has(url)) notice = 'offline';
     if (notice === 'outside') externalSounds.add(detail);
-    else if (notice) soundLoads.set(line, { notice, detail });
+    else if (notice) soundLoads.set(line, { notice, detail, url });
     else soundLoads.delete(line);
     showSoundStatus();
   }
@@ -231,6 +250,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     const version = ++evaluationVersion;
     const isCurrent = () => evaluationVersion === version && editor?.view.state.doc.toString() === source;
     externalSounds.clear();
+    soundLoads.clear();
     showSoundStatus();
     const bindings = createEditorSampleBindings((notice, detail) => {
       if (notice === 'outside' && isCurrent()) {
@@ -320,6 +340,9 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   }
 
   function open() {
+    detachNetworkListener?.();
+    detachNetworkListener = onSoundNeedsNetwork(soundNeedsNetwork);
+    window.addEventListener('online', retrySoundLoads);
     page.hidden = false;
     document.title = `${labels.heading} · ScoreWeave`;
     void player.enableMissionFeedback().catch(() => { /* Sound remains optional. */ });
@@ -364,6 +387,10 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     stop();
     evaluationVersion++;
     asyncEvaluation = undefined;
+    detachNetworkListener?.();
+    detachNetworkListener = undefined;
+    window.removeEventListener('online', retrySoundLoads);
+    networkMisses.clear();
     window.clearTimeout(pending);
     pending = undefined;
     widgets.forEach(widget => widget.view.disconnect?.());

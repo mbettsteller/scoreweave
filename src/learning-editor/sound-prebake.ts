@@ -1,5 +1,5 @@
 import { setSoundfontUrl } from '@strudel/soundfonts';
-import { createEditorSampleBindings, registerEditorSamples, routeSoundURL } from './sound-sources';
+import { createEditorSampleBindings, registerPrebakeSamples, routeSoundURL, soundfontRoot } from './sound-sources';
 
 // The website prebake at vendor/strudel/COMMIT supplies these map paths and Dirt entries.
 const cdn = 'https://strudel.b-cdn.net';
@@ -120,15 +120,15 @@ export function prepareEditorPrebake() {
 }
 
 async function loadPrebake() {
-  setSoundfontUrl(routeSoundURL(new URL('https://felixroos.github.io/webaudiofontdata/sound')));
+  setSoundfontUrl(routeSoundURL(new URL(soundfontRoot)));
   await Promise.allSettled([
-    registerEditorSamples(`${cdn}/piano.json`, `${cdn}/piano/`, { prebake: true }),
-    registerEditorSamples(`${cdn}/vcsl.json`, `${cdn}/VCSL/`, { prebake: true }),
-    registerEditorSamples(`${cdn}/tidal-drum-machines.json`, `${cdn}/tidal-drum-machines/machines/`, drumMachines),
-    registerEditorSamples(`${cdn}/uzu-drumkit.json`, `${cdn}/uzu-drumkit/`, drumMachines),
-    registerEditorSamples(`${cdn}/uzu-wavetables.json`, `${cdn}/uzu-wavetables/`, { prebake: true }),
-    registerEditorSamples(`${cdn}/mridangam.json`, `${cdn}/mrid/`, drumMachines),
-    registerEditorSamples(dirt, `${cdn}/Dirt-Samples/`, { prebake: true }),
+    registerPrebakeSamples(`${cdn}/piano.json`, `${cdn}/piano/`, { prebake: true }),
+    registerPrebakeSamples(`${cdn}/vcsl.json`, `${cdn}/VCSL/`, { prebake: true }),
+    registerPrebakeSamples(`${cdn}/tidal-drum-machines.json`, `${cdn}/tidal-drum-machines/machines/`, drumMachines),
+    registerPrebakeSamples(`${cdn}/uzu-drumkit.json`, `${cdn}/uzu-drumkit/`, drumMachines),
+    registerPrebakeSamples(`${cdn}/uzu-wavetables.json`, `${cdn}/uzu-wavetables/`, { prebake: true }),
+    registerPrebakeSamples(`${cdn}/mridangam.json`, `${cdn}/mrid/`, drumMachines),
+    registerPrebakeSamples(dirt, `${cdn}/Dirt-Samples/`, { prebake: true }),
   ]);
   await Promise.allSettled([createEditorSampleBindings().aliasBank(`${cdn}/tidal-drum-machines-alias.json`)]);
 }
