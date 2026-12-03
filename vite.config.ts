@@ -95,6 +95,14 @@ function learningEditorReference(): Plugin {
   };
 }
 
+const sourceRevision = process.env.SCOREWEAVE_SOURCE_REVISION;
+if (sourceRevision && !/^[0-9a-f]{40}$/.test(sourceRevision)) {
+  throw new Error('SCOREWEAVE_SOURCE_REVISION must be a full Git commit hash.');
+}
+
 export default defineConfig({
+  define: {
+    'import.meta.env.SCOREWEAVE_SOURCE_REVISION': JSON.stringify(sourceRevision || 'main'),
+  },
   plugins: [offlineAppShell(), releaseJavaScriptInventory(), learningEditorReference()],
 });

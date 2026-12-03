@@ -55,6 +55,8 @@ podman compose up -d
 
 Open <http://127.0.0.1:8080>. The build uses tracked files from the tagged commit. To choose another listening address or port, set `SCOREWEAVE_BIND` or `SCOREWEAVE_PORT` before starting Compose. The default loopback address supports microphone access for local testing. Other devices need HTTPS for recording.
 
+The **ScoreWeave source code** footer link opens the exact commit built by `tools/build-image`. For a static release built directly from a clean checkout, use `SCOREWEAVE_SOURCE_REVISION=$(git rev-parse HEAD) npm run build` and make that commit available in the public repository. Local builds without a source revision link to `main`.
+
 With the test dependencies and Chromium installed as above, check the running container and the pinned evaluator:
 
 ```sh

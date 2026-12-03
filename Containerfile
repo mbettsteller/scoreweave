@@ -5,7 +5,8 @@ COPY package.json package-lock.json ./
 COPY vendor/strudel/ vendor/strudel/
 RUN npm ci
 COPY . .
-RUN npm run build
+ARG REVISION
+RUN SCOREWEAVE_SOURCE_REVISION="$REVISION" npm run build
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.30-alpine
 ARG REVISION
