@@ -1,12 +1,14 @@
 import { defineConfig } from '@playwright/test';
+import { appOrigin, appPreview, seenIntroState } from './tests/first-visit';
 
 const target = process.env.SCOREWEAVE_BASE_URL;
-const preview = 'http://127.0.0.1:4173';
 
 export default defineConfig({
-  use: { baseURL: target || preview },
+  // Every test starts as a returning learner. tests/intro.spec.ts opts out to meet the Intro.
+  use: { baseURL: target || appPreview, storageState: seenIntroState(appOrigin) },
+  // Parallel checkouts pick their own port with SCOREWEAVE_PORT.
   webServer: target ? undefined : {
-    command: 'npm run build && npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: preview,
+    command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${new URL(appPreview).port} --strictPort`,
+    url: appPreview,
   },
 });

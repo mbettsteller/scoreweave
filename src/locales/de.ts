@@ -40,6 +40,15 @@ export const de = {
     exercises: 'Übungen',
     back: 'Zurück zu Backstage',
   },
+  intro: {
+    heading: 'Code macht Musik',
+    go: 'Los',
+    skip: 'Überspringen',
+    again: 'Intro nochmal',
+    source: 'Strudel-Code des Intros',
+    pianoRoll: 'Klavierrolle des Intros',
+    lines: { melody: 'Die Melodie' },
+  },
   learningEditor: {
     missions: {
       options: 'Missionsoptionen', reset: 'Von vorn', cancel: 'Abbrechen',

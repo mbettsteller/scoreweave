@@ -9,6 +9,8 @@ import { setupDrumLoopView } from './drum-loop-view';
 import { setupTuneView } from './tune-view';
 import { setupBackstage } from './backstage';
 import { setupLearningEditor } from './learning-editor/page';
+import { hasSeenIntro } from './intro/first-visit';
+import { setupIntro } from './intro/view';
 import { de } from './locales/de';
 import { en } from './locales/en';
 import './style.css';
@@ -178,6 +180,11 @@ returnFromRhythm.addEventListener('click', () => {
 
 const backstage = setupBackstage(copy, language);
 const learningEditor = setupLearningEditor(copy, language, backstage.open);
+const intro = setupIntro(copy, language, () => {
+  if (hasSeenIntro()) backstage.open(false);
+else intro.open();
+  backstage.focusFirstControl();
+});
 document.querySelector('#backstage-activities')!.setAttribute('aria-label', copy.backstage.activities);
 
 let sharedVoice: ReturnType<typeof backstage.voiceSound>;
@@ -196,6 +203,7 @@ const activities = [
   ['#backstage-open-tune', copy.tune.heading, tune.open],
   ['#backstage-open-exercises', copy.backstage.exercises, () => showPitch(pitchHeading)],
   ['#backstage-open-code', copy.learningEditor.heading, learningEditor.open],
+  ['#backstage-open-intro', copy.intro.again, () => intro.open({ autoStart: true })],
 ] as const;
 for (const [selector, label, open] of activities) {
   const control = document.querySelector<HTMLButtonElement>(selector)!;
@@ -213,4 +221,5 @@ returnToBackstage.addEventListener('click', () => {
   backstage.open();
 });
 
-backstage.open(false);
+if (hasSeenIntro()) backstage.open(false);
+else intro.open();

@@ -39,6 +39,15 @@ export const en = {
     exercises: 'Exercises',
     back: 'Back to Backstage',
   },
+  intro: {
+    heading: 'Code makes music',
+    go: 'Go',
+    skip: 'Skip',
+    again: 'Intro again',
+    source: 'Strudel code of the Intro',
+    pianoRoll: 'Piano roll of the Intro',
+    lines: { melody: 'The melody' },
+  },
   learningEditor: {
     missions: {
       options: 'Mission options', reset: 'Start over', cancel: 'Cancel',
