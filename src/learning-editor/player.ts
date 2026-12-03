@@ -4,6 +4,7 @@ import { createOutputClock } from '../output-clock';
 import { evaluateLearningCode, type LearningEvaluation, type LearningLine } from '../staff-band/strudel';
 import { createEditorAudioGroup } from './audio-output';
 import { prepareEditorSounds } from './sounds';
+import { highlightedLocations, type HighlightedLocation } from './visual-sources';
 
 const lookAhead = 0.13;
 const scheduleEvery = 25;
@@ -32,7 +33,7 @@ type TimedPlayback = {
   onRenderEnd?: () => void;
   finished: (playback?: ContinuedPlayback) => void;
 };
-export type EditorOutput = { cycle: number; result: LearningEvaluation; locations: NonNullable<Hap['context']['locations']> };
+export type EditorOutput = { cycle: number; result: LearningEvaluation; locations: HighlightedLocation[] };
 
 function cycleAt(revision: Revision, time: number) {
   return revision.cycle + Math.max(0, time - revision.time) * revision.result.cps;
@@ -231,7 +232,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
           locations = revision.result.patterns.flatMap(({ pattern }) => pattern
             .queryArc(cycle, cycle + 0.00001, { _cps: revision.result.cps })
             .flatMap(event => event.whole && Number(event.whole.begin) <= cycle + cycleTolerance
-              ? event.context.locations ?? [] : []));
+              ? highlightedLocations(event) : []));
         } catch {
           // Keep the output clock running if a later cycle cannot be queried.
         }

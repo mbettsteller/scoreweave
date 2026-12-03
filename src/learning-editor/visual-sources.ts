@@ -1,11 +1,28 @@
-import { Pattern } from '@strudel/core';
+import { Pattern, type Hap } from '@strudel/core';
 import { getWidgetID, registerWidgetType, type Widget } from '@strudel/transpiler';
 
 const inlineKinds = ['scope', 'spiral', 'pitchwheel', 'spectrum', 'print'] as const;
 const fullKinds = ['pianoroll', 'punchcard', 'wordfall', 'fscope', 'tscope', ...inlineKinds] as const;
 export type VisualKind = typeof fullKinds[number];
-export const visualMethodNames = [...fullKinds, ...inlineKinds.map(kind => `_${kind}`), '_punchcard'];
+export const visualMethodNames = [...fullKinds, ...inlineKinds.map(kind => `_${kind}`), '_punchcard', 'markcss'];
 for (const kind of [...inlineKinds, 'punchcard']) registerWidgetType(`_${kind}`);
+
+export type HighlightedLocation = { start: number; end: number; style?: string };
+
+type CodeStyleContext = Hap['context'] & { scoreweaveCodeStyle?: string };
+
+export function highlightedLocations({ context }: Hap): readonly HighlightedLocation[] {
+  const { locations = [], scoreweaveCodeStyle } = context as CodeStyleContext;
+  if (!scoreweaveCodeStyle) return locations;
+  return locations.map(location => ({ ...location, style: scoreweaveCodeStyle }));
+}
+
+function markCode(pattern: Pattern, style: unknown) {
+  if (typeof style !== 'string') return pattern;
+  // Code decoration belongs to the event's visual context and does not change its sound controls.
+  const contextual = pattern as Pattern & { withContext(update: (context: CodeStyleContext) => CodeStyleContext): Pattern };
+  return contextual.withContext(context => ({ ...context, scoreweaveCodeStyle: style }));
+}
 
 export type VisualSource = {
   id: string;
@@ -36,7 +53,7 @@ export function collectLearningVisuals(widgets: readonly Widget[], position: (id
 
   const full = (kind: VisualKind, pattern: Pattern, options?: unknown) =>
     capture(kind, false, pattern, `full-visual-${fullCount++}`, options);
-  const methods: Record<string, (pattern: Pattern, ...args: unknown[]) => Pattern> = {};
+  const methods: Record<string, (pattern: Pattern, ...args: unknown[]) => Pattern> = { markcss: markCode };
   for (const kind of fullKinds) methods[kind] = (pattern, options) => full(kind, pattern, options);
   for (const kind of inlineKinds) methods[`_${kind}`] = (pattern, id, options) => capture(kind, true, pattern, id, options);
 

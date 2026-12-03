@@ -7,6 +7,7 @@ import { tags } from '@lezer/highlight';
 import { portableStrudelCode } from '../staff-band/portable-code';
 import type { EditorDiagnostic } from './diagnostics';
 import { liveSliderEdit } from './live-sliders';
+import type { HighlightedLocation } from './visual-sources';
 
 type Location = { start: number; end: number };
 export type CodeLocations = Map<string, Location>;
@@ -175,13 +176,17 @@ export function createCodeEditor(
     sources.delete(locations);
   }
 
-  function showPlaying(source?: CodeLocations, locations: readonly Location[] = []) {
+  function showPlaying(source?: CodeLocations, locations: readonly HighlightedLocation[] = []) {
     const marks: Range<Decoration>[] = [];
-    for (const { start, end } of locations) {
+    const keys: [number, number, string?][] = [];
+    for (const { start, end, style } of locations) {
       const match = source?.get(locationKey(start, end));
-      if (match && match.start < match.end) marks.push(sounding.range(match.start, match.end));
+      if (!match || match.start >= match.end) continue;
+      const mark = style ? Decoration.mark({ class: 'learning-code-sounding', attributes: { style } }) : sounding;
+      marks.push(mark.range(match.start, match.end));
+      keys.push([match.start, match.end, style]);
     }
-    const key = marks.map(({ from, to }) => locationKey(from, to)).join(' ');
+    const key = JSON.stringify(keys);
     if (key === highlighted) return;
     highlighted = key;
     view.dispatch({ effects: setPlaying.of(Decoration.set(marks, true)) });
