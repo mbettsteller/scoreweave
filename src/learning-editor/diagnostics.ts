@@ -9,7 +9,7 @@ export type EditorDiagnostic = {
   end?: number;
   severity: 'error' | 'warning';
   key: 'missingQuote' | 'missingBracket' | 'extraBracket' | 'missingDot' | 'miniCharacter'
-    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'soundMapOffline'
+    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'noSavedVoice' | 'soundMapOffline'
     | 'shortLink' | 'invalidLink' | 'interruptedCode' | 'heavyPattern' | 'generic';
   detail?: string;
   suggestion?: string;
@@ -140,11 +140,15 @@ export function explainLearningError(error: LearningError, source: string): Edit
   return { ...diagnosis, key: 'generic', raw: error.raw };
 }
 
-export function explainSoundWarnings(patterns: readonly LearningLine[], names: readonly string[]) {
+export function explainSoundWarnings(patterns: readonly LearningLine[], names: readonly string[], voiceSaved = true) {
   const warnings = new Map<number, EditorDiagnostic>();
   const known = new Set(names);
   for (const { line, sounds } of patterns) {
     if (warnings.has(line)) continue;
+    if (!voiceSaved && sounds.some(name => name.toLowerCase() === 'my_voice')) {
+      warnings.set(line, { line, severity: 'warning', key: 'noSavedVoice' });
+      continue;
+    }
     const lineSounds = sounds.map(name => name.toLowerCase());
     const unknown = sounds.find((name, index) => !known.has(lineSounds[index])
       && !lineSounds.some(candidate => candidate.endsWith(`_${lineSounds[index]}`) && known.has(candidate)));

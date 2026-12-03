@@ -81,6 +81,7 @@ export const de = {
       germanNote: (note: string) => `Meintest du ${note}? In Strudel heißt H b.`,
       soundMapOffline: () => 'Stelle einmal eine Internetverbindung her, um diese Klangliste zu laden.',
       unknownSound: (word: string) => `Diese Zeile bleibt stumm, weil der Klang „${word}“ unbekannt ist.`,
+      noSavedVoice: () => 'Diese Zeile bleibt stumm, weil noch keine Stimme gespeichert ist. Nimm im Backstage eine auf und behalte sie.',
       generic: () => 'Dieser Code konnte nicht abgespielt werden.',
       shortLink: () => 'Dieser Kurzlink braucht strudel.cc. Öffne ihn dort und kopiere den Code von strudel.cc.',
       heavyPattern: () => 'Dieses Muster ist für ein Handy zu aufwendig.',
