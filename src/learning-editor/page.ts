@@ -597,10 +597,13 @@ export function setupLearningEditor(
     play.textContent = copy.instrumentDemo.stop;
     try {
       // A voice kept in Backstage after the editor opened is picked up here, so the first play is not silent.
-      const hadVoice = hasSavedMyVoice();
-      await refreshMyVoice();
-      if (request !== transportRequest) return;
-      if (editor && hadVoice !== hasSavedMyVoice()) evaluate(editor.view.state.doc.toString());
+      // Only code that names the voice waits for the device read; other code starts without delay.
+      if (editor && /my_voice/i.test(editor.view.state.doc.toString())) {
+        const hadVoice = hasSavedMyVoice();
+        await refreshMyVoice();
+        if (request !== transportRequest) return;
+        if (hadVoice !== hasSavedMyVoice()) evaluate(editor.view.state.doc.toString());
+      }
       while (asyncEvaluation) {
         await asyncEvaluation;
         if (request !== transportRequest) return;
