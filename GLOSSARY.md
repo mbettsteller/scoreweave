@@ -66,3 +66,16 @@ _Avoid_: sandbox, free mode (whether it is also "free entry" is decided in [free
 **Intro**:
 The self-building Strudel piece before the Backstage opening. Its code types itself, and it ends with the learner changing a note while the music plays.
 _Avoid_: opening (that is the Backstage opening), demo, tutorial
+
+**Backstage**:
+The learner's workshop in the app. They record a **Voice Sound**, write a **Tune** and build a **Drum Loop** there, and reach the code editor from it. German UI: "Backstage".
+_Avoid_: studio, dashboard
+
+**Score Mode**:
+Working on a note model, such as a **Tune** or **Drum Loop** with picture tools. The model is the source of truth and the code is generated from it.
+_Avoid_: staff mode, picture mode
+
+**Live Mode**:
+Working in the code editor. The code is the source of truth. Taking code back into **Score Mode** works only where the code fits a model; nothing is promised for arbitrary code (see [ADR 0005](docs/adr/0005-add-own-material-as-code-return-where-it-fits.md)).
+_Avoid_: code mode, free mode
+
