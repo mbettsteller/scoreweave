@@ -13,13 +13,13 @@ async function enterCode(page: Page, source: string) {
 
 declare global {
   interface Window {
-    inlineVisualClock: { onsets: number[]; cycle: number; renderCycle: number };
+    inlineVisualClock: { onsets: number[]; cycle: number; renderCycle: number; audibleCycle: number };
   }
 }
 
 async function controlInlineVisualClock(page: Page, frequencies: number[]) {
   await page.addInitScript(frequencies => {
-    window.inlineVisualClock = { onsets: [], cycle: -0.1, renderCycle: 0 };
+    window.inlineVisualClock = { onsets: [], cycle: -0.1, renderCycle: 0, audibleCycle: 0 };
     const start = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (when = 0) {
       if (when > 0 && frequencies.some(frequency => Math.abs(this.frequency.value - frequency) < 0.1)) {
@@ -33,7 +33,9 @@ async function controlInlineVisualClock(page: Page, frequencies: number[]) {
       const { onsets: [first], cycle } = window.inlineVisualClock;
       const limit = first === undefined ? 0 : first + cycle;
       window.inlineVisualClock.renderCycle = first === undefined ? 0 : this.currentTime - first;
-      return { contextTime: Math.max(0, Math.min(this.currentTime - 0.1, limit)), performanceTime: performance.now() };
+      const contextTime = Math.max(0, Math.min(this.currentTime - 0.1, limit));
+      window.inlineVisualClock.audibleCycle = first === undefined ? 0 : contextTime - first;
+      return { contextTime, performanceTime: performance.now() };
     };
   }, frequencies);
 }
@@ -286,7 +288,7 @@ test('inline scope and spectrum show the live signal after the output clock reac
   await expect.poll(() => page.evaluate(() => window.outputLevelNear!(440))).toBeGreaterThan(-45);
   check(await waveformHeight(scope), 'Scope waits for the output clock').toBe(idleHeight);
   check(await newestSpectrumPeak(spectrum), 'Spectrum waits for the output clock').toEqual({ alpha: 0, peak: 0 });
-  await page.evaluate(() => { window.inlineVisualClock.cycle = 0.06; });
+  await page.evaluate(() => { window.inlineVisualClock.cycle = Infinity; });
 
   await check.poll(() => waveformHeight(scope), { message: 'Scope shows the live waveform' }).toBeGreaterThan(idleHeight + 8);
   let reading = { alpha: 0, peak: 0 };
@@ -303,8 +305,9 @@ test('inline scope and spectrum show the live signal after the output clock reac
 test('scope and spectrum stay on the audible note until the output clock advances', async ({ page }) => {
   await observeOutput(page);
   await controlInlineVisualClock(page, [440, 1760]);
+  const pitchChangeCycle = 4;
   const { editor } = await enterCode(page,
-    'setcpm(60)\n$: note("a4 a6").s("sine").gain(.5).fft(6).slow(4)._scope({ scale: 1 })._spectrum()');
+    `setcpm(60)\n$: note("a4 a6").s("sine").gain(.5).fft(6).slow(${pitchChangeCycle * 2})._scope({ scale: 1 })._spectrum()`);
   const scope = editor.getByRole('img', { name: 'Oscilloscope' }).locator('canvas');
   const spectrum = editor.getByRole('img', { name: 'Spectrum' }).locator('canvas');
   const sounding = editor.locator('.learning-code-sounding').filter({ hasText: /^a[46]$/ });
@@ -313,20 +316,28 @@ test('scope and spectrum stay on the audible note until the output clock advance
   await page.evaluate(() => { window.inlineVisualClock.onsets.length = 0; });
   await editor.getByRole('button', { name: 'Play', exact: true }).click();
   await expect.poll(() => level(440)).toBeGreaterThan(-45);
-  await page.evaluate(() => { window.inlineVisualClock.cycle = 0.1; });
+  await page.evaluate(() => { window.inlineVisualClock.cycle = Infinity; });
   await expect(sounding).toHaveText('a4');
   await expect.poll(() => scopeCrossings(scope)).toBeGreaterThan(8);
   await expect.poll(spectrumPeak).toBeGreaterThan(0.48);
   const firstCrossings = await scopeCrossings(scope);
+  // Hold a clock position that has already produced an audible A4 frame.
+  const heldCycle = await page.evaluate(() => {
+    const clock = window.inlineVisualClock;
+    clock.cycle = clock.audibleCycle;
+    return clock.cycle;
+  });
+  expect(heldCycle).toBeGreaterThan(0);
+  expect(heldCycle).toBeLessThan(pitchChangeCycle);
 
   // The graph has switched to the high tone while the audible clock stays on A4.
   await expect.poll(() => level(1760)).toBeGreaterThan(-45);
-  await expect.poll(() => page.evaluate(() => window.inlineVisualClock.renderCycle)).toBeGreaterThan(2.2);
+  await expect.poll(() => page.evaluate(() => window.inlineVisualClock.renderCycle)).toBeGreaterThan(pitchChangeCycle + 0.2);
   await expect(sounding).toHaveText('a4');
   expect.soft(await scopeCrossings(scope), 'Scope still shows the low tone').toBeLessThan(firstCrossings * 2);
   expect.soft(await spectrumPeak(), 'Spectrum still shows the low tone').toBeGreaterThan(0.48);
 
-  await page.evaluate(() => { window.inlineVisualClock.cycle = 2.14; });
+  await page.evaluate(() => { window.inlineVisualClock.cycle = Infinity; });
   await expect(sounding).toHaveText('a6');
   await expect.poll(() => scopeCrossings(scope)).toBeGreaterThan(firstCrossings * 2);
   await expect.poll(spectrumPeak).toBeLessThan(0.46);
