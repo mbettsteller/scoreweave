@@ -114,8 +114,11 @@ for (const { title, copy, ...screen } of layouts) {
           .toBeGreaterThan(0.001);
         await expect(source).toContainText(fasterDrum, { timeout: 12_000 });
         await expect(source).toContainText(bass);
-        const before = await drumOutputSteps(page, 64, 8);
-        const after = await drumOutputSteps(page, 96, 8);
+        // Find the brief hat transient on either side of the PCM beat estimate.
+        // The scan stays clear of the neighboring sixteenths.
+        const onset = { fromMs: -56, toMs: 56 };
+        const before = await drumOutputSteps(page, 64, 8, 12, onset);
+        const after = await drumOutputSteps(page, 96, 8, 12, onset);
         const offbeatAttack = (steps: typeof before) => [1, 3, 5, 7].reduce((sum, index) => sum + steps[index].attack, 0);
         expect(offbeatAttack(after)).toBeGreaterThan(offbeatAttack(before) + 0.002);
       });

@@ -1,14 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 
 type DrumStepOutput = { rms: number; attack: number };
+type StepSearch = { fromMs: number; toMs: number };
 
 declare global {
   interface Window {
     outputLevel?: () => number;
     outputPitch?: (minimumLevel?: number) => number;
     outputLevelNear?: (frequency: number) => number;
-    drumOutputSteps?: (from: number, count: number, windowMs?: number) => DrumStepOutput[] | undefined;
-    drumOutputStepTone?: (step: number, frequency: number) => number | undefined;
+    drumOutputSteps?: (from: number, count: number, windowMs?: number, search?: StepSearch) => DrumStepOutput[] | undefined;
+    drumOutputStepTone?: (step: number, frequency: number, search?: StepSearch) => number | undefined;
   }
 }
 
@@ -95,32 +96,34 @@ export async function observeOutput(page: Page, captureDrumOutput: boolean | 'au
       const length = Math.ceil(sampleRate * 0.036);
       const stepStart = (step: number) => firstAttack! + Math.round(step * stepFrames) - lead;
 
+      function windowStarts(step: number, search?: StepSearch) {
+        const start = stepStart(step);
+        if (!search) return [start];
+        const starts = [];
+        for (let ms = search.fromMs; ms <= search.toMs; ms += 8) {
+          starts.push(start + Math.round(sampleRate * ms / 1000));
+        }
+        return starts;
+      }
+
       function sampleAt(frame: number) {
         return frame >= 0 ? blocks[Math.floor(frame / size)][frame % size] : 0;
       }
 
-      const steps: NonNullable<Window['drumOutputSteps']> = (from, count, windowMs = 36) => {
-        const frames = Math.ceil(sampleRate * windowMs / 1000);
-        if (firstAttack === undefined || stepStart(from + count - 1) + frames > blocks.length * size) return;
+      function stepOutputAt(start: number, frames: number): DrumStepOutput {
+        let energy = 0;
+        let attackEnergy = 0;
+        let previous = sampleAt(start - 1);
+        for (let offset = 0; offset < frames; offset++) {
+          const sample = sampleAt(start + offset);
+          energy += sample * sample;
+          attackEnergy += (sample - previous) ** 2;
+          previous = sample;
+        }
+        return { rms: Math.sqrt(energy / frames), attack: Math.sqrt(attackEnergy / frames) };
+      }
 
-        return Array.from({ length: count }, (_, step) => {
-          const start = stepStart(from + step);
-          let energy = 0;
-          let attackEnergy = 0;
-          let previous = sampleAt(start - 1);
-          for (let offset = 0; offset < frames; offset++) {
-            const sample = sampleAt(start + offset);
-            energy += sample * sample;
-            attackEnergy += (sample - previous) ** 2;
-            previous = sample;
-          }
-          return { rms: Math.sqrt(energy / frames), attack: Math.sqrt(attackEnergy / frames) };
-        });
-      };
-
-      const tone: NonNullable<Window['drumOutputStepTone']> = (step, frequency) => {
-        if (firstAttack === undefined || stepStart(step) + length > blocks.length * size) return;
-        const start = stepStart(step);
+      function stepToneAt(start: number, frequency: number) {
         let real = 0;
         let imaginary = 0;
         for (let offset = 0; offset < length; offset++) {
@@ -131,6 +134,21 @@ export async function observeOutput(page: Page, captureDrumOutput: boolean | 'au
           imaginary += sample * Math.sin(phase);
         }
         return 4 * Math.hypot(real, imaginary) / length;
+      }
+
+      const steps: NonNullable<Window['drumOutputSteps']> = (from, count, windowMs = 36, search) => {
+        const frames = Math.ceil(sampleRate * windowMs / 1000);
+        if (firstAttack === undefined || windowStarts(from + count - 1, search).at(-1)! + frames > blocks.length * size) return;
+        return Array.from({ length: count }, (_, step) => windowStarts(from + step, search)
+          .map(start => stepOutputAt(start, frames))
+          .reduce((best, output) => output.attack > best.attack ? output : best));
+      };
+
+      const tone: NonNullable<Window['drumOutputStepTone']> = (step, frequency, search) => {
+        if (firstAttack === undefined) return;
+        const starts = windowStarts(step, search);
+        if (starts.at(-1)! + length > blocks.length * size) return;
+        return Math.max(...starts.map(start => stepToneAt(start, frequency)));
       };
       drumProbes.unshift({ hasOutput: () => firstAttack !== undefined, steps, tone });
     }
@@ -189,10 +207,11 @@ export async function expectSilentOutput(page: Page, duration = 1350, action?: (
   expect(heardSound).toBe(false);
 }
 
-export async function drumOutputSteps(page: Page, from: number, count: number, windowMs?: number) {
-  const read = () => page.evaluate(({ from, count, windowMs }) => window.drumOutputSteps?.(from, count, windowMs), {
-    from, count, windowMs,
-  });
+export async function drumOutputSteps(page: Page, from: number, count: number, windowMs?: number, search?: StepSearch) {
+  const read = () => page.evaluate(
+    ({ from, count, windowMs, search }) => window.drumOutputSteps?.(from, count, windowMs, search),
+    { from, count, windowMs, search },
+  );
   let steps: DrumStepOutput[] | undefined;
   await expect.poll(async () => {
     steps = await read();
@@ -201,10 +220,13 @@ export async function drumOutputSteps(page: Page, from: number, count: number, w
   return steps!;
 }
 
-export async function drumOutputStepTone(page: Page, step: number, frequency: number, timeout?: number) {
+export async function drumOutputStepTone(page: Page, step: number, frequency: number, timeout?: number, search?: StepSearch) {
   let tone: number | undefined;
   await expect.poll(async () => {
-    tone = await page.evaluate(({ step, frequency }) => window.drumOutputStepTone?.(step, frequency), { step, frequency });
+    tone = await page.evaluate(
+      ({ step, frequency, search }) => window.drumOutputStepTone?.(step, frequency, search),
+      { step, frequency, search },
+    );
     return tone;
   }, { intervals: [20, 40], timeout }).toBeDefined();
   return tone!;
