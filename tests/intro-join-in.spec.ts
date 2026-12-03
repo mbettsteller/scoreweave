@@ -43,15 +43,17 @@ test('plays the edited pitch at its next occurrence without jumping the melody',
     { step: 2 * stepsPerMeasure, pitch: 392, otherPitch: 293.66, note: 'intervening G4' },
     { step: 3 * stepsPerMeasure, pitch: 293.66, otherPitch: 261.63, note: 'edited D4' },
   ];
-  // The extra time lets the probe deliver the block. The PCM windows stay on the exact beats.
+  // The mixed downbeat opens with percussion. Measure the strongest tone in
+  // the marimba's attack, before the next quarter note can enter the window.
+  const attack = { fromMs: 16, toMs: 96 };
   const captureTimeout = Math.ceil(twoMeasuresMs) + 500;
   const updatedMeasure = band.getByRole('group', { name: /^Measure 1: D4 quarter note/ });
   await Promise.all([
     expect(updatedMeasure.locator('.staff-band-notehead').first()).toHaveAttribute('data-sounding', '', { timeout: captureTimeout }),
     ...downbeats.map(async ({ step, pitch, otherPitch, note }) => {
       const [heard, alternative] = await Promise.all([
-        drumOutputStepTone(page, step, pitch, captureTimeout),
-        drumOutputStepTone(page, step, otherPitch, captureTimeout),
+        drumOutputStepTone(page, step, pitch, captureTimeout, attack),
+        drumOutputStepTone(page, step, otherPitch, captureTimeout, attack),
       ]);
       expect(heard, note).toBeGreaterThan(Math.max(0.03, alternative));
     }),
