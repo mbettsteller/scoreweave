@@ -59,11 +59,13 @@ With the test dependencies and Chromium installed as above, check the running co
 
 ```sh
 SCOREWEAVE_BASE_URL="http://127.0.0.1:${SCOREWEAVE_PORT:-8080}" \
-  SCOREWEAVE_REQUIRE_CORPUS=1 "${SCOREWEAVE_SILENT_BROWSER:?Set the path to the silent browser wrapper}" \
-  npm test -- --browser=chromium tests/release-artifact.spec.ts tests/release-smoke.spec.ts tests/corpus-conformance.spec.ts
+  "${SCOREWEAVE_SILENT_BROWSER:?Set the absolute path to the silent browser wrapper}" npm run test:release
+pactl list sink-inputs
 ```
 
-The release gate regenerates the upstream corpus from `~/src/strudel-upstream` and requires every event comparison to pass. The standalone corpus spec records known failures in a local report under `.scratch/corpus/`.
+Set `SCOREWEAVE_SILENT_BROWSER` to the absolute path of `.scratch/first-milestone/silent-host-browser` in the main checkout. After the run, verify the browser audio inputs used `scoreweave_tests`.
+
+`npm run test:release` requires a fresh conformance run from `~/src/strudel-upstream` at the revision in `vendor/strudel/COMMIT`. The standalone corpus spec records per-item results under `.scratch/corpus/`.
 
 See the [Strudel update runbook](docs/strudel-update.md) for the monthly compatibility check and the [sound route deployment notes](container/README.md) for the cache mount and disk quota.
 

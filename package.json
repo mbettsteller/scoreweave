@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "playwright test",
+    "test:release": "SCOREWEAVE_REQUIRE_CORPUS=1 playwright test --browser=chromium tests/release-artifact.spec.ts tests/release-smoke.spec.ts tests/corpus-real-links.spec.ts",
     "typecheck": "tsc --noEmit"
   },
   "repository": {
