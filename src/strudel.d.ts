@@ -122,7 +122,11 @@ declare module '@strudel/edo';
 declare module '@strudel/kabelsalat';
 declare module '@strudel/mondo';
 declare module '@strudel/soundfonts';
-declare module '@strudel/tidal';
+declare module '@strudel/tidal' {
+  import type { Pattern } from '@strudel/core';
+  export function initTidal(): Promise<void>;
+  export function tidal(source: string, offset?: number, scope?: Record<string, unknown>): Pattern;
+}
 declare module '@strudel/xen';
 
 declare module '@strudel/webaudio' {

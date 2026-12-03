@@ -3453,19 +3453,7 @@ function getInfixOperators() {
 }
 const ops = getInfixOperators();
 
-async function initTidal() {
-  // TODO: implement this in regular land
-  window.d1 = (pat) => pat.p('d1');
-  window.d2 = (pat) => pat.p('d2');
-  window.d3 = (pat) => pat.p('d3');
-  window.d4 = (pat) => pat.p('d4');
-  window.d5 = (pat) => pat.p('d5');
-  window.d6 = (pat) => pat.p('d6');
-  window.d7 = (pat) => pat.p('d7');
-  window.d8 = (pat) => pat.p('d8');
-  window.d9 = (pat) => pat.p('d9');
-  return loadParser();
-}
+const initTidal = loadParser;
 
 // offset is expected to be passed in from transpiler
 /* 
@@ -3477,11 +3465,11 @@ so the location for a mini notation atom is:
 
 js offset + hs offset + atom offset
 */
-function tidal(code, offset = 0) {
+function tidal(code, offset = 0, scope = globalThis) {
   if (Array.isArray(code)) {
     code = code.join('');
   }
-  return evaluate(code, window, {
+  return evaluate(code, scope, {
     ...ops,
     string: (node) => {
       // parses strings as mini notation and passes location

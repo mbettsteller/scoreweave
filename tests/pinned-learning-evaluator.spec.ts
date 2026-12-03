@@ -1,21 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { registerHooks } from 'node:module';
+import { evaluateLearningCode } from '../src/staff-band/strudel';
+import { learningScope } from '../src/staff-band/learning-scope';
+import { gotoLearningEditor } from './navigation';
+import { observeOutput, outputPitch } from './web-audio';
 
-let evaluateLearningCode: typeof import('../src/staff-band/strudel').evaluateLearningCode;
-
-test.beforeAll(async () => {
-  const hook = registerHooks({
-    resolve(specifier, context, nextResolve) {
-      const resolved = nextResolve(specifier, context);
-      return specifier === '@kabelsalat/web'
-        ? nextResolve(new URL('index.mjs', resolved.url).href, context)
-        : resolved;
-    },
-  });
-  try {
-    ({ evaluateLearningCode } = await import('../src/staff-band/strudel'));
-  } finally {
-    hook.deregister();
+test('exposes music and notation functions without the REPL or hardware integrations', () => {
+  const scope = learningScope();
+  for (const name of ['smooth', 'samples', 'tidal', 'mondo', 'dough']) expect(typeof scope[name]).toBe('function');
+  for (const name of ['repl', 'Cyclist', 'NeoCyclist', 'midi', 'osc', 'serial', 'mqtt', 'websocket', 'gamepad', 'motion', 'hydra', 'csound']) {
+    expect(Object.hasOwn(scope, name), name).toBe(false);
   }
 });
 
@@ -42,4 +35,22 @@ $: note("c4")
 $bass: fail()`)).toMatchObject({
     ok: false, error: { kind: 'pattern', line: 6, raw: 'A learner helper failed' },
   });
+});
+
+test('attributes a piano roll created in a helper to the top-level call', () => {
+  const result = evaluateLearningCode(`function card(pattern) {
+  return pattern._pianoroll();
+}
+$: card(note("c4"))`);
+  if (!result.ok) throw new Error(result.error.raw);
+  expect(result.punchCards.map(({ line }) => line)).toEqual([4]);
+});
+
+test('plays Tidal notation through the editor scope', async ({ page }) => {
+  await observeOutput(page);
+  const editor = await gotoLearningEditor(page);
+  await editor.getByRole('textbox').press('Control+a');
+  await page.keyboard.insertText('setcpm(112/4)\n$: tidal`note "a4" # s "sine"`');
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expect.poll(() => outputPitch(page)).toBeCloseTo(440, -1);
 });

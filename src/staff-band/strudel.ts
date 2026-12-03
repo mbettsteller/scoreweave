@@ -41,6 +41,7 @@ function collectStaffBands(
   { output, widgets = [] }: ReturnType<typeof transpiler>,
   run: (output: string) => unknown,
   collectLine: (pattern: Pattern, label: string) => void = () => {},
+  collectWidgetLine: (id: string) => void = () => {},
 ) {
   const widgetPositions = new Map(widgets
     .filter(widget => widget.type === '_staff' || widget.type === '_pianoroll')
@@ -59,12 +60,18 @@ function collectStaffBands(
       large.push({ kind: 'large', pattern });
     } else {
       const to = widgetPositions.get(id);
-      if (to !== undefined) inline.set(id, { kind: 'inline', id, to, pattern });
+      if (to !== undefined) {
+        inline.set(id, { kind: 'inline', id, to, pattern });
+        collectWidgetLine(id);
+      }
     }
   };
   collectPunchCard = (pattern, id) => {
     const to = widgetPositions.get(id);
-    if (to !== undefined) punchCards.set(id, { kind: 'inline', id, to, pattern });
+    if (to !== undefined) {
+      punchCards.set(id, { kind: 'inline', id, to, pattern });
+      collectWidgetLine(id);
+    }
   };
   Pattern.prototype._pianoroll = function (id) {
     const line = this.tag(id);
@@ -121,6 +128,7 @@ export function evaluateLearningCode(source: string): LearningResult {
   let statementIndex: number | undefined;
   let kind: LearningError['kind'] = 'syntax';
   const labelled = new Map<string | symbol, Omit<LearningLine, 'sounds'> & { statementIndex?: number }>();
+  const widgetStatements = new Map<string, number>();
 
   try {
     if (source.length > 32_000) throw new Error('This program is too long to play in the editor.');
@@ -143,6 +151,8 @@ export function evaluateLearningCode(source: string): LearningResult {
         statementIndex = index;
       }), (pattern, label) => {
       if (line !== undefined) labelled.set(label.includes('$') ? Symbol(label) : label, { line, pattern, statementIndex });
+    }, id => {
+      if (statementIndex !== undefined) widgetStatements.set(id, statementIndex);
     });
     const lines = [...labelled.values()].sort((a, b) => a.line - b.line);
     const hasLabels = body.some(node => node.type === 'LabeledStatement');
@@ -168,15 +178,17 @@ export function evaluateLearningCode(source: string): LearningResult {
       patterns.push({ line: item.line, pattern: item.pattern, sounds: [...sounds] });
     }
     const statementAt = (offset: number) => body.find(node => node.start <= offset && node.end >= offset);
-    const lineAt = (offset: number) => statementAt(offset)?.loc?.start.line ?? source.slice(0, offset).split('\n').length;
-    const muted = (offset: number) => {
-      const node = statementAt(offset);
-      return node?.type === 'LabeledStatement' && (node.label.name.startsWith('_') || node.label.name.endsWith('_'));
+    const visibleWidget = (widget: InlineStaffBand) => {
+      const index = widgetStatements.get(widget.id);
+      const node = index === undefined ? statementAt(widget.to) : body[index];
+      if (node?.type === 'LabeledStatement' && (node.label.name.startsWith('_') || node.label.name.endsWith('_'))) return [];
+      const line = node?.loc?.start.line ?? source.slice(0, widget.to).split('\n').length;
+      return [{ ...widget, line }];
     };
-    const inline = bands.flatMap(band => band.kind === 'inline' && !muted(band.to) ? [{ ...band, line: lineAt(band.to) }] : []);
+    const inline = bands.flatMap(band => band.kind === 'inline' ? visibleWidget(band) : []);
     return {
       ok: true, patterns, bands: inline,
-      punchCards: punchCards.filter(card => !muted(card.to)).map(card => ({ ...card, line: lineAt(card.to) })),
+      punchCards: punchCards.flatMap(visibleWidget),
       locations: program.miniLocations ?? [], cps,
     };
   } catch (error) {

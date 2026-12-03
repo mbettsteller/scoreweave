@@ -1,6 +1,6 @@
 import { Pattern } from '@strudel/core';
 import { registerTranspilerPlugin, transpiler } from '@strudel/transpiler';
-import { learningScope } from './learning-scope';
+import { bindLearningTidal, learningScope } from './learning-scope';
 
 const tempoNames = ['setcpm', 'setCpm', 'setcps', 'setCps'];
 const methodNames = () => Object.entries(Object.getOwnPropertyDescriptors(Pattern.prototype))
@@ -71,6 +71,7 @@ export function runLearningExpressions(
   statement: (line: number, index: number) => void,
 ): unknown {
   const scope = { ...learningScope(), ...bindings, [statementMarker]: statement };
+  bindLearningTidal(scope);
   const evaluate = Function(...Object.keys(scope), `"use strict"; {\n${output}\n}`);
   return evaluate(...Object.values(scope));
 }
