@@ -21,6 +21,6 @@ USER 0
 RUN install -d -o 101 -g 0 /var/cache/scoreweave/sounds
 USER 101
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s \
-    CMD wget -q --spider http://127.0.0.1:8080/ || exit 1
+    CMD test -w /var/cache/scoreweave/sounds && wget -q --spider http://127.0.0.1:8080/ || exit 1
 ENTRYPOINT ["/usr/local/bin/start-nginx"]
 CMD ["-g", "daemon off;"]

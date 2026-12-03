@@ -65,6 +65,8 @@ SCOREWEAVE_BASE_URL="http://127.0.0.1:${SCOREWEAVE_PORT:-8080}" \
 
 The release gate regenerates the upstream corpus from `~/src/strudel-upstream` and requires every event comparison to pass. The standalone corpus spec records known failures in a local report under `.scratch/corpus/`.
 
+See the [Strudel update runbook](docs/strudel-update.md) for the monthly compatibility check and the [sound route deployment notes](container/README.md) for the cache mount and disk quota.
+
 Set `SCOREWEAVE_BASE_URL` to another running build to check that origin. The suite then skips the preview server and tests that require the simulated microphone or audio analyser. The smoke test uses Chromium’s audible-tab indicator.
 
 Run `podman compose down` to stop the service. To switch back to a previously built image, export its short commit as `SCOREWEAVE_TAG` and run `podman compose up -d` again.

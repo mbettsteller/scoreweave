@@ -24,6 +24,8 @@ Use the owner's configured local Visual MCP as the first choice for graphics, lo
 
 ## Deployment
 
+Check or update the Strudel pin monthly and when a real strudel.cc link fails. Follow the [Strudel update runbook](docs/strudel-update.md).
+
 Prefer an initially simple static web deployment if the architecture permits it. The owner-specific target and infrastructure details are in the private `LOCAL_DEVELOPMENT.md` when available. Verify DNS, TLS, existing reverse proxy, server access, build output, routing, audio/MIDI browser requirements, isolation and rollback before proposing deployment. Do not hardcode infrastructure addresses, credentials or account details in shared code, CI or documentation. Keep deployment portable and require explicit owner approval before changing server configuration or DNS.
 
 ## Safety and release gates
