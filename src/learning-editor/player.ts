@@ -1,6 +1,7 @@
 import type { Hap } from '@strudel/core';
 import { getAudioContext } from '@strudel/webaudio';
 import { createOutputClock } from '../output-clock';
+import { queryLearningEvents } from '../staff-band/learning-query';
 import { evaluateLearningCode, type LearningEvaluation, type LearningLine } from '../staff-band/strudel';
 import { createEditorAudioGroup } from './audio-output';
 import { prepareEditorSounds } from './sounds';
@@ -45,8 +46,11 @@ function timeAt(revision: Revision, cycle: number) {
 function scheduleEvents(output: (line: LearningLine, time: number) => AudioGroup | undefined, revision: Revision, from: number, to: number) {
   const result = revision.audition ?? revision.result;
   try {
-    const onsets = result.patterns.flatMap(line => line.pattern
-      .queryArc(cycleAt(revision, from), cycleAt(revision, to), { _cps: result.cps })
+    const start = cycleAt(revision, from);
+    const end = cycleAt(revision, to);
+    const onsets = result.patterns.flatMap(line => queryLearningEvents(line.pattern, start, end, {
+      cps: result.cps, onsetsOnly: true,
+    }).events
       .filter(hap => hap.hasOnset())
       .map(hap => ({ hap, line })))
       .sort((a, b) => Number(a.hap.whole.begin) - Number(b.hap.whole.begin));
@@ -228,8 +232,8 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
         const cycle = cycleAt(revision, now);
         let locations: EditorOutput['locations'] = [];
         try {
-          locations = revision.result.patterns.flatMap(({ pattern }) => pattern
-            .queryArc(cycle, cycle + 0.00001, { _cps: revision.result.cps })
+          locations = revision.result.patterns.flatMap(({ pattern }) =>
+            queryLearningEvents(pattern, cycle, cycle + 0.00001, { cps: revision.result.cps }).events
             .flatMap(event => event.whole && Number(event.whole.begin) <= cycle + cycleTolerance
               ? event.context.locations ?? [] : []));
         } catch {

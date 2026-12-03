@@ -1,3 +1,4 @@
+import { queryLearningEvents } from '../staff-band/learning-query';
 import type { Pattern } from '@strudel/core';
 import { readPitch } from '../staff-band/reading';
 
@@ -30,7 +31,7 @@ export function drawPunchCard(container: HTMLElement, pattern: Pattern, label: s
         revision = candidate;
       }
       try {
-        for (const event of revision.pattern.queryArc(cycle, cycle + 1)) {
+        for (const event of queryLearningEvents(revision.pattern, cycle, cycle + 1).events) {
           if (!event.hasOnset()) continue;
           const start = Number(event.whole.begin);
           const end = Math.min(from + cardCycles, Number(event.whole.end));

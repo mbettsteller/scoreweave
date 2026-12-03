@@ -75,6 +75,7 @@ export const en = {
       unknownSound: (word: string) => `This line is silent because “${word}” is an unknown sound.`,
       generic: () => 'This code could not play.',
       shortLink: () => 'This short link needs strudel.cc. Open it there, then copy the code from strudel.cc.',
+      heavyPattern: () => 'This pattern is heavy for a phone.',
       interruptedCode: () => 'This code stopped the page last time. Tap Play to try again.',
       invalidLink: () => 'This link could not be read. Copy the code from strudel.cc and paste it here.',
     },

@@ -9,7 +9,7 @@ export type EditorDiagnostic = {
   severity: 'error' | 'warning';
   key: 'missingQuote' | 'missingBracket' | 'extraBracket' | 'missingDot' | 'miniCharacter'
     | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound'
-    | 'shortLink' | 'invalidLink' | 'interruptedCode' | 'generic';
+    | 'shortLink' | 'invalidLink' | 'interruptedCode' | 'heavyPattern' | 'generic';
   detail?: string;
   suggestion?: string;
   raw?: string;
@@ -109,6 +109,7 @@ function closestName(word: string, names: readonly string[]) {
 }
 
 export function explainLearningError(error: LearningError, source: string): EditorDiagnostic {
+  if (error.kind === 'density') return { line: error.line, key: 'heavyPattern', severity: 'warning' };
   const diagnosis = { line: error.line, severity: 'error' } as const;
   if (error.kind === 'external') {
     return { ...diagnosis, key: 'externalFunction', detail: error.functionName, position: error.position, end: error.end };
