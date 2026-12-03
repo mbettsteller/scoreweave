@@ -99,6 +99,10 @@ export const en = {
     },
     done: 'Done',
     pianoRoll: 'Piano roll',
+    visuals: {
+      full: 'Pattern visual', scope: 'Oscilloscope', spiral: 'Spiral',
+      pitchwheel: 'Pitch wheel', spectrum: 'Spectrum', print: 'Event values',
+    },
     blocks: {
       palette: 'Blocks',
       melody: 'Melody',

@@ -100,6 +100,10 @@ export const de = {
     },
     done: 'Fertig',
     pianoRoll: 'Klavierrolle',
+    visuals: {
+      full: 'Musteransicht', scope: 'Oszilloskop', spiral: 'Spirale',
+      pitchwheel: 'Tonhöhenkreis', spectrum: 'Spektrum', print: 'Ereigniswerte',
+    },
     blocks: {
       palette: 'Blöcke',
       melody: 'Melodie',

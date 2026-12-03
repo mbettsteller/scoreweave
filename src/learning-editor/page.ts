@@ -10,6 +10,7 @@ import { explainLearningError, explainSoundWarnings, type EditorDiagnostic } fro
 import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-strip';
 import { createCodeEditor, type CodeLocations } from './editor';
 import { codeHelp } from './help-card';
+import { liveSliderExtensions, showLiveSliders } from './live-sliders';
 import { createEditorPlayer } from './player';
 import { checkMissionPath, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
 import { missionSolution } from './mission-solution';
@@ -18,6 +19,8 @@ import { clearEditorProgress, loadEditorCode, loadMissionProgress, saveEditorCod
 import { drawPunchCard } from './punch-card';
 import { setupNumberSliders } from './sliders';
 import { editorSoundNames, prepareEditorSounds } from './sounds';
+import type { VisualSource } from './visual-sources';
+import { drawLearningVisual } from './visual-view';
 import './style.css';
 
 export function setupLearningEditor(copy: typeof en, language: string, back: () => void) {
@@ -34,6 +37,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   const symbolDiagnostic = symbols.querySelector<HTMLElement>('.learning-editor-symbol-diagnostic')!;
   const labels = copy.learningEditor;
 
+  const largeVisual = document.createElement('section');
+  largeVisual.className = 'learning-full-visual';
+  largeVisual.setAttribute('aria-label', labels.visuals.full);
+  largeVisual.hidden = true;
+  frame.before(largeVisual);
+
   page.lang = language;
   heading.textContent = labels.heading;
   play.textContent = copy.instrumentDemo.play;
@@ -42,11 +51,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   symbols.setAttribute('aria-label', labels.symbols);
 
   type InlineView = {
-    follow: (cycle?: number) => void;
+    follow: (cycle?: number, cps?: number) => void;
     replacePattern?: (pattern: Pattern, cycle?: number) => void;
     disconnect?: () => void;
   };
-  const widgets = new Map<string, { element: HTMLElement; view: InlineView; drum?: DrumStripSource }>();
+  const widgets = new Map<string, { element: HTMLElement; view: InlineView; drum?: DrumStripSource; visual?: VisualSource }>();
+  let large: { source: VisualSource; view: InlineView } | undefined;
   const drumRevisions = new WeakMap<LearningEvaluation, DrumStripSource[]>();
   const sourceRevisions = new Map<LearningEvaluation, CodeLocations>();
   let editor: ReturnType<typeof createCodeEditor> | undefined;
@@ -65,7 +75,8 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     const result = output?.result ?? latest;
     const source = result && sourceRevisions.get(result);
     if (result && source && result !== visible) applyWidgets(result, source);
-    widgets.forEach(widget => widget.view.follow(output?.cycle));
+    widgets.forEach(widget => widget.view.follow(output?.cycle, result?.cps));
+    large?.view.follow(output?.cycle, result?.cps);
     editor?.showPlaying(source, output?.locations);
     if (result && source) forgetOldSources(result);
   });
@@ -208,8 +219,10 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       ? { ...evaluation, patterns: evaluation.patterns.filter(({ line }) => !warnings.has(line)) }
       : evaluation;
     const sources = [...result.bands, ...result.punchCards];
+    const inlineVisuals = result.visuals.filter(visual => visual.inline);
+    showLiveSliders(editor.view, result.sliders);
     const drums = drumStripSources(editor.view.state.doc, result);
-    const locations = editor.captureLocations(result.locations, [...sources, ...drums]);
+    const locations = editor.captureLocations(result.locations, [...sources, ...drums, ...inlineVisuals]);
     sourceRevisions.set(result, locations);
     drumRevisions.set(result, drums);
     lastWorkingSource = source;
@@ -222,11 +235,31 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     forgetOldSources(result);
   }
 
+  function visualLabel({ kind }: VisualSource) {
+    if (kind === 'pianoroll' || kind === 'punchcard' || kind === 'wordfall') return labels.pianoRoll;
+    if (kind === 'tscope' || kind === 'fscope') return labels.visuals.scope;
+    return labels.visuals[kind];
+  }
+
   function applyWidgets(result: LearningEvaluation, locations: CodeLocations) {
     if (!editor) return;
     visible = result;
     const drums = drumRevisions.get(result) ?? [];
-    const sources = [...result.bands, ...result.punchCards, ...drums].sort((a, b) => a.to - b.to);
+    const fullVisual = result.visuals.filter(visual => !visual.inline).at(-1);
+    if (fullVisual !== large?.source) {
+      large?.view.disconnect?.();
+      large = undefined;
+      largeVisual.replaceChildren();
+      largeVisual.hidden = !fullVisual;
+      if (fullVisual) {
+        const element = document.createElement('div');
+        const view = drawLearningVisual(element, fullVisual, visualLabel(fullVisual));
+        largeVisual.append(element);
+        large = { source: fullVisual, view };
+      }
+    }
+    const sources = [...result.bands, ...result.punchCards, ...drums, ...result.visuals.filter(visual => visual.inline)]
+      .sort((a, b) => a.to - b.to);
     const cardIds = new Set(result.punchCards.map(card => card.id));
     for (const [id, widget] of widgets) {
       if (sources.some(source => source.id === id)) continue;
@@ -236,15 +269,17 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     editor.showBands(sources.map(source => {
       const { id, to, pattern } = source;
       const drum = 'weavable' in source ? source : undefined;
+      const visual = 'options' in source ? source : undefined;
       let widget = widgets.get(id);
-      if (!widget || widget.drum !== drum) {
+      if (!widget || widget.drum !== drum || widget.visual !== visual) {
+        widget?.view.disconnect?.();
         const element = document.createElement('div');
-        const view = drum
-          ? drawDrumStrip(element, drum, result.cps, labels.blocks.drumPattern(drum.line))
+        const view = visual ? drawLearningVisual(element, visual, visualLabel(visual))
+          : drum ? drawDrumStrip(element, drum, result.cps, labels.blocks.drumPattern(drum.line))
           : cardIds.has(id) ? drawPunchCard(element, pattern, labels.pianoRoll) : drawStaffBand(element, pattern, {
             measureCount: 1, language, labels: copy.staffBand, respectReducedMotion: true,
           });
-        widget = { element, view, drum };
+        widget = { element, view, drum, visual };
         widgets.set(id, widget);
       }
       return { to: locations.get(id)?.end ?? to, element: widget.element };
@@ -269,18 +304,26 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     missionStrip.render(active, progress.done);
     if (opening.ok) player.replace(opening);
     undo.disabled = true;
-    editor = createCodeEditor(frame, source, labels.source, code => {
+    editor = createCodeEditor(frame, source, labels.source, (code, fromLiveSlider) => {
       saveEditorCode(code);
+      if (fromLiveSlider) {
+        if (pending === undefined && evaluated) {
+          lastWorkingSource = code;
+          updateMissions(evaluated);
+        }
+        return;
+      }
       window.clearTimeout(pending);
       pending = window.setTimeout(() => {
         pending = undefined;
-        evaluate(code);
+        if (editor) evaluate(editor.view.state.doc.toString());
       }, 280);
     }, showSymbols, available => { undo.disabled = !available; }, [
       codeAutocomplete({ language, label: labels.completions, play: copy.instrumentDemo.play, preview }),
       codeHelp({ language, ...labels.help, play: copy.instrumentDemo.play, preview }),
       blocks.extensions,
       sliders.extensions,
+      liveSliderExtensions(labels.slider),
     ]);
     blocks.attach(editor.view);
     evaluate(source);
@@ -301,6 +344,10 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
     pending = undefined;
     widgets.forEach(widget => widget.view.disconnect?.());
     widgets.clear();
+    large?.view.disconnect?.();
+    large = undefined;
+    largeVisual.replaceChildren();
+    largeVisual.hidden = true;
     blocks.close();
     editor?.view.destroy();
     editor = undefined;
