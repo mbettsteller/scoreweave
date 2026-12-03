@@ -66,10 +66,10 @@ test('explains common code mistakes in the page language and preserves the typed
 
 test('shows the raw message when the editor cannot explain an error', async ({ page }) => {
   const { editor, source, german } = await openCode(page);
-  await writeCode(page, source, 'setcpm(240)');
+  await writeCode(page, source, 'setcpm(0)');
   const generic = german ? 'Dieser Code konnte nicht abgespielt werden.' : 'This code could not play.';
   const status = editor.getByRole('status').filter({ hasText: generic });
-  await expect(status).toContainText('Tempo must be between 1 and 120 cycles per minute.');
+  await expect(status).toContainText('Tempo must be a finite positive number.');
 });
 
 test('suggests marimba and silences that line while the other line plays', async ({ page }) => {

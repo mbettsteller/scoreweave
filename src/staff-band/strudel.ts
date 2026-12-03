@@ -7,6 +7,7 @@ import { getWidgetID, registerWidgetType, transpiler } from '@strudel/transpiler
 import { parse } from 'acorn';
 import { runLearningExpressions, transpileLearningExpressions, type LearningPatternMethods } from './learning-expressions';
 import { learningLiteralControls } from './learning-literal-controls';
+import { createLearningRepl, defaultCps } from './learning-repl';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
 type LargeStaffBand = { kind: 'large'; pattern: Pattern };
@@ -36,7 +37,6 @@ const scopeValues = Object.values(scope);
 
 function createStaffBandCollector(
   widgets: NonNullable<ReturnType<typeof transpiler>['widgets']>,
-  collectLine: (pattern: Pattern, label: string) => void = () => {},
   collectWidgetLine: (id: string) => void = () => {},
 ) {
   const widgetPositions = new Map(widgets
@@ -69,7 +69,6 @@ function createStaffBandCollector(
       if (typeof label !== 'string') throw new TypeError('Expected a pattern label.');
       if (label.startsWith('_') || label.endsWith('_')) return silence;
       labelled.set(label.includes('$') ? Symbol(label) : label, pattern);
-      collectLine(pattern, label);
       return pattern;
     },
   };
@@ -121,10 +120,10 @@ export type LearningSoundBindings = {
   samples?: (...args: never[]) => unknown;
   aliasBank?: (...args: never[]) => unknown;
 };
+export type LearningClock = { getTime(): number };
 
 type EvaluationLocation = { line?: number; kind: LearningError['kind'] };
 
-const defaultCps = 112 / 4 / 60;
 const longestLearningSource = 32_000;
 const emptyLearningEvaluation = (): LearningEvaluation =>
   ({ ok: true, patterns: [], bands: [], punchCards: [], locations: [], cps: defaultCps });
@@ -139,20 +138,22 @@ export function learningCodeNeedsAsync(source: string): boolean {
   }
 }
 
-export function evaluateLearningCode(source: string, soundBindings?: LearningSoundBindings): LearningResult {
+export function evaluateLearningCode(source: string, soundBindings?: LearningSoundBindings, clock?: LearningClock): LearningResult {
   const location: EvaluationLocation = { kind: 'syntax' };
   try {
-    const execution = prepareLearningExecution(source, soundBindings, location);
+    const execution = prepareLearningExecution(source, soundBindings, location, clock);
     return execution ? execution.finish(execution.run(false)) : emptyLearningEvaluation();
   } catch (error) {
     return failedLearningEvaluation(error, location);
   }
 }
 
-export async function evaluateLearningCodeAsync(source: string, soundBindings?: LearningSoundBindings): Promise<LearningResult> {
+export async function evaluateLearningCodeAsync(
+  source: string, soundBindings?: LearningSoundBindings, clock?: LearningClock,
+): Promise<LearningResult> {
   const location: EvaluationLocation = { kind: 'syntax' };
   try {
-    const execution = prepareLearningExecution(source, soundBindings, location);
+    const execution = prepareLearningExecution(source, soundBindings, location, clock);
     return execution ? execution.finish(await execution.run(true)) : emptyLearningEvaluation();
   } catch (error) {
     return failedLearningEvaluation(error, location);
@@ -163,6 +164,7 @@ function prepareLearningExecution(
   source: string,
   soundBindings: LearningSoundBindings | undefined,
   location: EvaluationLocation,
+  clock: LearningClock | undefined,
 ) {
   if (!source.trim()) return;
   if (source.length > longestLearningSource) throw new Error('This program is too long to play in the editor.');
@@ -170,27 +172,22 @@ function prepareLearningExecution(
   if (!body.length) return;
   const program = transpileLearningExpressions(source);
   location.kind = 'pattern';
-  let cps = defaultCps;
+  const repl = createLearningRepl(() => clock?.getTime() ?? 0);
   let statementIndex: number | undefined;
-  const labelled = new Map<string | symbol, Omit<LearningLine, 'sounds'> & { statementIndex?: number }>();
   const widgetStatements = new Map<string, number>();
-  const setcpm = (value: unknown) => {
-    const speed = typeof value === 'number' ? value / 60 : NaN;
-    if (!Number.isFinite(speed) || speed < 1 / 60 || speed > 2) {
-      throw new Error('Tempo must be between 1 and 120 cycles per minute.');
-    }
-    cps = speed;
-  };
-  const setcps = (value: unknown) => setcpm(Number(value) * 60);
-  const bindings: Record<string, unknown> = { setcpm, setCpm: setcpm, setcps, setCps: setcps };
+  const bindings: Record<string, unknown> = { ...repl.bindings };
   if (soundBindings?.samples) bindings.samples = soundBindings.samples;
   if (soundBindings?.aliasBank) bindings.aliasBank = soundBindings.aliasBank;
-  const { methods, result } = createStaffBandCollector(program.widgets ?? [], (pattern, label) => {
-    const line = location.line;
-    if (line !== undefined) labelled.set(label.includes('$') ? Symbol(label) : label, { line, pattern, statementIndex });
-  }, id => {
+  const { methods, result } = createStaffBandCollector(program.widgets ?? [], id => {
     if (statementIndex !== undefined) widgetStatements.set(id, statementIndex);
   });
+  methods.p = (pattern, label) => repl.label(pattern, label, location.line ?? 1, statementIndex);
+  methods.q = () => silence;
+  methods.cpm = repl.patternCpm;
+  for (let id = 1; id <= 9; id++) {
+    const name = `d${id}`;
+    bindings[name] = (pattern: Pattern) => methods.p(pattern, name);
+  }
 
   function run(allowAsync: boolean) {
     return runLearningExpressions(program, bindings, (line, index) => {
@@ -200,13 +197,10 @@ function prepareLearningExecution(
   }
 
   function finish(value: unknown): LearningEvaluation {
-    const { bands, pattern, punchCards } = result(value);
-    const line = location.line;
-    const lines = [...labelled.values()].sort((a, b) => a.line - b.line);
-    const hasLabels = body.some(node => node.type === 'LabeledStatement');
-    if (!hasLabels && !lines.length && pattern !== silence && line !== undefined) {
-      lines.push({ line, pattern, statementIndex });
-    }
+    const { bands, punchCards } = result(value);
+    const { cps } = repl;
+    const lines = repl.resolve(value, location.line, statementIndex).sort((a, b) => a.line - b.line);
+    const audibleStatements = new Set(lines.map(line => line.statementIndex));
     const patterns: LearningLine[] = [];
     for (const item of lines) {
       location.line = item.line;
@@ -229,7 +223,7 @@ function prepareLearningExecution(
     const visibleWidget = (widget: InlineStaffBand) => {
       const index = widgetStatements.get(widget.id);
       const node = index === undefined ? statementAt(widget.to) : body[index];
-      if (node?.type === 'LabeledStatement' && (node.label.name.startsWith('_') || node.label.name.endsWith('_'))) return [];
+      if (index !== undefined && repl.labelStatements.has(index) && !audibleStatements.has(index)) return [];
       const line = node?.loc?.start.line ?? source.slice(0, widget.to).split('\n').length;
       return [{ ...widget, line }];
     };

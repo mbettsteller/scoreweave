@@ -73,7 +73,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
   let active: Mission | undefined;
   let progress: MissionProgress = { done: [] };
   let announced = 0;
-  const opening = evaluateLearningCode(startCode);
+  const opening = evaluateLearningCode(startCode, undefined, player);
   const openingScore = opening.ok ? missionScore(opening) : undefined;
   const missionStrip = setupMissionStrip(page, labels.missions, mission => {
     active = mission;
@@ -110,12 +110,12 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       : ChangeSet.of(missionSolution(mission, doc, result, score, progress.hatGoal), doc.length);
     if (changes) {
       const proposed = changes.apply(doc).toString();
-      if (!evaluateLearningCode(proposed).ok) {
+      if (!evaluateLearningCode(proposed, undefined, player).ok) {
         const workingDoc = Text.of(lastWorkingSource.split('\n'));
         const workingResult = latest ?? opening;
         const example = missionSolution(mission, workingDoc, workingResult, missionScore(workingResult), progress.hatGoal);
         const recovered = ChangeSet.of(example, workingDoc.length).apply(workingDoc).toString();
-        if (!evaluateLearningCode(recovered).ok) return;
+        if (!evaluateLearningCode(recovered, undefined, player).ok) return;
         changes = ChangeSet.of({ from: 0, to: doc.length, insert: recovered }, doc.length);
       }
       let selection: { anchor: number; head: number } | undefined;
@@ -195,7 +195,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
 
   function evaluate(source: string) {
     if (!editor) return;
-    const evaluation = evaluateLearningCode(source);
+    const evaluation = evaluateLearningCode(source, undefined, player);
     if (!evaluation.ok) {
       evaluated = undefined;
       updateMissions();

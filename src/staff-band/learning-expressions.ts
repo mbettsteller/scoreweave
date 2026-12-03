@@ -1,14 +1,22 @@
-import { Pattern } from '@strudel/core';
+import { Pattern, silence } from '@strudel/core';
 import { registerTranspilerPlugin, transpiler } from '@strudel/transpiler';
 import type { AnyNode } from 'acorn';
 import { bindLearningTidal, learningScope } from './learning-scope';
+import { learningReplNames } from './learning-repl';
 
-const localPatternMethods = new Set(['p', 'staff', '_staff', '_pianoroll']);
+const localPatternMethods = new Set(['p', 'q', 'cpm', 'staff', '_staff', '_pianoroll']);
+const isNumberedProperty = (name: string) => /^[dpq][1-9]$/.test(name);
 const isFunction = (node: AnyNode) => node.type === 'FunctionDeclaration' || node.type === 'FunctionExpression'
   || node.type === 'ArrowFunctionExpression';
 export type LearningPatternMethods = Record<string, (pattern: Pattern, argument: unknown) => Pattern>;
 
-const tempoNames = ['setcpm', 'setCpm', 'setcps', 'setCps'];
+function propertyName(access: Extract<AnyNode, { type: 'MemberExpression' }>) {
+  const { property } = access;
+  return !access.computed && property.type === 'Identifier' ? property.name
+    : access.computed && property.type === 'Literal' && typeof property.value === 'string' ? property.value
+      : undefined;
+}
+
 const methodNames = () => Object.entries(Object.getOwnPropertyDescriptors(Pattern.prototype))
   .filter(([name, descriptor]) => name !== 'constructor' && (
     name.startsWith('_') ? ['_staff', '_pianoroll', '_punchcard'].includes(name)
@@ -17,12 +25,12 @@ const methodNames = () => Object.entries(Object.getOwnPropertyDescriptors(Patter
   .map(([name]) => name);
 
 export function learningMethodNames() {
-  return [...new Set([...methodNames(), '_pianoroll'])];
+  return [...new Set([...methodNames(), ...localPatternMethods])];
 }
 
 export const learningFunctionNames = [...new Set([
   ...Object.entries(learningScope()).filter(([, value]) => typeof value === 'function').map(([name]) => name),
-  ...learningMethodNames(), ...tempoNames,
+  ...learningMethodNames(), ...learningReplNames,
 ])];
 
 export function isLearningCallable(name: string) {
@@ -43,17 +51,14 @@ registerTranspilerPlugin({
         if (node.type === 'Program') lines = node.body.map(statement => statement.loc?.start.line ?? 1);
         if (isFunction(node)) functionDepth++;
       },
-      leave(node) {
+      leave(node, parent) {
         if (isFunction(node)) functionDepth--;
         if (functionDepth === 0 && (node.type === 'AwaitExpression' || node.type === 'ForOfStatement' && node.await)) {
           learning.markAsync();
         }
         if (node.type === 'CallExpression' && !node.optional && node.callee.type === 'MemberExpression') {
           const access = node.callee;
-          const property = access.property;
-          const name = !access.computed && property.type === 'Identifier' ? property.name
-            : access.computed && property.type === 'Literal' && typeof property.value === 'string' ? property.value
-              : undefined;
+          const name = propertyName(access);
           if (name && localPatternMethods.has(name) && !access.optional && access.object.type !== 'Super') {
             const position = { start: access.start, end: access.end };
             // Resolve the method before evaluating its arguments, like a normal member call.
@@ -62,6 +67,20 @@ registerTranspilerPlugin({
               callee: { ...position, type: 'Identifier', name: learning.method },
               arguments: [access.object, { ...position, type: 'Literal', value: name }],
             };
+          }
+        }
+        if (node.type === 'MemberExpression' && !node.optional && node.object.type !== 'Super') {
+          const name = propertyName(node);
+          if (name && isNumberedProperty(name)) {
+            const position = { start: node.start, end: node.end };
+            const called = parent?.type === 'CallExpression' && parent.callee === node;
+            this.replace({
+              ...position, type: 'CallExpression', optional: false,
+              callee: { ...position, type: 'Identifier', name: learning.method },
+              arguments: [
+                node.object, { ...position, type: 'Literal', value: name }, { ...position, type: 'Literal', value: called },
+              ],
+            });
           }
         }
         if (node.type !== 'Program') return;
@@ -106,12 +125,15 @@ export function runLearningExpressions(
   methods: LearningPatternMethods,
   allowAsync: boolean,
 ): unknown {
-  const lookup = (receiver: unknown, name: string) => {
+  const lookup = (receiver: unknown, name: string, bind = true) => {
     const handler = methods[name];
     if (receiver instanceof Pattern && handler) return (argument: unknown) => handler(receiver, argument);
+    if (receiver instanceof Pattern && isNumberedProperty(name)) {
+      return name[0] === 'q' ? silence : methods.p(receiver, Number(name[1]));
+    }
     if (receiver === null || receiver === undefined) throw new TypeError(`Cannot read ${name} of ${receiver}.`);
     const value: unknown = Reflect.get(Object(receiver), name);
-    return typeof value === 'function' ? value.bind(receiver) : value;
+    return bind && typeof value === 'function' ? value.bind(receiver) : value;
   };
   const scope = { ...learningScope(), ...bindings, [program.statement]: statement, [program.method]: lookup };
   bindLearningTidal(scope);
