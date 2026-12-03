@@ -11,6 +11,7 @@ import { createEditorPlayer } from '../learning-editor/player';
 import { drawPunchCard } from '../learning-editor/punch-card';
 import { prepareEditorSounds } from '../learning-editor/sounds';
 import { markIntroSeen } from './first-visit';
+import { introLineLabels } from './line-labels';
 import { introLength, introState, introTempo, sectionStart, type IntroSectionId, type IntroState } from './script-timeline';
 import './style.css';
 
@@ -39,6 +40,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
   const frame = view.querySelector<HTMLElement>('.intro-frame')!;
   const card = view.querySelector<HTMLElement>('.intro-card')!;
   const labels = copy.intro;
+  const lineLabels = introLineLabels(labels.lines);
 
   view.lang = language;
   heading.textContent = labels.heading;
@@ -69,7 +71,8 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
     punchView?.follow(output?.cycle);
     editor?.showPlaying(source?.locations, output?.locations);
     if (result && source) forgetOldSources(result);
-    joinIn.follow(output);
+    const shift = joinIn.follow(output);
+    if (shift) player.rescheduleEnding(introLength + shift, fadeStart + shift);
   });
 
   function forgetOldSources(retain: LearningEvaluation) {
@@ -157,6 +160,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
     const current = state.current?.label;
     const announcement = startedAt !== undefined && current ? labels.lines[current] : '';
     if (label.textContent !== announcement) label.textContent = announcement;
+    view.toggleAttribute('data-adding-reverb', startedAt !== undefined && current === 'effect');
   }
 
   function advance(state: IntroState) {
@@ -191,7 +195,7 @@ export function setupIntro(copy: typeof en, language: string, finish: () => void
     bandView = drumView = punchView = undefined;
     const requested = window.__introStart ?? window.scoreweaveIntroStart?.section;
     origin = (requested === undefined || requested === 'hand-over' ? undefined : sectionStart(requested)) ?? 0;
-    editor = createReadOnlyCodeEditor(frame, introTempo, labels.source);
+    editor = createReadOnlyCodeEditor(frame, introTempo, labels.source, lineLabels);
     advance(introState(origin));
     // Intro again starts at once, so Go never shows.
     go.hidden = autoStart;

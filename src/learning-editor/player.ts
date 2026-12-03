@@ -57,6 +57,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
   let previewRequest = 0;
   let latest: LearningEvaluation | undefined;
   let replaceWhilePlaying: ((result: LearningEvaluation, audition?: LearningEvaluation) => number) | undefined;
+  let rescheduleWhilePlaying: ((endCycle: number, fadeFromCycle?: number) => void) | undefined;
   let dispose: (() => void) | undefined;
   let stopExample: (() => void) | undefined;
   let stopFeedback: (() => void) | undefined;
@@ -91,6 +92,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     stopFeedback?.();
     releaseOutput();
     replaceWhilePlaying = undefined;
+    rescheduleWhilePlaying = undefined;
     onOutput();
   }
 
@@ -113,7 +115,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     const start = context.currentTime + attackLead;
     const opening = { time: start, cycle: timed?.fromCycle ?? 0, result: latest, audition: initial?.result };
     const revisions: Revision[] = [opening];
-    let end = timed ? timeAt(opening, timed.endCycle) : initial ? start + 2 / latest.cps : Infinity;
+    let end = initial ? start + 2 / latest.cps : Infinity;
     let scheduledThrough = start;
     let frame = 0;
     const group = createEditorAudioGroup(context, mix(context), 'music');
@@ -121,10 +123,19 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
     const fade = timed?.fade;
     const fadingGroup = fade && createEditorAudioGroup(context, mix(context), 'music');
     const route = (line: LearningLine) => fade && fadingGroup && fade.includes(line) ? fadingGroup : group;
-    if (timed) group.gain.setValueAtTime(0, end);
-    if (fade && fadingGroup) {
-      fadingGroup.gain.setValueAtTime(1, timeAt(opening, fade.fromCycle));
-      fadingGroup.gain.linearRampToValueAtTime(0, end);
+    if (timed) {
+      rescheduleWhilePlaying = (endCycle, fadeFromCycle) => {
+        end = timeAt(opening, endCycle);
+        const now = context.currentTime;
+        group.gain.cancelScheduledValues(now);
+        group.gain.setValueAtTime(0, end);
+        if (fadingGroup && fadeFromCycle !== undefined) {
+          fadingGroup.gain.cancelScheduledValues(now);
+          fadingGroup.gain.setValueAtTime(1, timeAt(opening, fadeFromCycle));
+          fadingGroup.gain.linearRampToValueAtTime(0, end);
+        }
+      };
+      rescheduleWhilePlaying(timed.endCycle, fade?.fromCycle);
     }
 
     function revisionIndexAt(time: number) {
@@ -294,6 +305,7 @@ export function createEditorPlayer(onOutput: (output?: EditorOutput) => void) {
 
   return {
     play: (timed?: TimedPlayback) => startPlayback(undefined, timed),
+    rescheduleEnding: (endCycle: number, fadeFromCycle: number) => rescheduleWhilePlaying?.(endCycle, fadeFromCycle),
     preview, previewSuggestion, replace, stop, enableMissionFeedback, playMissionSuccess,
   };
 }

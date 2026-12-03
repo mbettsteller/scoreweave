@@ -105,7 +105,7 @@ test('types the melody and joins it on a measure', async ({ page }) => {
   await page.getByRole('button', { name: 'Go', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'The melody' })).toBeVisible();
+  await expect(page.locator('#intro-label')).toHaveText('The melody');
 
   // The line types letter by letter: a half-typed line shows before the whole one.
   await expect.poll(async () => (await codeText(page)).length, { intervals: [30] }).toBeGreaterThan('setcpm(112/4)\n\n$: no'.length);
@@ -258,7 +258,7 @@ for (const [locale, go, skip, label, region] of [
       // No letter by letter: the whole line is there on the first look.
       await expect.poll(() => codeText(page, region)).not.toBe('setcpm(112/4)');
       expect(await codeText(page, region)).toBe(wholeCode);
-      await expect(page.getByRole('status').filter({ hasText: label })).toBeVisible();
+      await expect(page.locator('#intro-label')).toHaveText(label);
       await page.getByRole('button', { name: skip }).click();
       await expect(page.getByRole('button', { name: locale === 'de-DE' ? 'Meine Stimme aufnehmen' : 'Record my voice' })).toBeFocused();
       const again = page.getByRole('navigation').getByRole('button', { name: locale === 'de-DE' ? 'Intro nochmal' : 'Intro again' });
@@ -286,7 +286,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await go.click();
       await expect(intro(page, 'Code macht Musik').getByRole('group', { name: 'Notenband' })).toBeVisible({ timeout: 20_000 });
       await expect(intro(page, 'Code macht Musik').getByRole('img', { name: 'Klavierrolle des Intros' })).toBeVisible();
-      await expectReadableText(page.getByRole('status').filter({ hasText: 'Die Melodie' }));
+      await expectReadableText(intro(page, 'Code macht Musik').getByRole('textbox').getByText('Die Melodie', { exact: true }));
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
       const frame = page.locator('#intro .cm-scroller');
       expect(await frame.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
