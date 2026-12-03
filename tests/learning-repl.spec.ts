@@ -70,3 +70,35 @@ test('getTime follows the supplied audible cycle when a pattern is queried', () 
   cycle = 3.5;
   expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value)).toEqual([{ freq: 350 }]);
 });
+
+test('reports the exact source token for unknown bindings and pattern methods', () => {
+  for (const [source, word] of [
+    ['\n$: note("c4").rooom(.5)', 'rooom'],
+    ['\n$: ntoe', 'ntoe'],
+  ]) {
+    expect(evaluateLearningCode(source)).toMatchObject({
+      ok: false, error: {
+        kind: 'function', functionName: word, line: 2, position: source.indexOf(word),
+      },
+    });
+  }
+});
+
+test('the name check accepts lexical bindings, object methods and registered pattern methods', () => {
+  const result = evaluate(`register('doubleBeat', p => p.fast(2))
+const helper = { shape({ pattern }) { return pattern.doubleBeat() } }
+$: helper.shape({ pattern: s("bd") })`);
+  expect(result.patterns[0].pattern.queryArc(0, 1)).toHaveLength(2);
+});
+
+test('only the statements using unsupported integrations are skipped', () => {
+  const result = evaluate(`setcpm(240)
+$: s("bd").midi()
+midi()
+$: note("a4").s("sine")`);
+  expect(result.patterns.map(({ line, sounds }) => [line, sounds])).toEqual([[4, ['sine']]]);
+  expect(result).toMatchObject({ warnings: [
+    { line: 2, functionName: 'midi', kind: 'external' },
+    { line: 3, functionName: 'midi', kind: 'external' },
+  ] });
+});

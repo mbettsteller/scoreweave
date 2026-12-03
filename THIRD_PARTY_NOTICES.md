@@ -16,6 +16,7 @@ ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The ScoreWeave lockfi
 | `acorn` 8.19.0, `estree-walker` 3.0.3 | MIT. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `escodegen` 2.1.0, `esprima` 4.0.1, `estraverse` 5.3.0, `esutils` 2.0.3 | BSD-2-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `source-map` 0.6.1 | BSD-3-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
+| `eslint-scope` 8.4.0, `esrecurse` 4.3.0 | BSD-2-Clause. [Distributed learning-code analysis notices](public/notices/learning-code-analysis.txt) |
 
 The build uses Kabelsalat's graph compiler with Strudel's generic audio worklet. ScoreWeave supplies its own player and scheduling.
 

@@ -111,6 +111,7 @@ declare module '@strudel/transpiler' {
     learning?: {
       statement: string;
       method: string;
+      omit: ReadonlySet<number>;
       markAsync(): void;
     };
   }

@@ -8,6 +8,8 @@ import { parse } from 'acorn';
 import { runLearningExpressions, transpileLearningExpressions, type LearningPatternMethods } from './learning-expressions';
 import { learningLiteralControls } from './learning-literal-controls';
 import { createLearningRepl, defaultCps } from './learning-repl';
+import { analyzeLearningNames } from './learning-names';
+import { learningScope } from './learning-scope';
 
 type InlineStaffBand = { kind: 'inline'; id: string; to: number; pattern: Pattern };
 type LargeStaffBand = { kind: 'large'; pattern: Pattern };
@@ -112,8 +114,16 @@ export type LearningEvaluation = {
   punchCards: (InlineStaffBand & { line: number })[];
   locations: [number, number][];
   cps: number;
+  warnings?: LearningError[];
 };
-export type LearningError = { line?: number; position?: number; kind: 'syntax' | 'function' | 'pattern'; raw: string; functionName?: string };
+export type LearningError = {
+  line?: number;
+  position?: number;
+  end?: number;
+  kind: 'syntax' | 'function' | 'pattern' | 'external';
+  raw: string;
+  functionName?: string;
+};
 export type LearningResult = LearningEvaluation | { ok: false; error: LearningError };
 
 export type LearningSoundBindings = {
@@ -123,6 +133,9 @@ export type LearningSoundBindings = {
 export type LearningClock = { getTime(): number };
 
 type EvaluationLocation = { line?: number; kind: LearningError['kind'] };
+class UnknownLearningName extends Error {
+  constructor(readonly diagnostic: LearningError) { super(diagnostic.raw); }
+}
 
 const longestLearningSource = 32_000;
 const emptyLearningEvaluation = (): LearningEvaluation =>
@@ -168,26 +181,29 @@ function prepareLearningExecution(
 ) {
   if (!source.trim()) return;
   if (source.length > longestLearningSource) throw new Error('This program is too long to play in the editor.');
-  const { body } = parse(source, { ecmaVersion: 2022, locations: true, allowAwaitOutsideFunction: true });
-  if (!body.length) return;
-  const program = transpileLearningExpressions(source);
-  location.kind = 'pattern';
+  const parsed = parse(source, { ecmaVersion: 2022, locations: true, ranges: true, allowAwaitOutsideFunction: true });
+  if (!parsed.body.length) return;
+  const { body } = parsed;
   const repl = createLearningRepl(() => clock?.getTime() ?? 0);
   let statementIndex: number | undefined;
   const widgetStatements = new Map<string, number>();
   const bindings: Record<string, unknown> = { ...repl.bindings };
   if (soundBindings?.samples) bindings.samples = soundBindings.samples;
   if (soundBindings?.aliasBank) bindings.aliasBank = soundBindings.aliasBank;
+  for (let id = 1; id <= 9; id++) {
+    const name = `d${id}`;
+    bindings[name] = (pattern: Pattern) => repl.label(pattern, name, location.line ?? 1, statementIndex);
+  }
+  const { error, unsupported } = analyzeLearningNames(parsed, source, { ...learningScope(), ...bindings });
+  if (error) throw new UnknownLearningName(error);
+  const program = transpileLearningExpressions(source, new Set(unsupported.keys()));
+  location.kind = 'pattern';
   const { methods, result } = createStaffBandCollector(program.widgets ?? [], id => {
     if (statementIndex !== undefined) widgetStatements.set(id, statementIndex);
   });
   methods.p = (pattern, label) => repl.label(pattern, label, location.line ?? 1, statementIndex);
   methods.q = () => silence;
   methods.cpm = repl.patternCpm;
-  for (let id = 1; id <= 9; id++) {
-    const name = `d${id}`;
-    bindings[name] = (pattern: Pattern) => methods.p(pattern, name);
-  }
 
   function run(allowAsync: boolean) {
     return runLearningExpressions(program, bindings, (line, index) => {
@@ -232,6 +248,7 @@ function prepareLearningExecution(
       ok: true, patterns, bands: inline,
       punchCards: punchCards.flatMap(visibleWidget),
       locations: program.miniLocations ?? [], cps,
+      ...(unsupported.size ? { warnings: [...unsupported.values()].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)) } : {}),
     };
   }
 
@@ -239,10 +256,8 @@ function prepareLearningExecution(
 }
 
 function failedLearningEvaluation(error: unknown, { kind, line }: EvaluationLocation): LearningResult {
+  if (error instanceof UnknownLearningName) return { ok: false, error: error.diagnostic };
   const raw = error instanceof Error ? error.message : String(error);
-  const functionName = error instanceof ReferenceError ? raw.match(/^([\w$]+) is not defined$/)?.[1]
-    : error instanceof TypeError ? raw.match(/\.([\w$]+) is not a function$/)?.[1] : undefined;
-  if (functionName) return { ok: false, error: { line, kind: 'function', raw, functionName } };
   if (error instanceof SyntaxError && 'loc' in error) line = (error.loc as { line: number }).line;
   const position = error instanceof SyntaxError && 'pos' in error ? Number(error.pos) : undefined;
   const miniLine = raw.match(/^\[mini\] parse error at line (\d+)/);

@@ -4,9 +4,11 @@ import type { LearningError, LearningLine } from '../staff-band/strudel';
 
 export type EditorDiagnostic = {
   line?: number;
+  position?: number;
+  end?: number;
   severity: 'error' | 'warning';
   key: 'missingQuote' | 'missingBracket' | 'extraBracket' | 'missingDot' | 'miniCharacter'
-    | 'unknownFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'generic';
+    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'generic';
   detail?: string;
   suggestion?: string;
   raw?: string;
@@ -107,6 +109,9 @@ function closestName(word: string, names: readonly string[]) {
 
 export function explainLearningError(error: LearningError, source: string): EditorDiagnostic {
   const diagnosis = { line: error.line, severity: 'error' } as const;
+  if (error.kind === 'external') {
+    return { ...diagnosis, key: 'externalFunction', detail: error.functionName, position: error.position, end: error.end };
+  }
   if (error.kind === 'syntax' && /^Unterminated (?:string constant|template)/.test(error.raw)) {
     return { ...diagnosis, key: 'missingQuote' };
   }
@@ -119,7 +124,7 @@ export function explainLearningError(error: LearningError, source: string): Edit
     if (clue) return { ...diagnosis, ...clue };
   }
   if (error.functionName) {
-    return { ...diagnosis, key: 'unknownFunction', detail: error.functionName,
+    return { ...diagnosis, key: 'unknownFunction', detail: error.functionName, position: error.position, end: error.end,
       suggestion: closestName(error.functionName, learningFunctionNames) };
   }
   const note = error.raw.match(/^not a note: "(.*)"$/s)?.[1];

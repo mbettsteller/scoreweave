@@ -59,9 +59,23 @@ test('explains common code mistakes in the page language and preserves the typed
       await writeCode(page, source, `setcpm(112/4)\n${code}`);
       await expect(editor.getByRole('status').filter({ hasText: german ? de : en })).toBeVisible({ timeout: 1500 });
       await expect(source.locator('.learning-code-error')).toHaveText(code.split('\n')[0]);
+      const unknown = code.includes('rooom') ? 'rooom' : code.includes('ntoe') ? 'ntoe' : undefined;
+      if (unknown) await expect(source.locator('.learning-code-diagnostic-word')).toHaveText(unknown);
       await expect(source).toContainText(code.split('\n').at(-1)!);
     });
   }
+});
+
+test('shows a Strudel-only MIDI message while another line plays', async ({ page }) => {
+  await observeOutput(page);
+  const { editor, source, german } = await openCode(page);
+  await writeCode(page, source, 'setcpm(240)\n$: note("c4").midi()\n$: note("a4").s("sine")');
+  await expect(editor.getByRole('status').filter({
+    hasText: german ? /nur auf strudel\.cc/ : /works on strudel\.cc only/,
+  })).toBeVisible();
+  await expect(source.locator('.learning-code-diagnostic-word')).toHaveText('midi');
+  await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).click();
+  await expect.poll(() => outputPitch(page)).toBeCloseTo(440, -1);
 });
 
 test('shows the raw message when the editor cannot explain an error', async ({ page }) => {

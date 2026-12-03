@@ -203,7 +203,7 @@ export function setupLearningEditor(copy: typeof en, language: string, back: () 
       return;
     }
     const warnings = explainSoundWarnings(evaluation.patterns, editorSoundNames);
-    showDiagnostics([...warnings.values()]);
+    showDiagnostics([...(evaluation.warnings ?? []).map(warning => explainLearningError(warning, source)), ...warnings.values()]);
     const result = warnings.size
       ? { ...evaluation, patterns: evaluation.patterns.filter(({ line }) => !warnings.has(line)) }
       : evaluation;
