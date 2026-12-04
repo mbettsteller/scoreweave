@@ -132,3 +132,12 @@ test('Undo brings back the code that opening a kept piece replaced', async ({ pa
   await source.press('Control+z');
   await expect.poll(() => code(source)).toBe('$: s("hh*8")');
 });
+
+test('on a fresh phone page Keep piece sits in the editor header, in view, and keeps in one tap', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const editor = await gotoLearningEditor(page);
+  const keep = editor.getByRole('button', { name: 'Keep piece', exact: true });
+  await expect(keep).toBeInViewport({ ratio: 1 });
+  await keep.click();
+  await expect(editor.getByRole('group', { name: 'Kept pieces' }).getByRole('button', { name: 'Piece 1', exact: true })).toBeVisible();
+});

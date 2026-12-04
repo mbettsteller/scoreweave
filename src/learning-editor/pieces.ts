@@ -26,7 +26,7 @@ export function setupPieces(
   heading.textContent = labels.heading;
   name.setAttribute('aria-label', labels.name);
   name.placeholder = labels.name;
-  keep.textContent = labels.keep;
+  keep.textContent = labels.keepNamed;
   list.setAttribute('aria-label', labels.kept);
 
   // The activity bar sits over the bottom of a phone screen; a message must land above it.
@@ -113,8 +113,7 @@ export function setupPieces(
     list.hidden = entries.length === 0;
   }
 
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
+  async function keepCurrent() {
     const current = visit;
     const typed = cleanName(name.value);
     try {
@@ -133,6 +132,13 @@ export function setupPieces(
     } catch {
       if (current === visit) status.textContent = labels.failed;
     }
+  }
+
+  form.addEventListener('submit', event => { event.preventDefault(); void keepCurrent(); });
+  // The editor header keeps the piece in one tap; the panel opens to show the result.
+  page.querySelector<HTMLButtonElement>('#learning-editor-keep')!.addEventListener('click', () => {
+    section.open = true;
+    void keepCurrent();
   });
 
   async function open() {

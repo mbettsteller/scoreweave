@@ -56,6 +56,7 @@ export function setupLearningEditor(
   const undo = page.querySelector<HTMLButtonElement>('#learning-editor-undo')!;
   const drums = page.querySelector<HTMLButtonElement>('#learning-editor-drums')!;
   const tuneButton = page.querySelector<HTMLButtonElement>('#learning-editor-tune')!;
+  const keepButton = page.querySelector<HTMLButtonElement>('#learning-editor-keep')!;
   const shareButton = page.querySelector<HTMLButtonElement>('#learning-editor-share')!;
   const strudelButton = page.querySelector<HTMLButtonElement>('#learning-editor-strudel')!;
   const status = page.querySelector<HTMLElement>('#learning-editor-status')!;
@@ -122,6 +123,7 @@ export function setupLearningEditor(
   undo.setAttribute('aria-label', labels.undo);
   drums.textContent = labels.openAsDrums;
   tuneButton.textContent = labels.openAsTune;
+  keepButton.textContent = labels.pieces.keep;
   shareButton.textContent = labels.share.button;
   strudelButton.textContent = labels.share.openOnStrudel;
   returnButton.textContent = copy.backstage.back;

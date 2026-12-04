@@ -108,7 +108,7 @@ export const de = {
       invalidLink: () => 'Dieser Link konnte nicht gelesen werden. Kopiere den Code von strudel.cc und füge ihn hier ein.',
     },
     pieces: {
-      heading: 'Meine Stücke', name: 'Name des Stücks', keep: 'Stück merken', kept: 'Gemerkte Stücke',
+      heading: 'Meine Stücke', name: 'Name des Stücks', keep: 'Stück merken', keepNamed: 'Mit diesem Namen merken', kept: 'Gemerkte Stücke',
       defaultName: (number: number) => `Stück ${number}`,
       keptNamed: (name: string) => `Gemerkt als „${name}“.`,
       alreadyKept: (name: string) => `Dieser Code ist schon als „${name}“ gemerkt.`,
