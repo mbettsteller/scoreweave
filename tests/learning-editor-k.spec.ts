@@ -29,3 +29,25 @@ test('K() with a pattern input and an echo keeps playing without errors', async 
   await expect.poll(() => outputPitch(page), { timeout: 15_000 }).toBeGreaterThan(100);
   expect(problems.filter(text => /worklet|K\(\)|scoreweave-graph/i.test(text))).toEqual([]);
 });
+
+async function expectBuildMessage(page: import('@playwright/test').Page, german: boolean) {
+  await observeOutput(page);
+  const editor = await play(page, 'setcpm(60/4)\n\n$: note("a3").K(sine(sFreq))\n\n$: note("a4").s("sine")');
+  await expect(page.getByRole('status').filter({ hasText: /^(Line|Zeile) 3/ })).toHaveText(
+    german ? 'Zeile 3: Der K()-Klang in dieser Zeile konnte nicht gebaut werden, deshalb bleibt sie stumm.'
+      : 'Line 3: The K() sound on this line could not be built, so the line stays silent.',
+  );
+  await expect.poll(() => outputPitch(page), { timeout: 15_000 }).toBeGreaterThan(400);
+  if (process.env.K_SHOT) await page.screenshot({ path: `${process.env.K_SHOT}-${german ? 'de' : 'en'}.png` });
+  await editor.getByRole('button', { name: /^(Stop|Stopp)$/ }).click();
+}
+
+test.describe('a K() graph that cannot be built', () => {
+  test.use({ locale: 'en-US', hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('shows a plain message for its line while the other line keeps playing', ({ page }) => expectBuildMessage(page, false));
+});
+
+test.describe('a K() graph that cannot be built, in German', () => {
+  test.use({ locale: 'de-DE', hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('shows a plain message for its line while the other line keeps playing', ({ page }) => expectBuildMessage(page, true));
+});

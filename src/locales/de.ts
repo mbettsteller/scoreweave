@@ -84,6 +84,7 @@ export const de = {
       outside: (host: string) => `Dieser Klang kommt von einer externen Adresse (${host}).`,
       offline: (sound: string) => `Stelle einmal eine Internetverbindung her, um „${sound}“ zu laden.`,
       failed: (sound: string) => `Der Klang „${sound}“ konnte nicht geladen werden.`,
+      graph: () => 'Der K()-Klang in dieser Zeile konnte nicht gebaut werden, deshalb bleibt sie stumm.',
     },
     diagnostics: {
       line: (line: number, message: string) => `Zeile ${line}: ${message}`,
