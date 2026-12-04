@@ -414,4 +414,5 @@ export const de = {
   introJoinIn: {
     prompt: 'Zieh eine Note nach oben oder unten.',
   },
+  legal: { impressum: 'Impressum', privacy: 'Datenschutz' },
 };

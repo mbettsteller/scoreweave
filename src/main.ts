@@ -125,6 +125,8 @@ const openRhythmFromDemo = document.querySelector<HTMLButtonElement>('#demo-open
 const returnFromRhythm = document.querySelector<HTMLButtonElement>('#return-from-rhythm')!;
 const language = languageFor(navigator.language);
 const copy = language === 'de' ? de : en;
+document.querySelector<HTMLAnchorElement>('#footer-impressum')!.textContent = copy.legal.impressum;
+document.querySelector<HTMLAnchorElement>('#footer-privacy')!.textContent = copy.legal.privacy;
 const tune = setupTuneView(copy, language, demo.open, demo.voiceSound, lines => learningEditor.openWith(lines));
 const openTune = document.querySelector<HTMLButtonElement>('#demo-open-tune')!;
 openTune.textContent = copy.tune.heading;
