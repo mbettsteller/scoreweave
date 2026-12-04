@@ -176,3 +176,10 @@
   justify-content: flex-end;
   gap: 0.5rem;
 }
+
+.learning-mission-start:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}

@@ -1,5 +1,6 @@
 import type { en } from '../locales/en';
 import { hasFreeTask, missions, nextMission, type Mission } from './mission-path';
+import type { OwnStart } from './own-start';
 import './mission-strip.css';
 
 export function setupMissionStrip(
@@ -8,6 +9,7 @@ export function setupMissionStrip(
   select: (mission?: Mission) => void,
   skip: () => void,
   reset: () => void,
+  start: (kind: 'example' | 'tune' | 'drums') => void = () => undefined,
 ) {
   const strip = page.querySelector<HTMLElement>('.learning-mission-strip')!;
   const knots = strip.querySelector<HTMLElement>('.learning-mission-knots')!;
@@ -15,6 +17,23 @@ export function setupMissionStrip(
   const free = strip.querySelector<HTMLElement>('.learning-mission-free')!;
   const skipButton = strip.querySelector<HTMLButtonElement>('.learning-mission-skip')!;
   const playground = strip.querySelector<HTMLButtonElement>('.learning-mission-playground')!;
+  const startGroup = strip.querySelector<HTMLElement>('.learning-mission-start')!;
+  const startButtons = {
+    example: startGroup.querySelector<HTMLButtonElement>('.learning-mission-start-example')!,
+    tune: startGroup.querySelector<HTMLButtonElement>('.learning-mission-start-tune')!,
+    drums: startGroup.querySelector<HTMLButtonElement>('.learning-mission-start-drums')!,
+  };
+  startGroup.setAttribute('aria-label', labels.start.label);
+  for (const kind of ['example', 'tune', 'drums'] as const) {
+    startButtons[kind].textContent = labels.start[kind];
+    startButtons[kind].addEventListener('click', () => start(kind));
+  }
+  // The choice is shown only when the learner has own material; the example start is always one of the ways.
+  function showOwn(own: OwnStart) {
+    startButtons.tune.hidden = !own.tune;
+    startButtons.drums.hidden = !own.drums;
+    startGroup.hidden = !own.tune && !own.drums;
+  }
   const resume = page.querySelector<HTMLButtonElement>('.learning-mission-resume')!;
   const menu = strip.querySelector<HTMLDetailsElement>('.learning-mission-menu')!;
   const options = menu.querySelector<HTMLElement>('summary')!;
@@ -97,5 +116,5 @@ export function setupMissionStrip(
     }
   }
 
-  return { render };
+  return { render, showOwn };
 }

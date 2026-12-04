@@ -76,6 +76,7 @@ export const en = {
         stack: 'Build a piece from layers.', every: 'Build a piece with a surprise now and then.',
       },
       freeTask: 'Free task',
+      start: { label: 'Start from', example: 'Example', tune: 'My Tune', drums: 'My Drum Loop', replaceExample: 'Replace your code with the example start?' },
     },
     soundNotices: {
       loading: (sound: string) => `Loading sound “${sound}”…`,
