@@ -118,6 +118,8 @@ export const de = {
       opened: 'Code aus einem geteilten Link geöffnet.',
       openedVoices: 'Code aus einem geteilten Link geöffnet. Die eigenen Stimmen des Absenders spielen hier als Piano.',
       replace: 'Möchtest du deinen aktuellen Code durch den Code aus diesem geteilten Link ersetzen?',
+      openOnStrudel: 'Auf strudel.cc öffnen',
+      strudelNote: 'Auf strudel.cc geöffnet. Deine eigenen Sounds spielen auf strudel.cc nicht; dort spielen sie als Piano.',
       unreadable: 'Dieser geteilte Link konnte nicht gelesen werden. Bitte deinen Freund, ihn noch einmal zu teilen.',
     },
     heading: 'Code',
