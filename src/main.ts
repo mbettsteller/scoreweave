@@ -9,6 +9,7 @@ import { setupDrumLoopView } from './drum-loop-view';
 import { setupTuneView } from './tune-view';
 import { setupBackstage } from './backstage';
 import { setupLearningEditor } from './learning-editor/page';
+import { readShareFragment } from './learning-editor/share-link';
 import { hasSeenIntro } from './intro/first-visit';
 import { setupIntro } from './intro/view';
 import { de } from './locales/de';
@@ -223,5 +224,13 @@ returnToBackstage.addEventListener('click', () => {
   backstage.open();
 });
 
-if (hasSeenIntro()) backstage.open(false);
+// A shared link keeps the code in the fragment and opens straight in the editor.
+const shared = readShareFragment(location.hash);
+if (shared) history.replaceState(null, '', location.pathname + location.search);
+window.addEventListener('hashchange', () => {
+  if (readShareFragment(location.hash)) location.reload();
+});
+if (shared === 'invalid') learningEditor.showUnreadableShare();
+else if (shared) learningEditor.openShared(shared);
+else if (hasSeenIntro()) backstage.open(false);
 else intro.open();

@@ -144,7 +144,7 @@ export function createCodeEditor(
           'aria-label': label,
           'aria-describedby': 'learning-editor-diagnostic',
         }),
-        EditorView.clipboardOutputFilter.of(portableStrudelCode),
+        EditorView.clipboardOutputFilter.of(text => portableStrudelCode(text)),
         EditorView.updateListener.of(update => {
           if (update.docChanged) {
             highlighted = undefined;

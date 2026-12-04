@@ -14,6 +14,9 @@ let saved: VoiceSound | undefined;
 let keptByName = new Map<string, VoiceSound>();
 let rendered = new Map<string, { sampleRate: number; buffer: AudioBuffer }>();
 
+/** Every voice name that plays in code; a share link swaps all of them for piano. */
+export const voiceNamesInCode = (): string[] => [myVoiceName, ...keptByName.keys()];
+
 export const hasSavedMyVoice = () => saved !== undefined;
 /** Names such as `voice_cat` of the voices kept on this device, as last read. */
 export const keptVoiceNames = (): ReadonlySet<string> => new Set(keptByName.keys());

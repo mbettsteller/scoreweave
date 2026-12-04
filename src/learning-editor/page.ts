@@ -19,6 +19,8 @@ import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-st
 import { createCodeEditor, type CodeLocations } from './editor';
 import { codeHelp } from './help-card';
 import { strudelLinkPaste } from './link-paste';
+import { readShareFragment, shareUrl, type SharedCode } from './share-link';
+import { swapVoicesForPiano, usesVoiceName } from '../staff-band/portable-code';
 import { evaluateLearningDraft } from './learning-draft';
 import { liveSliderExtensions, showLiveSliders } from './live-sliders';
 import { createEditorPlayer } from './player';
@@ -33,7 +35,7 @@ import { registeredEditorSoundNames } from './sound-names';
 import { prepareEditorPrebake } from './sound-prebake';
 import { createEditorSampleBindings, soundMapNeedsNetwork, type SoundNotice } from './sound-sources';
 import { setupPieces } from './pieces';
-import { hasSavedMyVoice, keptVoiceNames, refreshMyVoice } from './my-voice';
+import { hasSavedMyVoice, keptVoiceNames, refreshMyVoice, voiceNamesInCode } from './my-voice';
 import { prepareEditorSounds } from './sounds';
 import type { VisualSource } from './visual-sources';
 import { drawLearningVisual } from './visual-view';
@@ -50,6 +52,7 @@ export function setupLearningEditor(
   const undo = page.querySelector<HTMLButtonElement>('#learning-editor-undo')!;
   const drums = page.querySelector<HTMLButtonElement>('#learning-editor-drums')!;
   const tuneButton = page.querySelector<HTMLButtonElement>('#learning-editor-tune')!;
+  const shareButton = page.querySelector<HTMLButtonElement>('#learning-editor-share')!;
   const status = page.querySelector<HTMLElement>('#learning-editor-status')!;
   const returnButton = page.querySelector<HTMLButtonElement>('#learning-editor-back')!;
   const frame = page.querySelector<HTMLElement>('.learning-editor-frame')!;
@@ -114,6 +117,7 @@ export function setupLearningEditor(
   undo.setAttribute('aria-label', labels.undo);
   drums.textContent = labels.openAsDrums;
   tuneButton.textContent = labels.openAsTune;
+  shareButton.textContent = labels.share.button;
   returnButton.textContent = copy.backstage.back;
   symbols.setAttribute('aria-label', labels.symbols);
 
@@ -562,6 +566,22 @@ export function setupLearningEditor(
     openTune(parsed);
   });
 
+  // Copies a link that carries the code in its fragment. Voices only ScoreWeave knows are swapped for piano.
+  shareButton.addEventListener('click', async () => {
+    if (!editor) return;
+    flushEvaluation();
+    const names = voiceNamesInCode();
+    const source = editor.view.state.doc.toString();
+    const voices = usesVoiceName(source, names);
+    const url = shareUrl(`${location.origin}${location.pathname}`, swapVoicesForPiano(source, names), voices);
+    try {
+      await navigator.clipboard.writeText(url);
+      status.textContent = voices ? labels.share.copiedVoices : labels.share.copied;
+    } catch {
+      window.prompt(labels.share.copyByHand, url);
+    }
+  });
+
   function stop() {
     transportRequest++;
     playing = false;
@@ -633,5 +653,22 @@ export function setupLearningEditor(
     }
   });
 
-  return { open: () => open(), openWith: (lines: string) => open(lines) };
+  // Opens the editor for a shared link. The learner's own code is replaced only after they agree.
+  function openShared({ code, voicesSwapped }: SharedCode) {
+    const current = loadEditorCode();
+    const replace = current === code || current === startCode || window.confirm(labels.share.replace);
+    if (replace) saveEditorCode(code);
+    open();
+    if (replace) status.textContent = voicesSwapped ? labels.share.openedVoices : labels.share.opened;
+  }
+
+  function showUnreadableShare() {
+    open();
+    status.textContent = labels.share.unreadable;
+  }
+
+  return {
+    open: () => open(), openWith: (lines: string) => open(lines),
+    openShared, showUnreadableShare,
+  };
 }
