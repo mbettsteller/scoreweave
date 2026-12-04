@@ -1,8 +1,13 @@
-import { appendLineChange } from '../line-vocabulary';
+import type { Text } from '@codemirror/state';
 import type { MissionScore, PairMission } from '../mission-path';
 import type { MissionDefinition } from './definition';
 
 const tolerance = 1e-6;
+
+// Not line-vocabulary's appendLineChange: importing it would close an import cycle through mission-path.
+function appendLine(doc: Text, line: string) {
+  return { from: doc.length, to: doc.length, insert: `${doc.line(doc.lines).length ? '\n' : ''}${line}` };
+}
 
 /** The step grid (up to 16 steps) on which every onset of a cycle sits, or undefined. */
 function stepGrid(onsets: number[]) {
@@ -61,11 +66,11 @@ export function restedTime(score: MissionScore) {
 export const rhythmMissions: Record<Extract<PairMission, 'euclid' | 'rests'>, MissionDefinition> = {
   euclid: {
     check: score => euclidCheck(score),
-    solution: doc => appendLineChange(doc, '$: s("bd(3,8)")'),
+    solution: doc => appendLine(doc, '$: s("bd(3,8)")'),
   },
   rests: {
     // The start melody has no silence; more silence in a pitched line than at the start counts.
     check: (score, opening) => restedTime(score) > restedTime(opening) + tolerance,
-    solution: doc => appendLineChange(doc, '$: note("g3 ~ c4 ~ e4 ~ c4 ~").s("marimba")'),
+    solution: doc => appendLine(doc, '$: note("g3 ~ c4 ~ e4 ~ c4 ~").s("marimba")'),
   },
 };
