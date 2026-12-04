@@ -26,7 +26,8 @@ export function missionScore(result: LearningEvaluation) {
   const lines = [...new Set(pitched.map(({ line }) => line))].sort((a, b) => a - b);
   const lead = result.bands[0]?.line
     ?? lines.find(line => pitched.some(event => event.line === line && event.pitch >= lowestMelodyPitch)) ?? lines[0];
-  return { events, pitched, lead, melody: pitched.filter(event => event.line === lead) };
+  // `result` lets a Mission look further than the two cycles in `events`.
+  return { events, pitched, lead, melody: pitched.filter(event => event.line === lead), result };
 }
 
 export type MissionScore = ReturnType<typeof missionScore>;

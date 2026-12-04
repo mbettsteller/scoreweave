@@ -2,7 +2,8 @@ export const beginnerHelpCopy = {
   en: {
     s: "Choose what you hear, such as a drum or an instrument sound for your notes.",
     setcpm: "Set how many times a pattern that lasts one cycle repeats per minute.",
-    stack: "Play several patterns at the same time.",
+    stack: "Play several patterns at the same time, for example a melody and a drum as one part.",
+    every: "Change the pattern only every n-th cycle, so `every(4, x => x.rev())` reverses it in every fourth cycle.",
     seq: "Play the patterns one after another within one cycle.",
     cat: "Give each pattern its own cycle and play them in turn.",
     fast: "Speed up the pattern, so `fast(2)` plays it twice as often.",
@@ -44,7 +45,8 @@ export const beginnerHelpCopy = {
   de: {
     s: "Wähle, was du hörst, etwa eine Trommel oder einen Instrumentenklang für deine Noten.",
     setcpm: "Lege fest, wie oft sich ein Muster von einem Durchlauf pro Minute wiederholt.",
-    stack: "Spiele mehrere Muster gleichzeitig.",
+    stack: "Spiele mehrere Muster gleichzeitig, zum Beispiel eine Melodie und eine Trommel als ein Teil.",
+    every: "Verändere das Muster nur in jedem n-ten Durchlauf, sodass `every(4, x => x.rev())` es in jedem vierten Durchlauf umkehrt.",
     seq: "Spiele die Muster innerhalb eines Durchlaufs nacheinander.",
     cat: "Gib jedem Muster einen eigenen Durchlauf und spiele sie der Reihe nach.",
     fast: "Beschleunige das Muster, sodass `fast(2)` es doppelt so oft spielt.",
