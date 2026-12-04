@@ -77,6 +77,7 @@ export const de = {
         stack: 'Bau ein Stück aus Schichten.', every: 'Bau ein Stück mit einer Überraschung ab und zu.',
       },
       freeTask: 'Freie Aufgabe',
+      start: { label: 'Starten mit', example: 'Beispiel', tune: 'Meine Melodie', drums: 'Mein Beat', replaceExample: 'Deinen Code durch den Beispielstart ersetzen?' },
     },
     soundNotices: {
       loading: (sound: string) => `Klang „${sound}“ wird geladen …`,
