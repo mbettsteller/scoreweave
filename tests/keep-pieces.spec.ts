@@ -118,3 +118,17 @@ test('shows the piece texts in German', async ({ browser }) => {
   await expect(editor.getByRole('textbox', { name: 'Name des Stücks' })).toBeVisible();
   await context.close();
 });
+
+test('Undo brings back the code that opening a kept piece replaced', async ({ page }) => {
+  const { editor, source } = await openPlayground(page);
+  const kept = editor.getByRole('group', { name: 'Kept pieces' });
+  await write(source, '$: s("bd*4")');
+  await editor.getByRole('textbox', { name: 'Piece name' }).fill('Kick');
+  await editor.getByRole('button', { name: 'Keep piece', exact: true }).click();
+  await write(source, '$: s("hh*8")');
+  page.once('dialog', dialog => dialog.accept());
+  await kept.getByRole('button', { name: 'Kick', exact: true }).click();
+  await expect.poll(() => code(source)).toBe('$: s("bd*4")');
+  await source.press('Control+z');
+  await expect.poll(() => code(source)).toBe('$: s("hh*8")');
+});

@@ -86,6 +86,25 @@ test.describe('Share link', () => {
     await friendContext.close();
   });
 
+  test('a voice name not kept on this device still becomes piano, in the link and on the clipboard', async ({ page, context, browser }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const link = await shareFrom(page, 'setcpm(120)\n$: note("g4").s("voice_cat")');
+    const { context: friendContext, page: friendPage } = await friend(browser);
+    await friendPage.goto(link);
+    const friendEditor = friendPage.getByRole('region', { name: 'Code', exact: true });
+    await expect.poll(async () => (await friendEditor.locator('.cm-line').allTextContents()).join('\n')).toBe('setcpm(120)\n$: note("g4").s("piano")');
+    await expect(friendEditor.getByText(/own voices play as piano/)).toBeVisible();
+    await friendContext.close();
+
+    await page.goto('/');
+    const editor = await openLearningEditor(page);
+    await editor.getByRole('textbox').click();
+    await writeCode(page, '$: note("g4").s("voice_cat")');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Control+c');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('$: note("g4").s("piano")');
+  });
+
   test('says plainly that an unreadable link could not be read', async ({ browser }) => {
     const { context, page } = await friend(browser);
     await page.goto('/#share=%%%');

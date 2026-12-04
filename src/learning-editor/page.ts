@@ -20,7 +20,7 @@ import { createCodeEditor, type CodeLocations } from './editor';
 import { codeHelp } from './help-card';
 import { strudelLinkPaste } from './link-paste';
 import { readShareFragment, shareUrl, strudelCcUrl, type SharedCode } from './share-link';
-import { portableStrudelCode, swapVoicesForPiano, usesVoiceName } from '../staff-band/portable-code';
+import { portableStrudelCode, swapVoicesForPiano, usesVoiceName, voiceSoundNames } from '../staff-band/portable-code';
 import { evaluateLearningDraft } from './learning-draft';
 import { liveSliderExtensions, showLiveSliders } from './live-sliders';
 import { createEditorPlayer } from './player';
@@ -35,7 +35,7 @@ import { registeredEditorSoundNames } from './sound-names';
 import { prepareEditorPrebake } from './sound-prebake';
 import { createEditorSampleBindings, soundMapNeedsNetwork, type SoundNotice } from './sound-sources';
 import { setupPieces } from './pieces';
-import { hasSavedMyVoice, keptVoiceNames, refreshMyVoice, voiceNamesInCode } from './my-voice';
+import { hasSavedMyVoice, keptVoiceNames, refreshMyVoice } from './my-voice';
 import { prepareEditorSounds } from './sounds';
 import type { VisualSource } from './visual-sources';
 import { drawLearningVisual } from './visual-view';
@@ -572,7 +572,7 @@ export function setupLearningEditor(
   shareButton.addEventListener('click', async () => {
     if (!editor) return;
     flushEvaluation();
-    const names = voiceNamesInCode();
+    const names = voiceSoundNames;
     const source = editor.view.state.doc.toString();
     const voices = usesVoiceName(source, names);
     const url = shareUrl(`${location.origin}${location.pathname}`, swapVoicesForPiano(source, names), voices);
@@ -588,7 +588,7 @@ export function setupLearningEditor(
   strudelButton.addEventListener('click', () => {
     if (!editor) return;
     flushEvaluation();
-    const source = portableStrudelCode(editor.view.state.doc.toString(), voiceNamesInCode());
+    const source = portableStrudelCode(editor.view.state.doc.toString());
     window.open(strudelCcUrl(source), '_blank', 'noopener,noreferrer');
     status.textContent = labels.share.strudelNote;
   });

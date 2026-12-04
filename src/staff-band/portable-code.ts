@@ -5,7 +5,7 @@ export const voiceSoundNames: readonly string[] = ['my_voice', ...voiceCodeNames
 
 // App-generated Strudel code uses fixed note and sound tokens inside strings.
 // `voiceNames` lists the Voice Sound names that exist only in ScoreWeave; each becomes stock piano.
-const defaultVoiceNames: readonly string[] = ['my_voice'];
+const defaultVoiceNames = voiceSoundNames;
 
 export function swapVoicesForPiano(source: string, voiceNames: readonly string[]) {
   if (voiceNames.length === 0) return source;
