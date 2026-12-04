@@ -1,8 +1,8 @@
 import type { Text } from '@codemirror/state';
 import { parse, type Expression, type Super } from 'acorn';
-import { appendLineChange, blockTemplates, type TextChange } from '../line-vocabulary';
 import type { MissionScore, PairMission } from '../mission-path';
 import { lowestMelodyPitch, type PlayedEvent } from '../played-events';
+import type { TextChange } from '../line-vocabulary';
 import type { MissionDefinition } from './definition';
 
 // Missions 9 and 10: alternation with <> and speed with .fast/.slow.
@@ -77,6 +77,13 @@ function speedChanged(score: MissionScore, opening: MissionScore) {
   });
 }
 
+// Not imported from line-vocabulary: that module reaches mission-path, and this one is part of it.
+function appendLine(doc: Text, line: string): TextChange {
+  return { from: doc.length, to: doc.length, insert: `${doc.line(doc.lines).length ? '\n' : ''}${line}` };
+}
+
+const fastMelody = '$: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba").fast(2)._staff()';
+
 type SourceExpression = { offset: number; expression: Expression };
 
 function statementAtLine(doc: Text, line: number): SourceExpression | undefined {
@@ -105,7 +112,7 @@ function controlEnd({ expression }: SourceExpression) {
 
 function speedSolution(doc: Text, score: MissionScore): TextChange {
   const target = score.lead === undefined ? undefined : statementAtLine(doc, score.lead);
-  if (!target) return appendLineChange(doc, blockTemplates.melody.replace('._staff()', '.fast(2)._staff()'));
+  if (!target) return appendLine(doc, fastMelody);
   const at = controlEnd(target);
   return { from: at, to: at, insert: '.fast(2)' };
 }
@@ -114,7 +121,7 @@ export const alternationMissions: Record<Extract<PairMission, 'alternate' | 'spe
   // A part beyond the opening changes from cycle to cycle.
   alternate: {
     check: (score, opening) => alternatingLines(score) > alternatingLines(opening),
-    solution: doc => appendLineChange(doc, '$: s("bd <sd hh>")'),
+    solution: doc => appendLine(doc, '$: s("bd <sd hh>")'),
   },
   speed: {
     check: speedChanged,
