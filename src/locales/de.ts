@@ -96,6 +96,18 @@ export const de = {
       interruptedCode: () => 'Dieser Code hat die Seite beim letzten Mal angehalten. Tippe auf Abspielen, um es erneut zu versuchen.',
       invalidLink: () => 'Dieser Link konnte nicht gelesen werden. Kopiere den Code von strudel.cc und füge ihn hier ein.',
     },
+    pieces: {
+      heading: 'Meine Stücke', name: 'Name des Stücks', keep: 'Stück merken', kept: 'Gemerkte Stücke',
+      defaultName: (number: number) => `Stück ${number}`,
+      keptNamed: (name: string) => `Gemerkt als „${name}“.`,
+      alreadyKept: (name: string) => `Dieser Code ist schon als „${name}“ gemerkt.`,
+      full: '12 Stücke sind gemerkt. Lösche eines, um ein weiteres zu merken.',
+      confirmOpen: 'Wenn du dieses Stück öffnest, wird der Code ersetzt, den du nicht gemerkt hast. Trotzdem öffnen?',
+      rename: 'Umbenennen', renameNamed: (name: string) => `${name} umbenennen`, renamePrompt: 'Neuer Name für dieses Stück',
+      delete: 'Löschen', deleteNamed: (name: string) => `${name} löschen`,
+      confirmDelete: (name: string) => `„${name}“ von diesem Gerät löschen?`,
+      failed: 'Stücke konnten auf diesem Gerät nicht verwendet werden.',
+    },
     replaceLinkCode: 'Möchtest du deinen aktuellen Code durch den Code aus diesem Link ersetzen?',
     share: {
       button: 'Teilen',

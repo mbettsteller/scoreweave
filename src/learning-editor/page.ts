@@ -34,6 +34,7 @@ import { retryEditorSoundLoads } from './sound-loading';
 import { registeredEditorSoundNames } from './sound-names';
 import { prepareEditorPrebake } from './sound-prebake';
 import { createEditorSampleBindings, soundMapNeedsNetwork, type SoundNotice } from './sound-sources';
+import { setupPieces } from './pieces';
 import { hasSavedMyVoice, refreshMyVoice, voiceNamesInCode } from './my-voice';
 import { prepareEditorSounds } from './sounds';
 import type { VisualSource } from './visual-sources';
@@ -155,6 +156,16 @@ export function setupLearningEditor(
     editor?.showPlaying(source, output?.locations);
     if (result && source) forgetOldSources(result);
   }, { soundStatus: reportSoundStatus });
+
+  const pieces = setupPieces(page, labels.pieces, () => editor?.view.state.doc.toString() ?? '', code => {
+    const view = editor?.view;
+    if (!view) return;
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: code },
+      annotations: isolateHistory.of('full'),
+      scrollIntoView: true,
+    });
+  });
 
   let active: Mission | undefined;
   let progress: MissionProgress = { done: [] };
@@ -470,10 +481,12 @@ export function setupLearningEditor(
     }).catch(() => {
       if (editor === openedEditor) status.textContent = copy.instrumentDemo.audioError;
     });
+    void pieces.open();
     heading.focus();
   }
 
   function closeEditor() {
+    pieces.close();
     stop();
     evaluationVersion++;
     asyncEvaluation = undefined;
