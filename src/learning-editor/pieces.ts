@@ -29,6 +29,12 @@ export function setupPieces(
   keep.textContent = labels.keep;
   list.setAttribute('aria-label', labels.kept);
 
+  // The activity bar sits over the bottom of a phone screen; a message must land above it.
+  function say(text: string) {
+    status.textContent = text;
+    if (text) status.scrollIntoView({ block: 'nearest' });
+  }
+
   let entries: KeptPiece[] = [];
   let visit = 0;
 
@@ -57,12 +63,12 @@ export function setupPieces(
       share.type = 'button';
       share.textContent = shareLabels.button;
       share.setAttribute('aria-label', labels.shareNamed(piece.name));
-      share.addEventListener('click', async () => { status.textContent = await actions.share(piece.code); });
+      share.addEventListener('click', async () => { say(await actions.share(piece.code)); });
       const strudel = document.createElement('button');
       strudel.type = 'button';
       strudel.textContent = shareLabels.openOnStrudel;
       strudel.setAttribute('aria-label', labels.strudelNamed(piece.name));
-      strudel.addEventListener('click', () => { status.textContent = actions.openOnStrudel(piece.code); });
+      strudel.addEventListener('click', () => { say(actions.openOnStrudel(piece.code)); });
       const rename = document.createElement('button');
       rename.type = 'button';
       rename.textContent = labels.rename;
@@ -116,11 +122,13 @@ export function setupPieces(
       if (current !== visit) return;
       entries = saved.entries;
       render();
-      if (saved.id === undefined) status.textContent = labels.full;
+      if (saved.id === undefined) say(labels.full);
       else {
         const piece = entries.find(kept => kept.id === saved.id)!;
-        status.textContent = saved.merged ? labels.alreadyKept(piece.name) : labels.keptNamed(piece.name);
+        say(saved.merged ? labels.alreadyKept(piece.name) : labels.keptNamed(piece.name));
         name.value = '';
+        // The message sits just above the row; show the row whole, clear of the activity bar.
+        list.querySelectorAll('.learning-pieces-row')[entries.indexOf(piece)]?.scrollIntoView({ block: 'nearest' });
       }
     } catch {
       if (current === visit) status.textContent = labels.failed;

@@ -44,3 +44,13 @@ test.describe('Share and strudel.cc from a kept piece', () => {
     expect(code).toBe('$: note("a4").s("sine")');
   });
 });
+
+test('on a small phone the message and the kept piece come into view above the activity bar', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const { editor } = await keepPiece(page, '$: note("a4").s("sine")', 'Tone');
+  const bar = await page.locator('.learning-editor-dock').boundingBox();
+  const status = await editor.locator('.learning-pieces-status').boundingBox();
+  const row = await editor.getByRole('button', { name: 'Delete Tone' }).boundingBox();
+  expect(status && bar && status.y + status.height).toBeLessThanOrEqual(bar!.y);
+  expect(row && bar && row.y + row.height).toBeLessThanOrEqual(bar!.y);
+});

@@ -215,13 +215,14 @@
 }
 
 .learning-pieces-row {
+  scroll-margin-block-end: 5rem;
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
 .learning-pieces-open {
-  flex: 1 1 8rem;
+  flex: 1 1 100%;
   min-width: 0;
   overflow-wrap: anywhere;
   text-align: left;
@@ -229,6 +230,7 @@
 
 .learning-pieces-status {
   margin: 0;
+  scroll-margin-block-end: 5rem;
   overflow-wrap: anywhere;
 }
 
