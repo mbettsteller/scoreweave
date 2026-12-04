@@ -24,7 +24,7 @@ import { portableStrudelCode, swapVoicesForPiano, usesVoiceName, voiceSoundNames
 import { evaluateLearningDraft } from './learning-draft';
 import { liveSliderExtensions, showLiveSliders } from './live-sliders';
 import { createEditorPlayer } from './player';
-import { checkMissionPath, hasFreeTask, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
+import { checkMissionPath, hasFreeTask, meetsMission, missionScore, missions, nextMission, type Mission, type MissionProgress } from './mission-path';
 import { missionSolution } from './mission-solution';
 import { setupMissionStrip } from './mission-strip';
 import { loadOwnStart, startFromOwn, type OwnStart } from './own-start';
@@ -192,16 +192,28 @@ export function setupLearningEditor(
     opening = result?.ok ? result : exampleOpening;
     openingScore = opening.ok ? missionScore(opening) : undefined;
   }
+  // The code before a Skip changed it: Undo back to it unties the Mission the Skip tied.
+  let skipped: { mission: Mission; before: string } | undefined;
   let own: OwnStart = {};
   let ownRequests = 0;
   const missionStrip = setupMissionStrip(page, labels.missions, mission => {
     active = mission;
     freeTask = undefined;
+    skipped = undefined;
     if (pending !== undefined) flushEvaluation();
     else updateMissions(evaluated);
   }, skipMission, reset, startMissionFrom);
 
   function updateMissions(result?: LearningEvaluation) {
+    if (skipped && editor && editor.view.state.doc.toString() === skipped.before) {
+      const { mission } = skipped;
+      skipped = undefined;
+      progress = { ...progress, done: progress.done.filter(done => done !== mission) };
+      saveMissionProgress(progress);
+      announced = Math.min(announced, progress.done.length);
+      freeTask = undefined;
+      active = mission;
+    }
     if (active && !progress.done.includes(active) && result && openingScore) {
       const next = checkMissionPath(active, progress, missionScore(result), openingScore);
       active = next.active;
@@ -281,12 +293,16 @@ export function setupLearningEditor(
         scrollIntoView: true,
       });
     }
+    skipped = undefined;
     if (!progress.done.includes(mission)) {
+      if (changes) skipped = { mission, before: doc.toString() };
       progress = { ...progress, done: [...progress.done, mission] };
       saveMissionProgress(progress);
     }
-    freeTask = hasFreeTask(mission) ? mission : undefined;
     active = nextMission(progress.done);
+    // After a Skip the note stays only under the Mission that follows the skipped one, or once the path ends.
+    freeTask = hasFreeTask(mission) && (active === undefined || active === missions[missions.indexOf(mission) + 1])
+      ? mission : undefined;
     // A solution that changes nothing leaves no evaluation pending.
     const flushing = pending !== undefined;
     flushEvaluation();
@@ -490,6 +506,7 @@ export function setupLearningEditor(
     announced = progress.done.length;
     active = nextMission(progress.done);
     freeTask = undefined;
+    skipped = undefined;
     missionStrip.render(active, progress.done);
     setOpening(loadMissionStart());
     if (opening.ok) player.replace(opening);

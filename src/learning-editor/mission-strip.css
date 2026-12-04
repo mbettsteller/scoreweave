@@ -183,3 +183,9 @@
   gap: 0.4rem;
   margin-top: 0.4rem;
 }
+
+.learning-mission-start-label {
+  align-self: center;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}

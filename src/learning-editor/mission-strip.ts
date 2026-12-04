@@ -24,6 +24,7 @@ export function setupMissionStrip(
     drums: startGroup.querySelector<HTMLButtonElement>('.learning-mission-start-drums')!,
   };
   startGroup.setAttribute('aria-label', labels.start.label);
+  startGroup.querySelector<HTMLElement>('.learning-mission-start-label')!.textContent = labels.start.label;
   for (const kind of ['example', 'tune', 'drums'] as const) {
     startButtons[kind].textContent = labels.start[kind];
     startButtons[kind].addEventListener('click', () => start(kind));
