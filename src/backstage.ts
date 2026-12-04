@@ -252,7 +252,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     if (selection) void drums.open();
     render(selection ? 'stopped' : 'idle');
     view.hidden = false;
-    document.title = `Scoreloom · ${copy.heading}`;
+    document.title = `ScoreWeave · ${copy.heading}`;
     if (focus) heading.focus();
   }
 

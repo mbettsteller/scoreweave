@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { gotoInstrumentDemo, gotoLearningEditor, openInstrumentDemo, openLearningEditor } from './navigation';
 
-const oldName = /score\s?weave/i;
-
-// Seeds a store the way the app created it before the rename: same database and store names.
+// Seeds a store the way the app created it earlier: same database and store names.
 async function seedOldStore(page: Page, database: string, store: string, records: object[], indexes: string[] = []) {
   await page.evaluate(([name, storeName, rows, index]) => new Promise<void>((resolve, reject) => {
     const request = indexedDB.open(name as string, 1);
@@ -21,42 +19,38 @@ async function seedOldStore(page: Page, database: string, store: string, records
   }), [database, store, records, indexes] as const);
 }
 
-test('the first screen and tab title say Scoreloom, never ScoreWeave', async ({ page }) => {
+test('the first screen and tab title say ScoreWeave', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveTitle(/Scoreloom/);
-  await expect(page.locator('.brand')).toHaveText('Scoreloom');
+  await expect(page).toHaveTitle(/ScoreWeave/);
+  await expect(page.locator('.brand')).toHaveText('ScoreWeave');
   await expect(page.locator('footer')).toContainText('Source code');
-  expect(await page.locator('body').innerText()).not.toMatch(oldName);
-  expect(await page.title()).not.toMatch(oldName);
 });
 
 for (const [language, locale] of [['English', 'en-US'], ['German', 'de-DE']] as const) {
   test.describe(language, () => {
     test.use({ locale });
 
-    test('every view title ends or starts with Scoreloom', async ({ page }) => {
+    test('every view title ends or starts with ScoreWeave', async ({ page }) => {
       await page.goto('/');
       for (const name of [/^(Instrument demo|Instrumenten-Demo)$/, /^(Write a tune|Schreibe eine Melodie)$/,
         /^(Build a beat|Baue einen Beat)$/, /^(Exercises|Übungen)$/]) {
         await page.goto('/');
         await page.getByRole('button', { name }).first().click();
-        await expect(page).toHaveTitle(/Scoreloom/);
-        expect(await page.title()).not.toMatch(oldName);
+        await expect(page).toHaveTitle(/ScoreWeave/);
       }
       await page.goto('/');
       await openLearningEditor(page);
-      await expect(page).toHaveTitle(/Scoreloom/);
+      await expect(page).toHaveTitle(/ScoreWeave/);
     });
   });
 }
 
-test('the notices page names Scoreloom', async ({ page }) => {
+test('the notices page names ScoreWeave', async ({ page }) => {
   await page.goto('/notices/index.html');
-  await expect(page).toHaveTitle(/Scoreloom/);
-  expect(await page.locator('body').innerText()).not.toMatch(oldName);
+  await expect(page).toHaveTitle(/ScoreWeave/);
 });
 
-test('pieces, tunes and the selected voice saved before the rename still load', async ({ page }) => {
+test('pieces, tunes and the selected voice saved earlier still load', async ({ page }) => {
   await page.goto('/');
   await seedOldStore(page, 'scoreweave-pieces', 'pieces', [{ name: 'Old groove', code: '$: s("bd*4")' }]);
   await seedOldStore(page, 'scoreweave-tunes', 'tunes', [{
@@ -79,12 +73,12 @@ test('pieces, tunes and the selected voice saved before the rename still load', 
   expect(await page.evaluate(() => localStorage.getItem('scoreweave.selected-voice'))).toBe('1');
 });
 
-test('exported files are named and signed Scoreloom', async ({ page }) => {
+test('exported files are named and signed ScoreWeave', async ({ page }) => {
   await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
   const download = page.waitForEvent('download');
   await drums.getByRole('button', { name: 'Export code' }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toBe('scoreloom-drum-loop.txt');
+  expect(file.suggestedFilename()).toBe('scoreweave-drum-loop.txt');
 });

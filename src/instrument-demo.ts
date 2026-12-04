@@ -290,7 +290,7 @@ export function setupInstrumentDemo() {
     heading.textContent = copy.heading;
     layoutScore();
     if (focus) heading.focus();
-    document.title = `${copy.heading} · Scoreloom`;
+    document.title = `${copy.heading} · ScoreWeave`;
     if (revealKeepOnOpen) {
       revealKeepOnOpen = false;
       keepVoice.scrollIntoView({ block: 'nearest' });
@@ -441,7 +441,7 @@ export function setupInstrumentDemo() {
     enableAnswers();
     question = 0;
     heading.textContent = readingDetour.heading;
-    document.title = `${readingDetour.heading} · Scoreloom`;
+    document.title = `${readingDetour.heading} · ScoreWeave`;
     heading.focus();
     layoutScore();
     showQuestion();

@@ -326,11 +326,11 @@ export function setupDrumLoopView(
 
   function exportName(extension: 'txt' | 'wav') {
     const picture = keeper.selectedPicture();
-    return `scoreloom-drum-loop${picture ? `-${picture}` : ''}.${extension}`;
+    return `scoreweave-drum-loop${picture ? `-${picture}` : ''}.${extension}`;
   }
 
   exportCode.addEventListener('click', () => {
-    const text = `// Made with Scoreloom\n${portableStrudelCode(drumLoopCode(visibleLoop()))}\n`;
+    const text = `// Made with ScoreWeave\n${portableStrudelCode(drumLoopCode(visibleLoop()))}\n`;
     downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), exportName('txt'));
   });
   openCode.addEventListener('click', () => {
@@ -400,7 +400,7 @@ export function setupDrumLoopView(
     renderCode();
     renderGuide();
     view.hidden = false;
-    document.title = `${copy.open} · Scoreloom`;
+    document.title = `${copy.open} · ScoreWeave`;
     heading.focus();
     void keeper.open();
     playLoop();

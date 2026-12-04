@@ -19,16 +19,16 @@ for (const [locale, impressum, privacy] of [['en-US', 'Legal notice', 'Privacy']
 }
 
 for (const entry of pages) {
-  test(`${entry.path} is a static English and German page that names Scoreloom`, async ({ page }) => {
+  test(`${entry.path} is a static English and German page that names ScoreWeave`, async ({ page }) => {
     await page.goto(entry.path);
-    await expect(page).toHaveTitle(/Scoreloom/);
+    await expect(page).toHaveTitle(/ScoreWeave/);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     const english = page.locator('section[lang="en"]');
     const german = page.locator('section[lang="de"]');
     await expect(english.getByRole('heading', { level: 1, name: entry.english })).toBeVisible();
     await expect(german.getByRole('heading', { level: 1, name: entry.german })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to Scoreloom' })).toHaveAttribute('href', '../index.html');
+    await expect(page.getByRole('link', { name: 'Back to ScoreWeave' })).toHaveAttribute('href', '../index.html');
     expect(await page.locator('body').innerText()).not.toMatch(/score\s?weave/i);
   });
 }

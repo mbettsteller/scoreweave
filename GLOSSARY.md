@@ -1,6 +1,6 @@
 # Glossary
 
-**Scoreloom**: The name learners see for the app, in English and German. Saved data, the repository and the remote keep the earlier working name ScoreWeave in their identifiers.
+**ScoreWeave**: The name learners see for the app, in English and German. Saved data, the repository and the remote keep the earlier working name ScoreWeave in their identifiers.
 
 **Beat**: The pulse a learner counts. In the first lesson, each quarter note lasts one beat.
 

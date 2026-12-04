@@ -142,7 +142,7 @@ openRhythmFromPitch.textContent = openRhythmFromDemo.textContent = copy.rhythm.o
 
 function showPitch(focus: HTMLElement) {
   pitchLesson.hidden = pitchHeading.hidden = false;
-  document.title = `${pitchHeading.textContent} · Scoreloom`;
+  document.title = `${pitchHeading.textContent} · ScoreWeave`;
   focus.focus();
 }
 

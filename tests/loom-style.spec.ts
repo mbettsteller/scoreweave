@@ -62,7 +62,7 @@ for (const screen of screens) {
           if (/barlow|backstage-microphone/i.test(asset.url())) retired.add(asset.url());
         });
         await page.goto('/');
-        await expect(page.getByText('Scoreloom', { exact: true })).toHaveCSS('font-family', /Bricolage Grotesque/);
+        await expect(page.getByText('ScoreWeave', { exact: true })).toHaveCSS('font-family', /Bricolage Grotesque/);
         await expect(page.locator('body')).toHaveCSS('font-family', /^Figtree,/);
         await open(page, exercises);
         const code = page.locator('code:visible').first();

@@ -40,7 +40,7 @@ test('edits a kept Voice Sound in place and reloads with the shorter echo', asyn
     page.waitForEvent('download'),
     button('Export').press('Enter'),
   ]);
-  expect(download.suggestedFilename()).toBe('scoreloom-voice-cat.wav');
+  expect(download.suggestedFilename()).toBe('scoreweave-voice-cat.wav');
   const wav = await readFile(await download.path());
   const sampleRate = wav.readUInt32LE(24);
   expect(wav.readUInt32LE(40) / 2 / sampleRate).toBeCloseTo(0.7, 2);

@@ -6,5 +6,5 @@ import { pcmWav } from './wav';
 export function downloadVoiceSound(sound: VoiceSound, picture: VoicePicture) {
   const { sampleRate } = sound;
   const frames = renderVoiceSound(sound, sampleRate);
-  downloadBlob(pcmWav(frames, sampleRate), `scoreloom-voice-${picture}.wav`);
+  downloadBlob(pcmWav(frames, sampleRate), `scoreweave-voice-${picture}.wav`);
 }

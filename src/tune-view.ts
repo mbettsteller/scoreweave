@@ -376,7 +376,7 @@ export function setupTuneView(
     selected = undefined;
     clearEditHistory();
     section.hidden = false;
-    document.title = `${labels.heading} · Scoreloom`;
+    document.title = `${labels.heading} · ScoreWeave`;
     void keeper.open();
     drawTune();
     heading.focus();

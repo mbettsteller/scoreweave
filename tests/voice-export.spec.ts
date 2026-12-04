@@ -25,7 +25,7 @@ test('downloads the selected kept Voice Sound as a levelled C4 WAV with its trim
   await expect(exportVoice).toBeHidden();
   await cat.click();
   const [download] = await Promise.all([page.waitForEvent('download'), exportVoice.press('Enter', { timeout: 2000 })]);
-  expect(download.suggestedFilename()).toBe('scoreloom-voice-cat.wav');
+  expect(download.suggestedFilename()).toBe('scoreweave-voice-cat.wav');
   const wav = await readFile(await download.path());
 
   expect(wav.toString('ascii', 0, 4)).toBe('RIFF');
@@ -82,7 +82,7 @@ test.describe('German Voice Sound export', () => {
 
     const exportVoice = page.getByRole('button', { name: 'Exportieren', exact: true });
     const [download] = await Promise.all([page.waitForEvent('download'), exportVoice.click()]);
-    expect(download.suggestedFilename()).toBe('scoreloom-voice-frog.wav');
+    expect(download.suggestedFilename()).toBe('scoreweave-voice-frog.wav');
     const wav = await readFile(await download.path());
     const sampleRate = wav.readUInt32LE(24);
     const frameCount = wav.readUInt32LE(40) / 2;

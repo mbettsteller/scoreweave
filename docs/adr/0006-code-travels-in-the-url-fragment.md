@@ -1,6 +1,6 @@
 # 0006. Code travels in the URL fragment, never to a server
 
-A learner shares a piece of code as a link: `#share=<code>` after the app address. The code is encoded into the fragment only. A browser never sends the fragment to a server, so Scoreloom stores no learner code and sees none. **Open on strudel.cc** works the same way: the address is built on the device and opened in a new tab. The app removes the fragment from its own address after reading it.
+A learner shares a piece of code as a link: `#share=<code>` after the app address. The code is encoded into the fragment only. A browser never sends the fragment to a server, so ScoreWeave stores no learner code and sees none. **Open on strudel.cc** works the same way: the address is built on the device and opened in a new tab. The app removes the fragment from its own address after reading it.
 
 Own **Voice Sounds** stay on the device. In a shared link or a strudel.cc address each voice name is replaced by `piano`, and the opener is told so in a note. Opening a shared link asks before it replaces code the learner has not kept.
 
