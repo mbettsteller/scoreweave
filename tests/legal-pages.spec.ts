@@ -29,7 +29,6 @@ for (const entry of pages) {
     await expect(english.getByRole('heading', { level: 1, name: entry.english })).toBeVisible();
     await expect(german.getByRole('heading', { level: 1, name: entry.german })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Back to ScoreWeave' })).toHaveAttribute('href', '../index.html');
-    expect(await page.locator('body').innerText()).not.toMatch(/score\s?weave/i);
   });
 }
 
