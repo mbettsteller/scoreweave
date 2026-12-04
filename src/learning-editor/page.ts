@@ -27,7 +27,11 @@ import { createEditorPlayer } from './player';
 import { checkMissionPath, hasFreeTask, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
 import { missionSolution } from './mission-solution';
 import { setupMissionStrip } from './mission-strip';
-import { clearEditorProgress, loadEditorCode, loadMissionProgress, saveEditorCode, saveMissionProgress, startCode } from './progress';
+import { loadOwnStart, startFromOwn, type OwnStart } from './own-start';
+import {
+  clearEditorProgress, loadEditorCode, loadMissionProgress, loadMissionStart, saveEditorCode, saveMissionProgress,
+  saveMissionStart, startCode,
+} from './progress';
 import { drawPunchCard } from './punch-card';
 import { setupNumberSliders } from './sliders';
 import { retryEditorSoundLoads } from './sound-loading';
@@ -177,14 +181,23 @@ export function setupLearningEditor(
   let freeTask: Mission | undefined;
   let progress: MissionProgress = { done: [] };
   let announced = 0;
-  const opening = evaluateLearningCode(startCode, undefined, player);
-  const openingScore = opening.ok ? missionScore(opening) : undefined;
+  // What the Missions started from: the example, or the code the learner started an own Tune or Drum Loop Mission on.
+  const exampleOpening = evaluateLearningCode(startCode, undefined, player);
+  let opening = exampleOpening;
+  let openingScore = opening.ok ? missionScore(opening) : undefined;
+  function setOpening(source: string | undefined) {
+    const result = source === undefined || source === startCode ? undefined : evaluateLearningDraft(source, player);
+    opening = result?.ok ? result : exampleOpening;
+    openingScore = opening.ok ? missionScore(opening) : undefined;
+  }
+  let own: OwnStart = {};
+  let ownRequests = 0;
   const missionStrip = setupMissionStrip(page, labels.missions, mission => {
     active = mission;
     freeTask = undefined;
     if (pending !== undefined) flushEvaluation();
     else updateMissions(evaluated);
-  }, skipMission, reset);
+  }, skipMission, reset, startMissionFrom);
 
   function updateMissions(result?: LearningEvaluation) {
     if (active && !progress.done.includes(active) && result && openingScore) {
@@ -202,6 +215,32 @@ export function setupLearningEditor(
       announced = progress.done.length;
       void player.playMissionSuccess().catch(() => { /* The tied knot still gives feedback. */ });
     }
+  }
+
+  function startMissionFrom(kind: 'example' | 'tune' | 'drums') {
+    if (!editor) return;
+    flushEvaluation();
+    const current = editor.view.state.doc.toString();
+    let source: string;
+    if (kind === 'example') {
+      // The example start replaces code, so a learner's own code is only replaced after they agree.
+      if (current.trim() !== startCode.trim() && !window.confirm(labels.missions.start.replaceExample)) return;
+      source = startCode;
+    } else {
+      const lines = own[kind];
+      if (!lines) return;
+      source = startFromOwn(current, lines);
+    }
+    if (source !== current) {
+      editor.view.dispatch({
+        changes: { from: 0, to: editor.view.state.doc.length, insert: source },
+        annotations: isolateHistory.of('full'),
+        scrollIntoView: true,
+      });
+    }
+    saveMissionStart(kind === 'example' ? undefined : source);
+    setOpening(kind === 'example' ? undefined : source);
+    flushEvaluation();
   }
 
   function skipMission() {
@@ -450,7 +489,16 @@ export function setupLearningEditor(
     active = nextMission(progress.done);
     freeTask = undefined;
     missionStrip.render(active, progress.done);
+    setOpening(loadMissionStart());
     if (opening.ok) player.replace(opening);
+    own = {};
+    missionStrip.showOwn(own);
+    const ownRequest = ++ownRequests;
+    void loadOwnStart().then(found => {
+      if (ownRequest !== ownRequests) return;
+      own = found;
+      missionStrip.showOwn(found);
+    });
     undo.disabled = true;
     editor = createCodeEditor(frame, source, labels.source, (code, fromLiveSlider) => {
       saveEditorCode(code);
