@@ -63,6 +63,10 @@ _Avoid_: project, song, file, save slot (the editor's working code is not a Piec
 A short task in the editor that introduces one Strudel function and checks itself by what the pattern plays. Missions form a path and lock nothing.
 _Avoid_: Exercise (that is a practice lesson), level, lesson
 
+**Free task**:
+A note under a **Mission** from Mission 7 on that invites the learner to use the new function in their own piece. It is never checked, never saved and never blocks the path.
+_Avoid_: homework, challenge, exercise
+
 **Playground**:
 The editor without a Mission, with everything available and starting from the learner's current code. German UI: "Freies Spiel".
 _Avoid_: sandbox, free mode (whether it is also "free entry" is decided in [free entry](.scratch/strudel-learning/issues/11-free-entry.md))
