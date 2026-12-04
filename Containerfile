@@ -6,11 +6,11 @@ COPY vendor/strudel/ vendor/strudel/
 RUN npm ci
 COPY . .
 ARG REVISION
-RUN SCOREWEAVE_SOURCE_REVISION="$REVISION" npm run build
+RUN SCOREWEAVE_SOURCE_REVISION="$REVISION" SCOREWEAVE_SOURCE_ARCHIVE=/app/.source-archive.tar.gz npm run build
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.30-alpine
 ARG REVISION
-LABEL org.opencontainers.image.title="ScoreWeave" \
+LABEL org.opencontainers.image.title="Scoreloom" \
       org.opencontainers.image.description="Browser-based music education with notation and live coding" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.revision="${REVISION}"

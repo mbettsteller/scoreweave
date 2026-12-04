@@ -153,12 +153,12 @@ for (const { name, buffer } of invalidFiles) {
     await drums.getByRole('button', { name: 'Import', exact: true }).press('Enter');
     await (await choosingFile).setFiles({ name: 'beat.txt', mimeType: 'text/plain', buffer });
 
-    await expect(drums.getByRole('status').filter({ hasText: "ScoreWeave can't open this Drum Loop" })).toBeVisible();
+    await expect(drums.getByRole('status').filter({ hasText: "Scoreloom can't open this Drum Loop" })).toBeVisible();
     await expect(drums.getByRole('button', { name: 'Skip' })).toBeVisible();
     await expect(drums.locator('code')).toHaveText('$: s("bd*4")');
     await expect(drums.getByRole('group', { name: 'Choose a picture' })).toBeHidden();
     await expect(drums.getByRole('group', { name: 'Kept beats' })).toBeHidden();
-    await expect(page).toHaveTitle('Build a beat · ScoreWeave');
+    await expect(page).toHaveTitle('Build a beat · Scoreloom');
     const output = await drumOutputSteps(page, 0, 17);
     expect(output.flatMap(({ rms }, step) => rms > 0.04 ? [step] : [])).toEqual([0, 4, 8, 12, 16]);
   });
@@ -190,7 +190,7 @@ test.describe('German touch import', () => {
     await (await choosingInvalidFile).setFiles({
       name: 'beat.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid'),
     });
-    await expect(drums.getByRole('status').filter({ hasText: 'ScoreWeave kann diesen Beat nicht öffnen' })).toBeVisible();
+    await expect(drums.getByRole('status').filter({ hasText: 'Scoreloom kann diesen Beat nicht öffnen' })).toBeVisible();
 
     const choosingFile = page.waitForEvent('filechooser');
     await importButton.tap();

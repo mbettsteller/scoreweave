@@ -1,6 +1,6 @@
 # Update the pinned Strudel build
 
-Check the production build on `strudel.cc` every month. When a real shared link fails in ScoreWeave, start this check immediately. Reproduce the link on both sites and keep it as a regression case when its source can be shared. If both sites already use the same revision, investigate the compatibility failure against that pin.
+Check the production build on `strudel.cc` every month. When a real shared link fails in Scoreloom, start this check immediately. Reproduce the link on both sites and keep it as a regression case when its source can be shared. If both sites already use the same revision, investigate the compatibility failure against that pin.
 
 ## Identify the production revision
 
@@ -24,7 +24,7 @@ git -C "$upstream" log --first-parent -S'getExportCheckpoints' \
 
 ## Rebuild and verify
 
-1. In a clean ScoreWeave worktree, record the previous pin and set `revision` to the verified full commit. The rebuild reads `vendor/strudel/COMMIT` and archives that object from the existing clone.
+1. In a clean Scoreloom worktree, record the previous pin and set `revision` to the verified full commit. The rebuild reads `vendor/strudel/COMMIT` and archives that object from the existing clone.
 
    ```sh
    revision=$(git -C "$upstream" rev-parse --verify "${revision:?Set the verified commit}^{commit}")
@@ -38,7 +38,7 @@ git -C "$upstream" log --first-parent -S'getExportCheckpoints' \
 
 2. Review the vendor diff and any rebuild patch failures against the pinned source. Update the runtime corresponding-source links in `THIRD_PARTY_NOTICES.md` and `public/notices/index.html`, along with notices changed by the rebuild. Preserve the actual source revision for independently generated reference data and bundled recordings. Refresh the deployment evidence in `vendor/strudel/README.md`.
 
-3. Set `SCOREWEAVE_SILENT_BROWSER` to the absolute path of `.scratch/first-milestone/silent-host-browser` in the main ScoreWeave checkout. Use your own `SCOREWEAVE_PORT` when running from a worktree. Run the corpus and the strict release check.
+3. Set `SCOREWEAVE_SILENT_BROWSER` to the absolute path of `.scratch/first-milestone/silent-host-browser` in the main Scoreloom checkout. Use your own `SCOREWEAVE_PORT` when running from a worktree. Run the corpus and the strict release check.
 
    ```sh
    "$SCOREWEAVE_SILENT_BROWSER" npm test -- --browser=chromium tests/corpus-conformance.spec.ts
@@ -47,4 +47,4 @@ git -C "$upstream" log --first-parent -S'getExportCheckpoints' \
 
    Read the `.scratch/corpus/` report. The standalone test records mismatches. The release command checks the artifact, playback, shared links and conformance. It fails when the corpus is missing or there are unexpected event differences. Review any upstream change in case counts. Keep upstream tunes and generated snapshots out of Git. Run the browser release matrix through the silent wrapper and verify playback of the reported link in the editor. Check test audio routing with `pactl list sink-inputs`.
 
-4. Commit the verified pin, rebuilt packages and matching notices together. Record the observed production revision, corpus results and previous ScoreWeave release tag in the release evidence. [Production container checks](../README.md#run-the-production-container)
+4. Commit the verified pin, rebuilt packages and matching notices together. Record the observed production revision, corpus results and previous Scoreloom release tag in the release evidence. [Production container checks](../README.md#run-the-production-container)

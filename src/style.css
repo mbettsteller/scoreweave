@@ -140,6 +140,15 @@ footer {
   font-size: 0.875rem;
 }
 
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 a {
   color: var(--accent);
 }

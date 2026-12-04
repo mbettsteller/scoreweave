@@ -205,3 +205,9 @@ declare module '@strudel/tonal' {
   export function voicing(pattern: unknown): Pattern;
   export function voicings(dictionary: unknown, pattern: unknown): Pattern;
 }
+
+interface ImportMetaEnv {
+  readonly SCOREWEAVE_SOURCE_REVISION: string;
+  readonly SCOREWEAVE_SOURCE_ARCHIVE: string;
+  readonly SCOREWEAVE_SOURCE_DIRTY: string;
+}

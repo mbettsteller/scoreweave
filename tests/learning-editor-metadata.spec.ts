@@ -41,7 +41,7 @@ test('applies the version filter envelope default while respecting an authored a
   for (const [source, minimum, title] of [
     [titled, 200, /^Night melody · /],
     [titled + '.fanchor(0)', 400, /^Night melody · /],
-    [tune, 400, /^Code · ScoreWeave$/],
+    [tune, 400, /^Code · Scoreloom$/],
   ] as const) {
     await textbox.press('Control+a');
     await page.keyboard.insertText(source);

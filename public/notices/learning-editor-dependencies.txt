@@ -1,6 +1,6 @@
 Learning editor dependencies
 
-The ScoreWeave lockfile records the npm packages installed by ScoreWeave. The
+The Scoreloom lockfile records the npm packages installed by Scoreloom. The
 pinned Strudel lockfile records Tonal and other dependencies installed for the
 vendored music build.
 https://codeberg.org/uzu/strudel/src/commit/1686ff877c4090b93497c9cef9c0a639e2035bf7/pnpm-lock.yaml
