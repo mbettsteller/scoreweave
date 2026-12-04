@@ -414,4 +414,20 @@ export const de = {
   introJoinIn: {
     prompt: 'Zieh eine Note nach oben oder unten.',
   },
+  footer: {
+    strudel: 'Strudel',
+    source: 'Quellcode',
+    licenses: 'Licenses and credits',  // the notices page is English only
+  },
+  source: {
+    heading: (name: string) => `${name} Quellcode`,
+    intro: (name: string) => `${name} ist freie Software unter der GNU Affero General Public License. Diese Seite nennt die genaue Version des Quellcodes, die hier läuft.`,
+    commit: 'Laufender Commit:',
+    download: 'Quellarchiv herunterladen',
+    browse: 'Diesen Commit ansehen',
+    dirty: 'Dieser Build stammt aus einem Arbeitsverzeichnis mit Änderungen, die nicht in diesem Commit stehen.',
+    unknown: 'Dieser Build hält seinen Commit nicht fest, deshalb gibt es keinen passenden Quellcode.',
+    back: (name: string) => `Zurück zu ${name}`,
+    licenses: 'Licenses and credits',  // the notices page is English only
+  },
 };

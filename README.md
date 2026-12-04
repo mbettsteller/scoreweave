@@ -55,7 +55,7 @@ podman compose up -d
 
 Open <http://127.0.0.1:8080>. The build uses tracked files from the tagged commit. To choose another listening address or port, set `SCOREWEAVE_BIND` or `SCOREWEAVE_PORT` before starting Compose. The default loopback address supports microphone access for local testing. Other devices need HTTPS for recording.
 
-The **Scoreloom source code** footer link opens the exact commit built by `tools/build-image`. For a static release built directly from a clean checkout, use `SCOREWEAVE_SOURCE_REVISION=$(git rev-parse HEAD) npm run build` and make that commit available in the public repository. Local builds without a source revision link to `main`.
+The footer's **Source code** link opens the Source page at `/source/`. The build writes that page and a matching archive of the tracked files, `source/scoreweave-<first 12 hex of the commit>.tar.gz`, from the commit it runs: `tools/build-image` passes the commit and the archive into the image build, and a build from a Git checkout reads `HEAD` and runs `git archive`. The page shows the full commit hash, links the archive and a link to that commit in the public repository (never a branch). A build from a checkout with uncommitted changes says so on the page; a build with no commit and no checkout offers no source. The archive is not part of the offline app shell. The product name on the page comes from `src/product.ts`; footer links are list items in `index.html` with a `data-footer` key that the locale resources label.
 
 With the test dependencies and Chromium installed as above, check the running container and the pinned evaluator:
 

@@ -1,6 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { build, defineConfig, type Plugin } from 'vite';
 
@@ -27,6 +29,8 @@ function offlineAppShell(): Plugin {
         const paths = files.filter(file => file.isFile())
           .map(file => relative(dir, join(file.parentPath, file.name)))
           .filter(path => path !== 'service-worker.js' && path !== 'release-javascript.json' && !path.startsWith(`sounds${sep}`))
+          // The source archive is a download, not part of the offline app.
+          .filter(path => !path.endsWith('.tar.gz'))
           .sort();
         const hash = createHash('sha256').update(source);
         for (const path of paths) {
@@ -95,14 +99,67 @@ function learningEditorReference(): Plugin {
   };
 }
 
-const sourceRevision = process.env.SCOREWEAVE_SOURCE_REVISION;
-if (sourceRevision && !/^[0-9a-f]{40}$/.test(sourceRevision)) {
-  throw new Error('SCOREWEAVE_SOURCE_REVISION must be a full Git commit hash.');
+function git(...args: string[]) {
+  try {
+    return execFileSync('git', args, { encoding: 'buffer', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The commit this build runs: the release image passes it in; a build from a checkout reads HEAD.
+ * Without either, the Source page says that no source is offered rather than naming a branch.
+ */
+function resolveSource() {
+  const fromEnv = process.env.SCOREWEAVE_SOURCE_REVISION;
+  if (fromEnv && !/^[0-9a-f]{40}$/.test(fromEnv)) {
+    throw new Error('SCOREWEAVE_SOURCE_REVISION must be a full Git commit hash.');
+  }
+  const revision = fromEnv || git('rev-parse', 'HEAD')?.toString('utf8').trim() || '';
+  if (!/^[0-9a-f]{40}$/.test(revision)) return { revision: '', archive: '', dirty: false };
+  const name = `scoreweave-${revision.slice(0, 12)}.tar.gz`;
+  // Only a build from a checkout of that very commit can be flagged as modified.
+  const dirty = !fromEnv && (git('status', '--porcelain', '--untracked-files=no')?.length ?? 0) > 0;
+  return { revision, name, dirty, archive: name };
+}
+const source = resolveSource();
+
+/** Serve the tracked files of the running commit next to the app, as source/<archive>. */
+function sourceArchive(): Plugin {
+  return {
+    name: 'source-archive',
+    apply: 'build',
+    async generateBundle() {
+      if (!source.revision) return;
+      // The release image builds without .git, so tools/build-image hands in the archive it made.
+      const supplied = process.env.SCOREWEAVE_SOURCE_ARCHIVE;
+      let bytes: Buffer | undefined;
+      if (supplied) {
+        bytes = await readFile(supplied);
+      } else {
+        const tar = git('archive', '--format=tar', `--prefix=scoreweave-${source.revision.slice(0, 12)}/`, source.revision);
+        bytes = tar && gzipSync(tar, { level: 9 });
+      }
+      if (!bytes) this.error(`Cannot build the source archive for ${source.revision}. Build from a Git checkout of that commit.`);
+      this.emitFile({ type: 'asset', fileName: `source/${source.archive}`, source: bytes });
+    },
+  };
 }
 
 export default defineConfig({
   define: {
-    'import.meta.env.SCOREWEAVE_SOURCE_REVISION': JSON.stringify(sourceRevision || 'main'),
+    'import.meta.env.SCOREWEAVE_SOURCE_REVISION': JSON.stringify(source.revision),
+    'import.meta.env.SCOREWEAVE_SOURCE_ARCHIVE': JSON.stringify(source.archive),
+    'import.meta.env.SCOREWEAVE_SOURCE_DIRTY': JSON.stringify(String(source.dirty)),
   },
-  plugins: [offlineAppShell(), releaseJavaScriptInventory(), learningEditorReference()],
+  build: {
+    rolldownOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        source: fileURLToPath(new URL('./source/index.html', import.meta.url)),
+      },
+    },
+  },
+  plugins: [offlineAppShell(), releaseJavaScriptInventory(), learningEditorReference(), sourceArchive()],
 });
