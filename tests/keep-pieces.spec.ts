@@ -14,6 +14,7 @@ async function write(source: Locator, text: string) {
 async function openPlayground(page: Page) {
   const editor = await gotoLearningEditor(page);
   await editor.getByRole('button', { name: 'Playground', exact: true }).click();
+  await editor.getByText('My pieces', { exact: true }).click();
   return { editor, source: editor.getByRole('textbox', { name: 'Strudel code' }) };
 }
 
@@ -39,6 +40,7 @@ test('keeps pieces under names, merges identical code and survives a reload', as
 
   await page.reload();
   await gotoLearningEditor(page);
+  await editor.getByText('My pieces', { exact: true }).click();
   await expect(kept.getByRole('button', { name: 'Four on the floor', exact: true })).toBeVisible();
 });
 
@@ -110,6 +112,7 @@ test('shows the piece texts in German', async ({ browser }) => {
   await page.goto('/');
   await page.getByRole('navigation', { name: /aktivitäten/i }).getByRole('button', { name: 'Code', exact: true }).click();
   const editor = page.getByRole('region', { name: 'Code', exact: true });
+  await editor.getByText('Meine Stücke', { exact: true }).click();
   await editor.getByRole('button', { name: 'Stück merken', exact: true }).click();
   await expect(editor.getByRole('group', { name: 'Gemerkte Stücke' }).getByRole('button', { name: 'Stück 1', exact: true })).toBeVisible();
   await expect(editor.getByRole('textbox', { name: 'Name des Stücks' })).toBeVisible();

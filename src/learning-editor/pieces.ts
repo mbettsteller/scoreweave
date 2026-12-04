@@ -14,8 +14,8 @@ export function setupPieces(
   currentCode: () => string,
   loadCode: (code: string) => void,
 ) {
-  const section = page.querySelector<HTMLElement>('.learning-pieces')!;
-  const heading = section.querySelector<HTMLElement>('h2')!;
+  const section = page.querySelector<HTMLDetailsElement>('.learning-pieces')!;
+  const heading = section.querySelector<HTMLElement>('summary')!;
   const name = section.querySelector<HTMLInputElement>('.learning-pieces-name')!;
   const keep = section.querySelector<HTMLButtonElement>('.learning-pieces-keep-button')!;
   const form = section.querySelector<HTMLFormElement>('.learning-pieces-keep')!;

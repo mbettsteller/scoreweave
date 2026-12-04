@@ -177,14 +177,14 @@
   }
 }
 
-.learning-pieces {
-  display: grid;
-  gap: 0.5rem;
+.learning-pieces summary {
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
-.learning-pieces h2 {
-  margin: 0;
-  font-size: 1.25rem;
+.learning-pieces[open] > * + * {
+  margin-top: 0.5rem;
 }
 
 .learning-pieces-keep {
