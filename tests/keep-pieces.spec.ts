@@ -29,7 +29,7 @@ test('keeps pieces under names, merges identical code and survives a reload', as
   await write(source, '$: s("hh*8")');
   await editor.getByRole('textbox', { name: 'Piece name' }).fill('Hats');
   await editor.getByRole('button', { name: 'Keep piece', exact: true }).click();
-  await expect(kept.getByRole('button')).toHaveCount(2 * 3);
+  await expect(kept.getByRole('button')).toHaveCount(2 * 5);
 
   // Identical code merges into the piece that already holds it.
   await editor.getByRole('textbox', { name: 'Piece name' }).fill('Hats again');

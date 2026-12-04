@@ -107,6 +107,7 @@ export const de = {
       rename: 'Umbenennen', renameNamed: (name: string) => `${name} umbenennen`, renamePrompt: 'Neuer Name für dieses Stück',
       delete: 'Löschen', deleteNamed: (name: string) => `${name} löschen`,
       confirmDelete: (name: string) => `„${name}“ von diesem Gerät löschen?`,
+      shareNamed: (name: string) => `${name} teilen`, strudelNamed: (name: string) => `${name} auf strudel.cc öffnen`,
       failed: 'Stücke konnten auf diesem Gerät nicht verwendet werden.',
     },
     replaceLinkCode: 'Möchtest du deinen aktuellen Code durch den Code aus diesem Link ersetzen?',

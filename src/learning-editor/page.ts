@@ -159,7 +159,7 @@ export function setupLearningEditor(
     if (result && source) forgetOldSources(result);
   }, { soundStatus: reportSoundStatus });
 
-  const pieces = setupPieces(page, labels.pieces, () => editor?.view.state.doc.toString() ?? '', code => {
+  const pieces = setupPieces(page, labels.pieces, labels.share, () => editor?.view.state.doc.toString() ?? '', code => {
     const view = editor?.view;
     if (!view) return;
     view.dispatch({
@@ -167,6 +167,9 @@ export function setupLearningEditor(
       annotations: isolateHistory.of('full'),
       scrollIntoView: true,
     });
+  }, {
+    share: code => shareCode(code),
+    openOnStrudel: code => openOnStrudel(code),
   });
 
   let active: Mission | undefined;
@@ -569,28 +572,35 @@ export function setupLearningEditor(
   });
 
   // Copies a link that carries the code in its fragment. Voices only ScoreWeave knows are swapped for piano.
-  shareButton.addEventListener('click', async () => {
-    if (!editor) return;
-    flushEvaluation();
+  async function shareCode(source: string) {
     const names = voiceSoundNames;
-    const source = editor.view.state.doc.toString();
     const voices = usesVoiceName(source, names);
     const url = shareUrl(`${location.origin}${location.pathname}`, swapVoicesForPiano(source, names), voices);
     try {
       await navigator.clipboard.writeText(url);
-      status.textContent = voices ? labels.share.copiedVoices : labels.share.copied;
+      return voices ? labels.share.copiedVoices : labels.share.copied;
     } catch {
       window.prompt(labels.share.copyByHand, url);
+      return '';
     }
-  });
+  }
 
   // Opens the same portable code on strudel.cc, where own sounds are not known and play as piano.
+  function openOnStrudel(source: string) {
+    window.open(strudelCcUrl(portableStrudelCode(source)), '_blank', 'noopener,noreferrer');
+    return labels.share.strudelNote;
+  }
+
+  shareButton.addEventListener('click', async () => {
+    if (!editor) return;
+    flushEvaluation();
+    status.textContent = await shareCode(editor.view.state.doc.toString());
+  });
+
   strudelButton.addEventListener('click', () => {
     if (!editor) return;
     flushEvaluation();
-    const source = portableStrudelCode(editor.view.state.doc.toString());
-    window.open(strudelCcUrl(source), '_blank', 'noopener,noreferrer');
-    status.textContent = labels.share.strudelNote;
+    status.textContent = openOnStrudel(editor.view.state.doc.toString());
   });
 
   function stop() {

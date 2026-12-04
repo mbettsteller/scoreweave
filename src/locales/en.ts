@@ -106,6 +106,7 @@ export const en = {
       rename: 'Rename', renameNamed: (name: string) => `Rename ${name}`, renamePrompt: 'New name for this piece',
       delete: 'Delete', deleteNamed: (name: string) => `Delete ${name}`,
       confirmDelete: (name: string) => `Delete “${name}” from this device?`,
+      shareNamed: (name: string) => `Share ${name}`, strudelNamed: (name: string) => `Open ${name} on strudel.cc`,
       failed: 'Could not use pieces on this device.',
     },
     replaceLinkCode: 'Replace your current code with the code from this link?',

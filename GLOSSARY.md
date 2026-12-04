@@ -55,6 +55,10 @@ _Avoid_: score pane, notation pane
 A ready-made change to the learner's code that they can hear before taking it. Taking it adds or changes real Strudel code that the learner can read and undo.
 _Avoid_: hint, AI, autocomplete
 
+**Piece**:
+A kept version of the learner's code, stored on their device under a name. At most 12 are kept; the same code is kept once. A Piece can be opened, renamed, deleted, shared as a link or opened on strudel.cc. German UI: "Stück".
+_Avoid_: project, song, file, save slot (the editor's working code is not a Piece)
+
 **Mission**:
 A short task in the editor that introduces one Strudel function and checks itself by what the pattern plays. Missions form a path and lock nothing.
 _Avoid_: Exercise (that is a practice lesson), level, lesson

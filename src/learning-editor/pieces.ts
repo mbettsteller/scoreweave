@@ -11,8 +11,10 @@ function cleanName(name: string) {
 export function setupPieces(
   page: HTMLElement,
   labels: typeof en.learningEditor.pieces,
+  shareLabels: typeof en.learningEditor.share,
   currentCode: () => string,
   loadCode: (code: string) => void,
+  actions: { share: (code: string) => Promise<string>; openOnStrudel: (code: string) => string },
 ) {
   const section = page.querySelector<HTMLDetailsElement>('.learning-pieces')!;
   const heading = section.querySelector<HTMLElement>('summary')!;
@@ -51,6 +53,16 @@ export function setupPieces(
         status.textContent = '';
         loadCode(piece.code);
       });
+      const share = document.createElement('button');
+      share.type = 'button';
+      share.textContent = shareLabels.button;
+      share.setAttribute('aria-label', labels.shareNamed(piece.name));
+      share.addEventListener('click', async () => { status.textContent = await actions.share(piece.code); });
+      const strudel = document.createElement('button');
+      strudel.type = 'button';
+      strudel.textContent = shareLabels.openOnStrudel;
+      strudel.setAttribute('aria-label', labels.strudelNamed(piece.name));
+      strudel.addEventListener('click', () => { status.textContent = actions.openOnStrudel(piece.code); });
       const rename = document.createElement('button');
       rename.type = 'button';
       rename.textContent = labels.rename;
@@ -89,7 +101,7 @@ export function setupPieces(
           if (current === visit) status.textContent = labels.failed;
         }
       });
-      row.append(open, rename, remove);
+      row.append(open, share, strudel, rename, remove);
       return row;
     }));
     list.hidden = entries.length === 0;
