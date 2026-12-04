@@ -1,7 +1,13 @@
 import type { PairMission } from '../mission-path';
-import { appendLineChange } from '../line-vocabulary';
+import type { Text } from '@codemirror/state';
 import { playedLineEvents, type PlayedEvent } from '../played-events';
 import type { MissionDefinition } from './definition';
+
+// Not appendLineChange from ../line-vocabulary: that module imports progress,
+// which imports mission-path, which imports this file.
+function appendLine(doc: Text, line: string) {
+  return { from: doc.length, to: doc.length, insert: `${doc.line(doc.lines).length ? '\n' : ''}${line}` };
+}
 
 // Mission 11 (stack) and Mission 12 (.every). Both are checked by what plays.
 
@@ -46,11 +52,11 @@ export const formMissions: Record<Extract<PairMission, 'stack' | 'every'>, Missi
   stack: {
     check: ({ events }) => [...new Set(events.map(event => event.line))].some(line =>
       layered(events.filter(event => event.line === line))),
-    solution: doc => appendLineChange(doc, stackSolution),
+    solution: doc => appendLine(doc, stackSolution),
   },
   every: {
     check: ({ result }) => result.patterns.some(line =>
       surprises(playedLineEvents(line, result.cps, everyCycles))),
-    solution: doc => appendLineChange(doc, everySolution),
+    solution: doc => appendLine(doc, everySolution),
   },
 };
