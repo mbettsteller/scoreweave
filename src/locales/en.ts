@@ -83,6 +83,7 @@ export const en = {
       outside: (host: string) => `This sound comes from an outside address (${host}).`,
       offline: (sound: string) => `Connect to the internet once to load “${sound}”.`,
       failed: (sound: string) => `Could not load sound “${sound}”.`,
+      graph: () => 'The K() sound on this line could not be built, so the line stays silent.',
     },
     diagnostics: {
       line: (line: number, message: string) => `Line ${line}: ${message}`,

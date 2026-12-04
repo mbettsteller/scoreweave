@@ -19,7 +19,8 @@ if (( $# > 1 )); then usage >&2; exit 2; fi
 
 cd "$(dirname "$0")/.."
 repo=$(pwd -P)
-wrapper=/home/markus/projects/tech/scoreweave/.scratch/first-milestone/silent-host-browser
+main_checkout=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+wrapper=${SCOREWEAVE_SILENT_BROWSER:-$main_checkout/.scratch/first-milestone/silent-host-browser}
 if [[ ! -x $wrapper ]]; then
     printf 'Missing silent browser wrapper at %s\n' "$wrapper" >&2
     exit 1

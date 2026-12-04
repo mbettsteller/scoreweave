@@ -1,5 +1,6 @@
 import type { Hap } from '@strudel/core';
 import { getSound, getSuperdoughAudioController, superdough } from '@strudel/webaudio';
+import { compileGraph } from '../dsp/graph';
 import { requestEditorSound, type EditorSoundDefinition } from './sound-loading';
 import { editorEventSound } from './sound-names';
 import type { SoundNotice } from './sound-sources';
@@ -49,6 +50,14 @@ export function createEditorAudioGroup(
     if (typeof hap.value !== 'object' || hap.value === null || !hap.whole) return;
     const cycle = Number(hap.whole.begin);
     const value = hap.value as Record<string, unknown>;
+    if (typeof value.workletSrc === 'string') {
+      try {
+        compileGraph(value.workletSrc);
+      } catch {
+        soundStatus?.(line, 'graph', 'K()');
+        return;
+      }
+    }
     const requested = editorEventSound(value).toLowerCase();
     const name = editorSoundOutputName(requested, teaching);
     if (!name) return;
@@ -66,7 +75,7 @@ export function createEditorAudioGroup(
       const event = voices.track({
         ...value, s: nativeBank ? value.s : sound, bank: nativeBank ? value.bank : undefined,
         orbit, duckorbit, cut, ir: editorImpulseResponse(value.ir, teaching), fanchor: value.fanchor ?? filterAnchor,
-        source: undefined, bus: undefined, workletSrc: undefined, FX: [],
+        source: undefined, bus: undefined, FX: [],
       });
       void superdough(event, time, duration, cps, cycle).catch(() => {
         // A single event with incompatible audio controls leaves the other lines playing.

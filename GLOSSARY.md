@@ -71,7 +71,7 @@ _Avoid_: homework, challenge, exercise
 
 **Playground**:
 The editor without a Mission, with everything available and starting from the learner's current code. German UI: "Freies Spiel".
-_Avoid_: sandbox, free mode (whether it is also "free entry" is decided in [free entry](.scratch/strudel-learning/issues/11-free-entry.md))
+_Avoid_: sandbox, free mode (whether it is also "free entry" is an open naming question)
 
 **Intro**:
 The self-building Strudel piece before the Backstage opening. Its code types itself, and it ends with the learner changing a note while the music plays.

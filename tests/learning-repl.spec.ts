@@ -116,9 +116,9 @@ test('keeps scalar patterns as scalar events', () => {
   }
 });
 
-test('explains Kabelsalat calls as strudel.cc only and keeps the other lines', () => {
-  const result = evaluate('$: s("saw").K(audioin())\n$: s("hh")');
-  expect(result.warnings?.map(({ kind, functionName }) => [kind, functionName])).toEqual([['external', 'K']]);
+test('explains Dough calls as strudel.cc only and keeps the other lines', () => {
+  const result = evaluate('$: s("saw").dough()\n$: s("hh")');
+  expect(result.warnings?.map(({ kind, functionName }) => [kind, functionName])).toEqual([['external', 'dough']]);
   expect(result.patterns.map(({ sounds }) => sounds)).toEqual([['hh']]);
 });
 

@@ -16,7 +16,7 @@ Scoreloom is licensed under [AGPL-3.0-or-later](LICENSE). The [Scoreloom lockfil
 | `source-map` 0.6.1 | BSD-3-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `eslint-scope` 8.4.0, `esrecurse` 4.3.0 | BSD-2-Clause. [Distributed learning-code analysis notices](public/notices/learning-code-analysis.txt) |
 
-The build does not include the Kabelsalat sound engine (graph compiler and generic audio worklet) or the Dough engine (`dough.wasm` and its worklet). They stay out until a replacement with a clear licence exists. Code that uses `K()` or `.dough()` shows a message that it works on strudel.cc only. Scoreloom supplies its own player and scheduling.
+The build does not include the Kabelsalat sound engine or the Dough engine (`dough.wasm` and its worklet). `K()` is played by ScoreWeave's own signal-graph engine in `src/dsp/`, an original AGPL-3.0-or-later implementation written from public documentation and textbook specifications (documented in a maintainer clean-room log kept outside the repository). It borrows no code from those engines. Code that uses `.dough()` shows a message that it works on strudel.cc only. ScoreWeave supplies its own player and scheduling.
 
 Strudel's SoundFont playback bundles `soundfont2` 0.4.0 through `sfumato`. The upstream SoundFont package also declares 0.5.0, which has the same MIT notice. Scoreloom installs Fraction.js 5.3.4 for TypeScript declarations. The browser uses the 5.2.1 implementation bundled by Strudel.
 

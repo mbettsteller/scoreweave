@@ -154,6 +154,17 @@ declare module '@strudel/webaudio' {
   import type { Hap } from '@strudel/core';
   export function getAudioContext(): AudioContext;
   export function loadWorklets(): Promise<void>;
+  export function registerWorklet(url: string): void;
+  export function getFrequencyFromValue(value: Record<string, unknown>, defaultNote?: number): number;
+  export function registerChainEffect(name: string, effect: (context: {
+    audioContext: AudioContext;
+    fx: Record<string, unknown>;
+    value: Record<string, unknown>;
+    chainID: number;
+    start: number;
+    gateEnd: number;
+    releaseEnd: number;
+  }) => AudioNode | undefined): void;
   export function registerSynthSounds(): void;
   export type SoundHandle = {
     node: AudioNode;
