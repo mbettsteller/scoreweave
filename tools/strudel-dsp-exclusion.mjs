@@ -5,7 +5,7 @@ import { join } from 'node:path';
 // (dough.wasm and its worklet). Their DSP blocks follow NoiseCraft code of unclear
 // licence. Strudel names that only exist for these engines stay recognised, so the
 // editor can say that they work on strudel.cc only.
-export const dspExcludedNames = ['K', 'dough', 'initDough', 'doughOutput'];
+export const dspExcludedNames = ['dough', 'initDough', 'doughOutput'];
 
 function between(source, from, to, file) {
   const start = source.indexOf(from);

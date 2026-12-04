@@ -111,12 +111,10 @@
     },
     {
       "id": "dsp",
-      "reason": "ScoreWeave does not ship the Kabelsalat and Dough sound engines. These examples only play through them.",
+      "reason": "ScoreWeave does not ship the Dough sound engine. These examples only play through it.",
       "cases": {
         "example \"initDough\" example index 0": ["initDough", "dough"],
-        "example \"dough\" example index 0": ["dough"],
-        "example \"K\" example index 0": ["K"],
-        "example \"K\" example index 1": ["K"]
+        "example \"dough\" example index 0": ["dough"]
       }
     }
   ]
