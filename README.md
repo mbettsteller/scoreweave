@@ -2,6 +2,10 @@
 
 ScoreWeave is an independent music education project licensed under [AGPL-3.0-or-later](LICENSE). It uses [Strudel](https://strudel.cc/) for sound.
 
+Copyright (C) 2026 the ScoreWeave contributors. ScoreWeave is free software under the GNU Affero General Public License, version 3 or later; see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+**Source code (AGPL network use).** If you use a running ScoreWeave instance over a network, you may get its corresponding source code. The source is in the public repository, <https://github.com/mbettsteller/scoreweave>. The **ScoreWeave source code** footer link in the app opens the exact commit the instance was built from.
+
 ScoreWeave opens in Backstage. Choose **Record my voice**, allow microphone access and sing one “ah” for two seconds. Your Voice Sound plays an eight-note Melody over a Drum Loop while the score highlights the sounding note. **Stop** silences both parts and **Play again** restarts them from the first beat. The microphone is released after capture. The take stays in memory and can be kept from the instrument demo.
 
 Backstage links to the instrument demo, beat builder, Tune and Exercises. In the **Instrument demo**, press **Play** to hear and follow the four-measure Melody. Choose **Read three notes** to stop the music and name G, A and F on the same staff. A correct answer plays the note on your selected instrument. A wrong answer shows where the picked note sits so you can try again. **Back to the music** starts the demo again from the first measure.
@@ -65,9 +69,9 @@ SCOREWEAVE_BASE_URL="http://127.0.0.1:${SCOREWEAVE_PORT:-8080}" \
 pactl list sink-inputs
 ```
 
-Set `SCOREWEAVE_SILENT_BROWSER` to the absolute path of `.scratch/first-milestone/silent-host-browser` in the main checkout. After the run, verify the browser audio inputs used `scoreweave_tests`.
+Set `SCOREWEAVE_SILENT_BROWSER` to the absolute path of the maintainer-only silent browser wrapper (not tracked in the repository; it must route Chromium audio to a null sink named `scoreweave_tests`). After the run, verify the browser audio inputs used `scoreweave_tests`.
 
-`npm run test:release` requires a fresh conformance run from `~/src/strudel-upstream` at the revision in `vendor/strudel/COMMIT`. The standalone corpus spec records per-item results under `.scratch/corpus/`.
+`npm run test:release` requires a fresh conformance run from `~/src/strudel-upstream` at the revision in `vendor/strudel/COMMIT`. The standalone corpus spec records per-item results under an untracked `.scratch/corpus/` folder.
 
 See the [Strudel update runbook](docs/strudel-update.md) for the monthly compatibility check and the [sound route deployment notes](container/README.md) for the cache mount and disk quota.
 
