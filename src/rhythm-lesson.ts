@@ -138,7 +138,7 @@ export function setupRhythmLesson() {
     pitchChange.reset();
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: 'start' });
-    document.title = `${copy.heading} · ScoreWeave`;
+    document.title = `${copy.heading} · Scoreloom`;
   }
   function playMeasure(onComplete?: () => void) {
     pitchChange.clearPlayback();

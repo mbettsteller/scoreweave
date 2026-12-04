@@ -67,7 +67,7 @@ export function setupLearningEditor(
   const diagnostic = page.querySelector<HTMLElement>('#learning-editor-diagnostic')!;
   const symbolDiagnostic = symbols.querySelector<HTMLElement>('.learning-editor-symbol-diagnostic')!;
   const labels = copy.learningEditor;
-  const editorTitle = `${labels.heading} · ScoreWeave`;
+  const editorTitle = `${labels.heading} · Scoreloom`;
   const soundStatus = document.createElement('div');
   soundStatus.className = 'learning-editor-sound-status';
   soundStatus.setAttribute('role', 'status');
@@ -647,7 +647,7 @@ export function setupLearningEditor(
     openTune(parsed);
   });
 
-  // Copies a link that carries the code in its fragment. Voices only ScoreWeave knows are swapped for piano.
+  // Copies a link that carries the code in its fragment. Voices only Scoreloom knows are swapped for piano.
   async function shareCode(source: string) {
     const names = voiceSoundNames;
     const voices = usesVoiceName(source, names);
