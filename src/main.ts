@@ -12,6 +12,7 @@ import { setupLearningEditor } from './learning-editor/page';
 import { readShareFragment } from './learning-editor/share-link';
 import { hasSeenIntro } from './intro/first-visit';
 import { setupIntro } from './intro/view';
+import { localizeFooter } from './footer';
 import { de } from './locales/de';
 import { en } from './locales/en';
 import './style.css';
@@ -179,6 +180,7 @@ returnFromRhythm.addEventListener('click', () => {
   rhythm.close();
 });
 
+localizeFooter(copy.footer);
 const backstage = setupBackstage(copy, language);
 const learningEditor = setupLearningEditor(copy, language, backstage.open, drumLoop.openLoop, parsed => tune.openTune(parsed));
 const intro = setupIntro(copy, language, backstage);

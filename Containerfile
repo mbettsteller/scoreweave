@@ -6,7 +6,7 @@ COPY vendor/strudel/ vendor/strudel/
 RUN npm ci
 COPY . .
 ARG REVISION
-RUN SCOREWEAVE_SOURCE_REVISION="$REVISION" npm run build
+RUN SCOREWEAVE_SOURCE_REVISION="$REVISION" SCOREWEAVE_SOURCE_ARCHIVE=/app/.source-archive.tar.gz npm run build
 
 FROM docker.io/nginxinc/nginx-unprivileged:1.30-alpine
 ARG REVISION
