@@ -61,7 +61,7 @@ export function installCorpusAudio() {
     }
     if (path === '/tidalcycles/dirt-samples/main/sax.wav') return new Response(corpusSaxWav);
     if (path.endsWith('/strudel.json')) return Response.json({});
-    throw new Error(`Unexpected ScoreWeave corpus fetch: ${url.href}`);
+    throw new Error(`Unexpected Staffweave corpus fetch: ${url.href}`);
   };
   return () => {
     Reflect.get(audio, 'setAudioContext')(undefined);

@@ -10,6 +10,7 @@ import { MicrophoneUnavailableError, recordVoiceSound } from './voice-recording'
 import { editVoiceSound, type VoiceSound, type VoiceSoundEdit } from './voice-sound';
 import { createVoiceEffectPicker } from './voice-effect-picker';
 import { createVoiceTrim } from './voice-trim';
+import { productName } from './product';
 
 // Beats 2, 3 and 4 of measure three, measured from the start of the melody.
 const readingBeats = [9, 10, 11];
@@ -290,7 +291,7 @@ export function setupInstrumentDemo() {
     heading.textContent = copy.heading;
     layoutScore();
     if (focus) heading.focus();
-    document.title = `${copy.heading} · ScoreWeave`;
+    document.title = `${copy.heading} · ${productName}`;
     if (revealKeepOnOpen) {
       revealKeepOnOpen = false;
       keepVoice.scrollIntoView({ block: 'nearest' });
@@ -441,7 +442,7 @@ export function setupInstrumentDemo() {
     enableAnswers();
     question = 0;
     heading.textContent = readingDetour.heading;
-    document.title = `${readingDetour.heading} · ScoreWeave`;
+    document.title = `${readingDetour.heading} · ${productName}`;
     heading.focus();
     layoutScore();
     showQuestion();

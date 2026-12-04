@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// ScoreWeave does not ship the Kabelsalat generic-processor worklet or the Dough engine
+// Staffweave does not ship the Kabelsalat generic-processor worklet or the Dough engine
 // (dough.wasm and its worklet). Their DSP blocks follow NoiseCraft code of unclear
 // licence. Strudel names that only exist for these engines stay recognised, so the
 // editor can say that they work on strudel.cc only.
@@ -19,7 +19,7 @@ function replaceOnce(source, before, after, file) {
   return source.replace(before, after);
 }
 
-const kabelsalatStub = `// ScoreWeave does not ship Kabelsalat's sound engine. The editor reports K() as
+const kabelsalatStub = `// Staffweave does not ship Kabelsalat's sound engine. The editor reports K() as
 // working on strudel.cc only. See THIRD_PARTY_NOTICES.md.
 export {};
 `;

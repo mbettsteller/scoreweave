@@ -21,5 +21,5 @@ export async function downloadTune(tune: Tune, instrument: TuneInstrument, drums
     createTuneTrack(mix.destination, 0, tuneBeatCount).replace(0, drumBuffer, beatsPerMeasure);
   }
   const rendered = await mix.startRendering();
-  downloadBlob(pcmWav(rendered.getChannelData(0), sampleRate), 'scoreweave-tune.wav');
+  downloadBlob(pcmWav(rendered.getChannelData(0), sampleRate), 'staffweave-tune.wav');
 }

@@ -14,6 +14,7 @@ import { portableStrudelCode } from './staff-band/portable-code';
 import type { VoiceSound } from './voice-sound';
 import { listKeptVoices } from './voice-storage';
 import { pcmWav } from './wav';
+import { productName } from './product';
 
 export function setupDrumLoopView(
   returnToDemo: () => void, sessionVoice: () => VoiceSound | undefined,
@@ -320,17 +321,17 @@ export function setupDrumLoopView(
     if (imported) {
       void keeper.choosePicture(imported, importButton);
     } else {
-      keeper.report(drumKeeper.importFailed);
+      keeper.report(drumKeeper.importFailed(productName));
     }
   });
 
   function exportName(extension: 'txt' | 'wav') {
     const picture = keeper.selectedPicture();
-    return `scoreweave-drum-loop${picture ? `-${picture}` : ''}.${extension}`;
+    return `staffweave-drum-loop${picture ? `-${picture}` : ''}.${extension}`;
   }
 
   exportCode.addEventListener('click', () => {
-    const text = `// Made with ScoreWeave\n${portableStrudelCode(drumLoopCode(visibleLoop()))}\n`;
+    const text = `// Made with ${productName}\n${portableStrudelCode(drumLoopCode(visibleLoop()))}\n`;
     downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), exportName('txt'));
   });
   openCode.addEventListener('click', () => {
@@ -400,7 +401,7 @@ export function setupDrumLoopView(
     renderCode();
     renderGuide();
     view.hidden = false;
-    document.title = `${copy.open} · ScoreWeave`;
+    document.title = `${copy.open} · ${productName}`;
     heading.focus();
     void keeper.open();
     playLoop();

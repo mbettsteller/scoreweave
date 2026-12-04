@@ -14,7 +14,7 @@ context=$(mktemp -d)
 trap 'rm -rf -- "$context"' EXIT
 git archive "$revision" | tar -xf - -C "$context"
 # The image build has no .git, so the Source page's archive of this exact commit travels in the context.
-git archive --format=tar --prefix="scoreweave-${revision:0:12}/" "$revision" | gzip -n -9 > "$context/.source-archive.tar.gz"
+git archive --format=tar --prefix="staffweave-${revision:0:12}/" "$revision" | gzip -n -9 > "$context/.source-archive.tar.gz"
 # The Docker image format preserves the HEALTHCHECK when Podman saves the image.
 podman build --format docker --build-arg "REVISION=$revision" \
     --tag "localhost/scoreweave:$tag" "$context"

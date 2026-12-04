@@ -9,6 +9,7 @@ import { createVoiceEffectPicker } from './voice-effect-picker';
 import { MicrophoneUnavailableError, recordVoiceSound } from './voice-recording';
 import { editVoiceSound, type VoiceSound } from './voice-sound';
 import './backstage.css';
+import { productName } from './product';
 
 type Phase = 'idle' | 'opening' | 'recording' | 'starting' | 'playing' | 'stopped';
 
@@ -252,7 +253,7 @@ export function setupBackstage(locale: typeof en, language: string) {
     if (selection) void drums.open();
     render(selection ? 'stopped' : 'idle');
     view.hidden = false;
-    document.title = `ScoreWeave · ${copy.heading}`;
+    document.title = `${productName} · ${copy.heading}`;
     if (focus) heading.focus();
   }
 

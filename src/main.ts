@@ -17,6 +17,7 @@ import { de } from './locales/de';
 import { en } from './locales/en';
 import './style.css';
 import './backstage-activity.css';
+import { productName } from './product';
 
 const staffArt = document.querySelector<HTMLDivElement>('#staff-art')!;
 const scoreScroll = document.querySelector<HTMLElement>('.score-scroll')!;
@@ -142,7 +143,7 @@ openRhythmFromPitch.textContent = openRhythmFromDemo.textContent = copy.rhythm.o
 
 function showPitch(focus: HTMLElement) {
   pitchLesson.hidden = pitchHeading.hidden = false;
-  document.title = `${pitchHeading.textContent} · ScoreWeave`;
+  document.title = `${pitchHeading.textContent} · ${productName}`;
   focus.focus();
 }
 

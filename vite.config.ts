@@ -6,7 +6,17 @@ import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { build, defineConfig, type Plugin } from 'vite';
 
+import { productName } from './src/product';
+
 import type { compileReference as CompileReference } from './tools/learning-editor/compile-reference';
+
+/** Pages that name the product write %PRODUCT_NAME%; the name itself lives in src/product.ts. */
+function productNamePlaceholder(): Plugin {
+  return {
+    name: 'product-name-placeholder',
+    transformIndexHtml: { order: 'pre', handler: html => html.replaceAll('%PRODUCT_NAME%', productName) },
+  };
+}
 
 function offlineAppShell(): Plugin {
   const worker = new URL('./src/offline/service-worker.js', import.meta.url);
@@ -118,7 +128,7 @@ function resolveSource() {
   }
   const revision = fromEnv || git('rev-parse', 'HEAD')?.toString('utf8').trim() || '';
   if (!/^[0-9a-f]{40}$/.test(revision)) return { revision: '', archive: '', dirty: false };
-  const name = `scoreweave-${revision.slice(0, 12)}.tar.gz`;
+  const name = `staffweave-${revision.slice(0, 12)}.tar.gz`;
   // Only a build from a checkout of that very commit can be flagged as modified.
   const dirty = !fromEnv && (git('status', '--porcelain', '--untracked-files=no')?.length ?? 0) > 0;
   return { revision, name, dirty, archive: name };
@@ -138,7 +148,7 @@ function sourceArchive(): Plugin {
       if (supplied) {
         bytes = await readFile(supplied);
       } else {
-        const tar = git('archive', '--format=tar', `--prefix=scoreweave-${source.revision.slice(0, 12)}/`, source.revision);
+        const tar = git('archive', '--format=tar', `--prefix=staffweave-${source.revision.slice(0, 12)}/`, source.revision);
         bytes = tar && gzipSync(tar, { level: 9 });
       }
       if (!bytes) this.error(`Cannot build the source archive for ${source.revision}. Build from a Git checkout of that commit.`);
@@ -161,5 +171,5 @@ export default defineConfig({
       },
     },
   },
-  plugins: [offlineAppShell(), releaseJavaScriptInventory(), learningEditorReference(), sourceArchive()],
+  plugins: [productNamePlaceholder(), offlineAppShell(), releaseJavaScriptInventory(), learningEditorReference(), sourceArchive()],
 });

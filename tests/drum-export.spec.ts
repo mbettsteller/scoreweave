@@ -13,8 +13,8 @@ test('exports the current guided code without a picture name', async ({ page }) 
   await gotoInstrumentDemo(page);
   await page.getByRole('button', { name: 'Build a beat' }).press('Enter');
   const drums = page.getByRole('region', { name: 'Build a beat' });
-  const file = await downloadFile(page, drums.getByRole('button', { name: 'Export code' }), 'scoreweave-drum-loop.txt');
-  expect(file.toString()).toBe('// Made with ScoreWeave\n$: s("bd*4")\n');
+  const file = await downloadFile(page, drums.getByRole('button', { name: 'Export code' }), 'staffweave-drum-loop.txt');
+  expect(file.toString()).toBe('// Made with Staffweave\n$: s("bd*4")\n');
 });
 
 const beatSeconds = 60 / 112;
@@ -45,7 +45,7 @@ test('exports four measures of drums while the loop keeps playing', async ({ pag
   const exportSound = drums.getByRole('button', { name: 'Export sound' });
   const [firstKick] = await drumOutputSteps(page, 0, 1);
   expect(firstKick.rms).toBeGreaterThan(0.05);
-  const wav = await downloadFile(page, exportSound, 'scoreweave-drum-loop.wav');
+  const wav = await downloadFile(page, exportSound, 'staffweave-drum-loop.wav');
   const { rate, sample } = readPcm(wav);
   for (let measure = 0; measure < 4; measure++) {
     const start = Math.round(measure * 4 * beatSeconds * rate);
@@ -57,7 +57,7 @@ test('exports four measures of drums while the loop keeps playing', async ({ pag
 
   await drums.getByRole('button', { name: 'Stop', exact: true }).press('Enter');
   await expectSilentOutput(page, 200);
-  const stoppedWav = await downloadFile(page, exportSound, 'scoreweave-drum-loop.wav');
+  const stoppedWav = await downloadFile(page, exportSound, 'staffweave-drum-loop.wav');
   expect(stoppedWav.equals(wav)).toBe(true);
   await expectSilentOutput(page, 700);
 });
@@ -71,7 +71,7 @@ test('highlights and exports the audible drum token while an edit is queued', as
   const exportSound = drums.getByRole('button', { name: 'Export sound' });
   const exportCode = drums.getByRole('button', { name: 'Export code' });
   await drumOutputSteps(page, 0, 1);
-  const initial = await downloadFile(page, exportSound, 'scoreweave-drum-loop.wav');
+  const initial = await downloadFile(page, exportSound, 'staffweave-drum-loop.wav');
 
   await drums.getByRole('button', { name: 'Skip' }).press('Enter');
   await drums.getByRole('button', { name: 'Line 1, slot 1, Kick, change sound' }).press('Enter');
@@ -83,9 +83,9 @@ test('highlights and exports the audible drum token while an edit is queued', as
       && await code.locator('[data-active]').allTextContents();
   }, { intervals: [16, 24], timeout: 1300 }).toEqual(['bd*4']);
   const visible = await drums.locator('code').allTextContents();
-  const text = await downloadFile(page, exportCode, 'scoreweave-drum-loop.txt');
-  expect(text.toString()).toBe(['// Made with ScoreWeave', ...visible, ''].join('\n'));
-  const queued = await downloadFile(page, exportSound, 'scoreweave-drum-loop.wav');
+  const text = await downloadFile(page, exportCode, 'staffweave-drum-loop.txt');
+  expect(text.toString()).toBe(['// Made with Staffweave', ...visible, ''].join('\n'));
+  const queued = await downloadFile(page, exportSound, 'staffweave-drum-loop.wav');
   expect(queued.equals(initial)).toBe(true);
   await expect(code).toHaveText('$: s("sd*4")');
 
@@ -113,7 +113,7 @@ test('WAV export follows audible Melody changes and uses editor choices when sto
   const melody = drums.getByRole('checkbox', { name: 'Melody' });
   const marimba = drums.getByRole('radio', { name: 'Marimba' });
   const exportSound = drums.getByRole('button', { name: 'Export sound' });
-  const filename = 'scoreweave-drum-loop.wav';
+  const filename = 'staffweave-drum-loop.wav';
   const wav = () => downloadFile(page, exportSound, filename);
 
   await drumOutputSteps(page, 0, 1);
@@ -161,11 +161,11 @@ test.describe('German exports', () => {
     const visibleCode = await drums.locator('code').allTextContents();
     expect(visibleCode).toEqual(['$: s("bd*4")', '_$: s("~ sd")', '$: s("hh*8")', '$: s("~ ~ ~ cp")']);
     const exportCode = drums.getByRole('button', { name: 'Code exportieren' });
-    const file = await downloadFile(page, exportCode, 'scoreweave-drum-loop-cat.txt');
-    expect(file.toString()).toBe(['// Made with ScoreWeave', ...visibleCode, ''].join('\n'));
+    const file = await downloadFile(page, exportCode, 'staffweave-drum-loop-cat.txt');
+    expect(file.toString()).toBe(['// Made with Staffweave', ...visibleCode, ''].join('\n'));
 
     await snareToggle.press('Space');
-    const edited = await downloadFile(page, exportCode, 'scoreweave-drum-loop.txt');
+    const edited = await downloadFile(page, exportCode, 'staffweave-drum-loop.txt');
     expect(edited.toString()).toContain('\n$: s("~ sd")\n');
   });
 
@@ -179,7 +179,7 @@ test.describe('German exports', () => {
     await expect(cat).toHaveAttribute('aria-pressed', 'true');
 
     const exportSound = drums.getByRole('button', { name: 'Klang exportieren' });
-    const filename = 'scoreweave-drum-loop-cat.wav';
+    const filename = 'staffweave-drum-loop-cat.wav';
     const drum = readPcm(await downloadFile(page, exportSound, filename));
     await drums.getByRole('button', { name: 'Stopp', exact: true }).press('Enter');
     await drums.getByRole('radio', { name: 'Marimba' }).press('Space');

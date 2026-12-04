@@ -40,7 +40,7 @@ check_sinks() {
     sinks=$(pactl list short sinks)
     silent_sink=$(awk '$2 == "scoreweave_tests" { print $1 }' <<<"$sinks")
     if [[ -z $silent_sink ]]; then
-        printf 'The silent ScoreWeave sink is missing.\n' >&2
+        printf 'The silent Staffweave sink is missing.\n' >&2
         return 1
     fi
     printf 'Expected sink %s (scoreweave_tests).\n' "$silent_sink" > "$evidence/$label-audio.log"

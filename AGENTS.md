@@ -1,4 +1,4 @@
-# ScoreWeave agent instructions
+# Staffweave agent instructions
 
 ## Scope and sources of truth
 

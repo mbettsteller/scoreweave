@@ -16,6 +16,7 @@ import { setupTuneInstrumentPicker } from './tune-instrument-picker';
 import { setupTuneKeeper } from './tune-keeper';
 import { createTuneStaffBand } from './tune-staff-band';
 import type { VoiceSound } from './voice-sound';
+import { productName } from './product';
 
 type EditKind = 'pitch' | 'switch';
 type Comparison = 'before' | 'after';
@@ -376,7 +377,7 @@ export function setupTuneView(
     selected = undefined;
     clearEditHistory();
     section.hidden = false;
-    document.title = `${labels.heading} · ScoreWeave`;
+    document.title = `${labels.heading} · ${productName}`;
     void keeper.open();
     drawTune();
     heading.focus();

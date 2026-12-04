@@ -44,6 +44,7 @@ import { prepareEditorSounds } from './sounds';
 import type { VisualSource } from './visual-sources';
 import { drawLearningVisual } from './visual-view';
 import './style.css';
+import { productName } from '../product';
 
 export function setupLearningEditor(
   copy: typeof en, language: string, back: () => void,
@@ -67,7 +68,7 @@ export function setupLearningEditor(
   const diagnostic = page.querySelector<HTMLElement>('#learning-editor-diagnostic')!;
   const symbolDiagnostic = symbols.querySelector<HTMLElement>('.learning-editor-symbol-diagnostic')!;
   const labels = copy.learningEditor;
-  const editorTitle = `${labels.heading} · ScoreWeave`;
+  const editorTitle = `${labels.heading} · ${productName}`;
   const soundStatus = document.createElement('div');
   soundStatus.className = 'learning-editor-sound-status';
   soundStatus.setAttribute('role', 'status');
@@ -647,7 +648,7 @@ export function setupLearningEditor(
     openTune(parsed);
   });
 
-  // Copies a link that carries the code in its fragment. Voices only ScoreWeave knows are swapped for piano.
+  // Copies a link that carries the code in its fragment. Voices only Staffweave knows are swapped for piano.
   async function shareCode(source: string) {
     const names = voiceSoundNames;
     const voices = usesVoiceName(source, names);

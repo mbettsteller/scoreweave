@@ -16,6 +16,7 @@ import { introBeatDuration } from './handover-beat';
 import { introLineLabels } from './line-labels';
 import { introLength, introState, introTempo, sectionStart, type IntroSectionId, type IntroState } from './script-timeline';
 import './style.css';
+import { productName } from '../product';
 
 declare global {
   interface Window {
@@ -189,7 +190,7 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     stopClock();
     status.textContent = '';
     view.hidden = false;
-    document.title = `ScoreWeave · ${labels.heading}`;
+    document.title = `${productName} · ${labels.heading}`;
     card.hidden = true;
     card.replaceChildren();
     evaluatedSource = undefined;

@@ -1,5 +1,5 @@
 // Use a shipped sound or the installed spelling when a Strudel example uses a
-// different sample library or an editor function that ScoreWeave does not expose.
+// different sample library or an editor function that Staffweave does not expose.
 export const offlineExamples: Readonly<Record<string, string>> = {
   add: 'n(add("<0 3 4 0>", "0 2 4")).scale("C4:major")',
   begin: 'note("c4 e4 g4 c5").s("marimba").begin("<0 .12 .25>")',

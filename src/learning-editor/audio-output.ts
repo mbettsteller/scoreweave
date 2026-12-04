@@ -17,7 +17,7 @@ export function editorLogicalOrbit(value: unknown) {
 }
 
 // Each group owns its voices and dry/wet orbits. This lets it close
-// immediately without clearing effects used by the rest of ScoreWeave.
+// immediately without clearing effects used by the rest of Staffweave.
 export function createEditorAudioGroup(
   context: AudioContext, output: GainNode, kind: 'music' | 'example',
   { teaching = false, soundStatus }: { teaching?: boolean; soundStatus?: EditorSoundStatus } = {},

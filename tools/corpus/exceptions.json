@@ -61,7 +61,7 @@
   "hardware": [
     {
       "id": "osc",
-      "reason": "ScoreWeave excludes OSC networking. These examples only send to an external OSC destination.",
+      "reason": "Staffweave excludes OSC networking. These examples only send to an external OSC destination.",
       "cases": {
         "example \"accelerate\" example index 0": ["osc"],
         "example \"amp\" example index 0": ["osc"],
@@ -83,7 +83,7 @@
     },
     {
       "id": "midi",
-      "reason": "ScoreWeave excludes MIDI hardware. These examples require an external MIDI input or output.",
+      "reason": "Staffweave excludes MIDI hardware. These examples require an external MIDI input or output.",
       "cases": {
         "example \"midichan\" example index 0": ["midi"],
         "example \"midiport\" example index 0": ["midi"],
@@ -103,7 +103,7 @@
     },
     {
       "id": "csound",
-      "reason": "ScoreWeave excludes the Csound module. These tunes only output through Csound.",
+      "reason": "Staffweave excludes the Csound module. These tunes only output through Csound.",
       "cases": {
         "tune: csoundDemo": ["loadCsound", "csound"],
         "tune: loungeSponge": ["loadOrc", "csound"]
@@ -111,7 +111,7 @@
     },
     {
       "id": "dsp",
-      "reason": "ScoreWeave does not ship the Dough sound engine. These examples only play through it.",
+      "reason": "Staffweave does not ship the Dough sound engine. These examples only play through it.",
       "cases": {
         "example \"initDough\" example index 0": ["initDough", "dough"],
         "example \"dough\" example index 0": ["dough"]

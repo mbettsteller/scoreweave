@@ -1,6 +1,6 @@
 # Glossary
 
-**ScoreWeave**: The name learners see for the app, in English and German. The name is held; a rename is pending Markus's decision. Storage keys, the repository and the remote use identifiers that do not change with the visible name.
+**Staffweave**: The name learners see for the app, in English and German. It comes from `src/product.ts`. Storage keys, the repository, the remote and the container names keep the earlier identifier `scoreweave` and do not change with the visible name.
 
 **Beat**: The pulse a learner counts. In the first lesson, each quarter note lasts one beat.
 

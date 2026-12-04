@@ -2,7 +2,7 @@
 
 `strudel-reference.json` is derived from the Strudel contributors' documentation comments at revision `a261d47b4e5502fc5c80b14025992b736b26cd5d` under AGPL-3.0-or-later. The upstream archive has SHA-256 `a2d20f242e01684ec7127fd4d5b4700b0cdf5427bba2f8215911cb99d99b03ea`. [Pinned source and license](https://codeberg.org/uzu/strudel/src/commit/a261d47b4e5502fc5c80b14025992b736b26cd5d)
 
-Regenerate from the ScoreWeave root with the JSDoc versions pinned by upstream.
+Regenerate from the Staffweave root with the JSDoc versions pinned by upstream.
 
 ```sh
 reference_revision=a261d47b4e5502fc5c80b14025992b736b26cd5d

@@ -6,6 +6,7 @@ import { rhythmMeasure, type RhythmMeasure } from './rhythm';
 import { drawRhythmMeasure } from './staff';
 import { setupRhythmPractice } from './rhythm-practice';
 import { setupPitchChange } from './pitch-change';
+import { productName } from './product';
 
 export function setupRhythmLesson() {
   const language = languageFor(navigator.language);
@@ -138,7 +139,7 @@ export function setupRhythmLesson() {
     pitchChange.reset();
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: 'start' });
-    document.title = `${copy.heading} · ScoreWeave`;
+    document.title = `${copy.heading} · ${productName}`;
   }
   function playMeasure(onComplete?: () => void) {
     pitchChange.clearPlayback();
