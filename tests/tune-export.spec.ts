@@ -8,7 +8,7 @@ async function downloadTune(page: Page, button: Locator) {
     page.waitForEvent('download'),
     button.press('Enter', { timeout: 2000 }),
   ]);
-  expect(download.suggestedFilename()).toBe('scoreweave-tune.wav');
+  expect(download.suggestedFilename()).toBe('scoreloom-tune.wav');
   return readFile(await download.path());
 }
 
@@ -254,6 +254,6 @@ test.describe('German touch controls', () => {
       .toHaveText('$: note("<[~ c4 c4 c4] [c4 c4 c4 c4]>").s("piano")._staff()');
     const download = page.waitForEvent('download');
     await tune.getByRole('button', { name: 'Klang exportieren' }).tap();
-    expect((await download).suggestedFilename()).toBe('scoreweave-tune.wav');
+    expect((await download).suggestedFilename()).toBe('scoreloom-tune.wav');
   });
 });

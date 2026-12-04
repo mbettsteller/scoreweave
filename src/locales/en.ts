@@ -299,7 +299,7 @@ export const en = {
   },
   drumKeeper: {
     import: 'Import',
-    importFailed: "ScoreWeave can't open this Drum Loop",
+    importFailed: "Scoreloom can't open this Drum Loop",
     keep: 'Keep',
     kept: 'Kept beats',
     full: 'Delete one to keep a new beat',

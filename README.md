@@ -1,8 +1,8 @@
-# ScoreWeave
+# Scoreloom
 
-ScoreWeave is an independent music education project licensed under [AGPL-3.0-or-later](LICENSE). It uses [Strudel](https://strudel.cc/) for sound.
+Scoreloom is an independent music education project licensed under [AGPL-3.0-or-later](LICENSE). It uses [Strudel](https://strudel.cc/) for sound.
 
-ScoreWeave opens in Backstage. Choose **Record my voice**, allow microphone access and sing one “ah” for two seconds. Your Voice Sound plays an eight-note Melody over a Drum Loop while the score highlights the sounding note. **Stop** silences both parts and **Play again** restarts them from the first beat. The microphone is released after capture. The take stays in memory and can be kept from the instrument demo.
+Scoreloom opens in Backstage. Choose **Record my voice**, allow microphone access and sing one “ah” for two seconds. Your Voice Sound plays an eight-note Melody over a Drum Loop while the score highlights the sounding note. **Stop** silences both parts and **Play again** restarts them from the first beat. The microphone is released after capture. The take stays in memory and can be kept from the instrument demo.
 
 Backstage links to the instrument demo, beat builder, Tune and Exercises. In the **Instrument demo**, press **Play** to hear and follow the four-measure Melody. Choose **Read three notes** to stop the music and name G, A and F on the same staff. A correct answer plays the note on your selected instrument. A wrong answer shows where the picked note sits so you can try again. **Back to the music** starts the demo again from the first measure.
 
@@ -10,11 +10,11 @@ Choose **My voice** in the demo to record a short **Voice Sound**. Trim it, choo
 
 The pitch and rhythm lessons also open from the demo. Either lesson stops the demo and offers a way back.
 
-Audition any note from C4 to C5 on the staff or piano with a click, tap, Enter, or Space. The matching note, key and pattern token stay selected after an individual audition. Play phrase follows eight quarter notes across two measures, initially at 60 BPM. Choose 60, 90 or 120 BPM with the Tempo control. During playback, ScoreWeave estimates which beat you’ll hear next and applies the new tempo there if the audio engine can still adjust that beat. Otherwise the change waits for the next beat that can still be adjusted, if one remains. If the audio engine misses the deadline to schedule a note, you may hear a pause before the remaining notes resume at their intended spacing. Replay starts at the selected tempo. Stop clears the selection and silences playback.
+Audition any note from C4 to C5 on the staff or piano with a click, tap, Enter, or Space. The matching note, key and pattern token stay selected after an individual audition. Play phrase follows eight quarter notes across two measures, initially at 60 BPM. Choose 60, 90 or 120 BPM with the Tempo control. During playback, Scoreloom estimates which beat you’ll hear next and applies the new tempo there if the audio engine can still adjust that beat. Otherwise the change waits for the next beat that can still be adjusted, if one remains. If the audio engine misses the deadline to schedule a note, you may hear a pause before the remaining notes resume at their intended spacing. Replay starts at the selected tempo. Stop clears the selection and silences playback.
 
 Choose **Practice note naming** to identify a randomly selected note on the treble staff. Check your answer to see the correct note name and your score, then choose **Next note** when you’re ready.
 
-Choose **Open rhythm lesson** to hear a piano measure with notes on beats 1 and 3. Swap a quarter note and a quarter rest, predict which beats will sound, then listen to the changed measure. After all four beats, ScoreWeave compares your prediction with what you heard. You can also practice identifying a written quarter note and quarter rest.
+Choose **Open rhythm lesson** to hear a piano measure with notes on beats 1 and 3. Swap a quarter note and a quarter rest, predict which beats will sound, then listen to the changed measure. After all four beats, Scoreloom compares your prediction with what you heard. You can also practice identifying a written quarter note and quarter rest.
 
 ## Run locally
 
@@ -55,7 +55,7 @@ podman compose up -d
 
 Open <http://127.0.0.1:8080>. The build uses tracked files from the tagged commit. To choose another listening address or port, set `SCOREWEAVE_BIND` or `SCOREWEAVE_PORT` before starting Compose. The default loopback address supports microphone access for local testing. Other devices need HTTPS for recording.
 
-The **ScoreWeave source code** footer link opens the exact commit built by `tools/build-image`. For a static release built directly from a clean checkout, use `SCOREWEAVE_SOURCE_REVISION=$(git rev-parse HEAD) npm run build` and make that commit available in the public repository. Local builds without a source revision link to `main`.
+The **Scoreloom source code** footer link opens the exact commit built by `tools/build-image`. For a static release built directly from a clean checkout, use `SCOREWEAVE_SOURCE_REVISION=$(git rev-parse HEAD) npm run build` and make that commit available in the public repository. Local builds without a source revision link to `main`.
 
 With the test dependencies and Chromium installed as above, check the running container and the pinned evaluator:
 

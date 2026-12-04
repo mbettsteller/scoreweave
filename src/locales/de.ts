@@ -300,7 +300,7 @@ export const de = {
   },
   drumKeeper: {
     import: 'Importieren',
-    importFailed: 'ScoreWeave kann diesen Beat nicht öffnen',
+    importFailed: 'Scoreloom kann diesen Beat nicht öffnen',
     keep: 'Behalten',
     kept: 'Gespeicherte Beats',
     full: 'Lösche einen Beat, um einen neuen zu behalten',

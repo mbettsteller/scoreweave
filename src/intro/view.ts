@@ -189,7 +189,7 @@ export function setupIntro(copy: typeof en, language: string, backstage: IntroBa
     stopClock();
     status.textContent = '';
     view.hidden = false;
-    document.title = `ScoreWeave · ${labels.heading}`;
+    document.title = `Scoreloom · ${labels.heading}`;
     card.hidden = true;
     card.replaceChildren();
     evaluatedSource = undefined;
