@@ -36,9 +36,8 @@ test('the vendor tree holds no NoiseCraft-derived DSP', () => {
   expect(scanned).toBeGreaterThan(10);
 });
 
-test('code that uses strudel.cc K() or dough() shows a plain message and plays nothing', () => {
+test('code that uses strudel.cc dough() shows a plain message and plays nothing', () => {
   for (const [source, names] of [
-    ['$: note("c4").K(() => {\n  saw(n(sFreq)).out()\n})', ['K']],
     ['$: note("c4").dough()', ['dough']],
     ['await initDough()', ['initDough']],
   ] as const) {
@@ -48,7 +47,14 @@ test('code that uses strudel.cc K() or dough() shows a plain message and plays n
       .toEqual(names.map(name => ['external', name]));
     expect(result.patterns, source).toEqual([]);
   }
-  const result = evaluateLearningCode('$: note("c4").K(() => saw(n(sFreq)).out())\n$: s("hh")');
+  const result = evaluateLearningCode('$: note("c4").dough()\n$: s("hh")');
   if (!result.ok) throw new Error(result.error.raw);
   expect(result.patterns.map(({ sounds }) => sounds)).toEqual([['hh']]);
+});
+
+test('K() evaluates to worklet events without a warning', () => {
+  const result = evaluateLearningCode('$: note("c4").K(() => {\n  saw(n(sFreq)).out()\n})');
+  if (!result.ok) throw new Error(result.error.raw);
+  expect(result.warnings ?? []).toEqual([]);
+  expect(result.patterns).toHaveLength(1);
 });

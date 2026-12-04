@@ -8,7 +8,7 @@ const soundHosts = new Set(['strudel.b-cdn.net', 'felixroos.github.io', 'raw.git
 type SoundSource = string | string[] | Record<string, string | string[]>;
 type SampleMap = Record<string, SoundSource> & { _base?: string };
 type SampleOptions = { prebake?: boolean; tag?: string; frameLen?: number };
-export type SoundNotice = 'loading' | 'outside' | 'offline' | 'failed';
+export type SoundNotice = 'loading' | 'outside' | 'offline' | 'failed' | 'graph';
 export type ReportSoundNotice = (notice: SoundNotice, detail: string) => void;
 
 function resolveSpecialSource(source: string, filename = '') {

@@ -2,6 +2,7 @@ import {
   getSampleBuffer, getSound, loadWorklets, onTriggerSample, registerSound, soundMap,
   type SampleBank, type SoundHandle, type SoundTrigger,
 } from '@strudel/webaudio';
+import { registerGraphSound } from '../dsp/register';
 import { editorSampleBanks } from './sound-banks';
 import './my-voice';
 import { bundledSoundName, canPlayEditorSound, editorDrumName } from './sound-names';
@@ -17,6 +18,7 @@ export function prepareEditorSounds() {
 }
 
 async function initialize() {
+  registerGraphSound();
   const banks = Object.entries(editorSampleBanks);
   for (const [sound, bank] of banks) {
     registerSound(bundledSoundName(sound), (time, value, ended) => {
