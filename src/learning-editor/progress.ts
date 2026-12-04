@@ -47,8 +47,29 @@ export function saveMissionProgress(progress: MissionProgress) {
   }
 }
 
+const startKey = 'scoreweave.learning-editor.mission-start';
+
+/** The code the Missions were started from. Checks compare against it, so it outlives a reload. */
+export function loadMissionStart() {
+  try {
+    return localStorage.getItem(startKey) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveMissionStart(source: string | undefined) {
+  try {
+    if (source === undefined) localStorage.removeItem(startKey);
+    else localStorage.setItem(startKey, source);
+  } catch {
+    // The path remains usable when device storage is unavailable.
+  }
+}
+
 export function clearEditorProgress() {
   try {
+    localStorage.removeItem(startKey);
     localStorage.removeItem(codeKey);
     localStorage.removeItem(missionKey);
   } catch {
