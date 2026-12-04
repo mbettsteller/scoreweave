@@ -66,7 +66,7 @@ export function createEditorAudioGroup(
       const event = voices.track({
         ...value, s: nativeBank ? value.s : sound, bank: nativeBank ? value.bank : undefined,
         orbit, duckorbit, cut, ir: editorImpulseResponse(value.ir, teaching), fanchor: value.fanchor ?? filterAnchor,
-        source: undefined, bus: undefined, workletSrc: undefined, FX: [],
+        source: undefined, bus: undefined, FX: [],
       });
       void superdough(event, time, duration, cps, cycle).catch(() => {
         // A single event with incompatible audio controls leaves the other lines playing.
