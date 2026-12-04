@@ -1,8 +1,19 @@
 import type { LearningEvaluation } from '../staff-band/strudel';
 import { lowestMelodyPitch, playedEvents, type PlayedEvent } from './played-events';
 
-export const missions = ['pitch', 'sound', 'drums', 'hats', 'reverb', 'bass'] as const;
+import { pairMissions } from './mission-pairs';
+
+export const firstMissions = ['pitch', 'sound', 'drums', 'hats', 'reverb', 'bass'] as const;
+// Missions 7-12. Each has a definition in ./mission-pairs and a free task after it.
+export const pairMissionIds = ['euclid', 'rests', 'alternate', 'speed', 'stack', 'every'] as const;
+export const missions = [...firstMissions, ...pairMissionIds] as const;
+export type FirstMission = typeof firstMissions[number];
+export type PairMission = typeof pairMissionIds[number];
 export type Mission = typeof missions[number];
+
+export function hasFreeTask(mission: Mission): mission is PairMission {
+  return (pairMissionIds as readonly Mission[]).includes(mission);
+}
 export type MissionProgress = { done: readonly Mission[]; hatGoal?: number };
 
 export function nextMission(done: readonly Mission[]) {
@@ -57,6 +68,7 @@ export function meetsMission(mission: Mission, score: MissionScore, opening: Mis
   if (mission === 'sound') return score.melody.some(event => event.sound !== 'marimba');
   if (mission === 'drums') return score.melody.length > 0 && score.events.some(event => event.drum && event.line !== score.lead);
   if (mission === 'hats') return hatAttacks(score) === goal;
+  if (hasFreeTask(mission)) return pairMissions[mission].check(score, opening);
   if (mission === 'reverb') return score.melody.some(({ value: { room } }) =>
     typeof room === 'number' && Number.isFinite(room) && room > 0);
   const high = new Set(score.pitched.filter(event => event.pitch >= lowestMelodyPitch).map(event => event.line));

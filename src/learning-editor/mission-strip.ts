@@ -1,5 +1,5 @@
 import type { en } from '../locales/en';
-import { missions, nextMission, type Mission } from './mission-path';
+import { hasFreeTask, missions, nextMission, type Mission } from './mission-path';
 import './mission-strip.css';
 
 export function setupMissionStrip(
@@ -12,6 +12,7 @@ export function setupMissionStrip(
   const strip = page.querySelector<HTMLElement>('.learning-mission-strip')!;
   const knots = strip.querySelector<HTMLElement>('.learning-mission-knots')!;
   const task = strip.querySelector<HTMLElement>('.learning-mission-task')!;
+  const free = strip.querySelector<HTMLElement>('.learning-mission-free')!;
   const skipButton = strip.querySelector<HTMLButtonElement>('.learning-mission-skip')!;
   const playground = strip.querySelector<HTMLButtonElement>('.learning-mission-playground')!;
   const resume = page.querySelector<HTMLButtonElement>('.learning-mission-resume')!;
@@ -71,10 +72,16 @@ export function setupMissionStrip(
     focusActive();
   });
 
-  function render(active: Mission | undefined, done: readonly Mission[]) {
-    strip.hidden = !active;
-    resume.hidden = !!active;
-    if (!active) menu.open = false;
+  function render(active: Mission | undefined, done: readonly Mission[], freeTask?: Mission) {
+    // The free task of the last Mission keeps the strip open after the path ends.
+    const showing = !!active || freeTask !== undefined;
+    strip.hidden = !showing;
+    resume.hidden = showing;
+    skipButton.hidden = !active;
+    if (!showing) menu.open = false;
+    const note = freeTask !== undefined && hasFreeTask(freeTask) ? `${labels.freeTask}: ${labels.free[freeTask]}` : '';
+    free.hidden = !note;
+    if (free.textContent !== note) free.textContent = note;
     const next = nextMission(done);
     resumeAt = next ?? missions[0];
     resume.textContent = next ? labels.continue : labels.review;

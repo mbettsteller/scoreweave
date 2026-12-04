@@ -4,7 +4,8 @@ import type { LearningEvaluation } from '../staff-band/strudel';
 import { evaluateLearningDraft } from './learning-draft';
 import { appendLineChange, blockTemplates, type TextChange } from './line-vocabulary';
 import { miniSoundRanges } from './mini-sounds';
-import { hatAttacks, missionScore, type Mission, type MissionScore } from './mission-path';
+import { hasFreeTask, hatAttacks, missionScore, type Mission, type MissionScore } from './mission-path';
+import { pairMissions } from './mission-pairs';
 import { bassSuggestion } from './suggestions';
 
 type SourceExpression = { offset: number; expression: Expression };
@@ -178,6 +179,7 @@ function hatPattern(attacks: number, sound = 'hh') {
 export function missionSolution(mission: Mission, doc: Text, result: LearningEvaluation, score: MissionScore, hatGoal = 32) {
   if (mission === 'drums') return appendLineChange(doc, blockTemplates.drum);
   if (mission === 'hats') return hatsSolution(doc, score, hatGoal);
+  if (hasFreeTask(mission)) return pairMissions[mission].solution(doc, result, score);
   if (mission === 'bass') return appendLineChange(doc, bassSuggestion(result, score.lead));
   return melodySolution(mission, doc, score);
 }

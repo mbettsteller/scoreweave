@@ -10,9 +10,13 @@
 }
 
 .learning-mission-knots {
-  display: flex;
+  /* Twelve knots wrap into two rows of six so the strip fits a 360px phone. */
+  display: grid;
+  grid-template-columns: repeat(6, 44px);
   justify-self: start;
-  background: linear-gradient(var(--plum-on-ink), var(--plum-on-ink)) center / calc(100% - 44px) 2px no-repeat;
+  background:
+    linear-gradient(var(--plum-on-ink), var(--plum-on-ink)) 22px 21px / calc(100% - 44px) 2px no-repeat,
+    linear-gradient(var(--plum-on-ink), var(--plum-on-ink)) 22px 65px / calc(100% - 44px) 2px no-repeat;
 }
 
 .learning-mission-strip button {
@@ -70,8 +74,18 @@
   }
 }
 
-.learning-mission-task {
+.learning-mission-text {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.learning-mission-task,
+.learning-mission-free {
   margin: 0;
+}
+
+.learning-mission-task {
   font-weight: 650;
 }
 
