@@ -30,6 +30,15 @@ offlineTest('opens Backstage and the code editor after an offline reload', async
   await expect(editor.locator('.cm-content')).toContainText('note(');
 });
 
+offlineTest('opens the Source page at /source/ after going offline', async ({ offlinePreview, page }) => {
+  await page.goto(offlinePreview.url('/'));
+  await waitForController(page);
+  await offlinePreview.setOffline(true);
+  await page.goto(offlinePreview.url('/source/'));
+  await expect(page.locator('body')).toContainText(/source/i);
+  await expect(page.getByRole('heading').first()).toBeVisible();
+});
+
 function sampleFixture() {
   const path = `/sounds/strudel.b-cdn.net/scoreweave-offline-${randomUUID()}.wav`;
   const file = new URL(`../dist${path}`, import.meta.url);

@@ -4,7 +4,7 @@ ScoreWeave is an independent music education project licensed under [AGPL-3.0-or
 
 Copyright (C) 2026 the ScoreWeave contributors. ScoreWeave is free software under the GNU Affero General Public License, version 3 or later; see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-**Source code (AGPL network use).** If you use a running ScoreWeave instance over a network, you may get its corresponding source code. The source is in the public repository, <https://github.com/mbettsteller/scoreweave>. The **ScoreWeave source code** footer link in the app opens the exact commit the instance was built from.
+**Source code (AGPL network use).** If you use a running ScoreWeave instance over a network, you may get its corresponding source code. The source is in the public repository, <https://github.com/mbettsteller/scoreweave>. The **Source code** footer link in the app opens the Source page, which names the exact commit the instance was built from.
 
 ScoreWeave opens in Backstage. Choose **Record my voice**, allow microphone access and sing one “ah” for two seconds. Your Voice Sound plays an eight-note Melody over a Drum Loop while the score highlights the sounding note. **Stop** silences both parts and **Play again** restarts them from the first beat. The microphone is released after capture. The take stays in memory and can be kept from the instrument demo.
 

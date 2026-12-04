@@ -1,6 +1,8 @@
 // The production build defines offlineBuild with the shell's revision and asset paths.
 const scope = new URL(self.registration.scope);
 const index = new URL('index.html', scope);
+const sourceDir = new URL('source/', scope);
+const sourcePage = new URL('source/index.html', scope);
 const assetRoot = new URL('assets/', scope).href;
 const shellPrefix = `scoreweave-shell:${scope.pathname}:`;
 const shellCache = shellPrefix + offlineBuild.revision;
@@ -39,11 +41,11 @@ self.addEventListener('activate', event => {
   })());
 });
 
-async function navigate(request) {
+async function navigate(request, fallback = index) {
   try {
     return await fetch(request, { cache: 'no-store' });
   } catch (error) {
-    const cached = await (await caches.open(shellCache)).match(index.href);
+    const cached = await (await caches.open(shellCache)).match(fallback.href);
     if (cached) return cached;
     throw error;
   }
@@ -158,6 +160,8 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || request.headers.has('Range')) return;
   if (request.mode === 'navigate' && (url.pathname === scope.pathname || url.pathname === index.pathname)) {
     event.respondWith(navigate(request));
+  } else if (request.mode === 'navigate' && url.pathname === sourceDir.pathname) {
+    event.respondWith(navigate(request, sourcePage));
   } else if (shellAssets.has(url.href) || url.href.startsWith(assetRoot)) {
     event.respondWith(shellAsset(request));
   }
