@@ -8,7 +8,7 @@ export type BeginnerFunction = {
 export const beginnerFunctions = {
   s: { example: "s(\"bd sd hh cp\")", alternatives: ["note", "stack", "gain"] },
   setcpm: { example: "setcpm(112/4); s(\"bd hh sd hh\")", alternatives: ["fast", "slow"] },
-  stack: { example: "stack(s(\"bd ~ sd ~\"), s(\"hh*8\"))", alternatives: ["seq", "cat"] },
+  stack: { example: "stack(note(\"c4 e4 g4 a4\").s(\"piano\"), s(\"bd ~ sd ~\"))", alternatives: ["seq", "cat"] },
   every: { example: "note(\"c4 e4 g4 a4\").every(4, x => x.rev())", alternatives: ["fast", "rev", "stack"] },
   seq: { example: "seq(s(\"bd sd\"), s(\"hh hh\"))", alternatives: ["cat", "stack"] },
   cat: { example: "cat(s(\"bd sd\"), s(\"hh cp\"))", alternatives: ["seq", "stack"] },

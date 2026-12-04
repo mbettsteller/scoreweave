@@ -23,7 +23,7 @@ async function knot(strip: Locator, number: number) {
   return button;
 }
 
-test('Mission 11 is checked by what plays: a melody and a drum layered in one line', async ({ page }) => {
+test('Mission 11 is checked by what plays: a tone and a drum, or two tones, layered in one line', async ({ page }) => {
   const editor = await gotoLearningEditor(page);
   const strip = path(editor);
   for (const wrong of [
@@ -47,12 +47,19 @@ test('Mission 11 is checked by what plays: a melody and a drum layered in one li
   await expect(strip.getByRole('button', { name: mission(11) })).toHaveAccessibleName(tied);
 });
 
+test('Mission 11 also takes two tones of one instrument', async ({ page }) => {
+  const editor = await gotoLearningEditor(page);
+  const strip = path(editor);
+  await writeCode(page, editor, '$: stack(note("c4").s("piano"), note("e4").s("piano"))');
+  await expect(await knot(strip, 11)).toHaveAccessibleName(tied);
+});
+
 test('Mission 12 is checked by what plays: a part that changes now and then', async ({ page }) => {
   const editor = await gotoLearningEditor(page);
   const strip = path(editor);
   for (const wrong of [
     [melody],
-    // The alternation of Mission 9 changes every cycle, not now and then.
+    // Changing every other cycle is an alternation; the Mission text says "every 3 cycles or less often".
     [melody.replace('._staff()', '.every(2, x => x.rev())._staff()')],
     ['$: note("c4 e4 g4 a4").s("piano").every(4, x => x)'],
   ]) {

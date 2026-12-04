@@ -28,10 +28,21 @@ function cycleSignature(events: readonly PlayedEvent[], cycle: number) {
     .sort());
 }
 
-/** Lines (other than a bass) whose first and second cycle do not play the same. */
+/** Which lines (other than a bass) play differently in the second cycle, as "line number, drum or tone". */
 function alternatingLines(score: MissionScore) {
-  return byLine(score.events).filter(events => !isBass(events)
-    && cycleSignature(events, 0) !== cycleSignature(events, 1)).length;
+  return byLine(score.events)
+    .filter(events => !isBass(events) && cycleSignature(events, 0) !== cycleSignature(events, 1))
+    .map(events => `${events[0].line}:${events.every(event => event.drum)}`);
+}
+
+/**
+ * Some alternating part is not one that the opening already had. The opening
+ * melody may be edited, even flattened, by earlier Missions, so a part counts
+ * as the opening's own when it sits on the same line and is of the same kind.
+ */
+function newAlternation(score: MissionScore, opening: MissionScore) {
+  const before = new Set(alternatingLines(opening));
+  return alternatingLines(score).some(part => !before.has(part));
 }
 
 type Attack = { onset: number; key: string };
@@ -46,19 +57,16 @@ function attacks(events: readonly PlayedEvent[]): Attack[] {
   return [...at].sort(([a], [b]) => a - b).map(([onset, keys]) => ({ onset, key: keys.sort().join('+') }));
 }
 
-function leadPart(score: MissionScore) {
-  const line = score.lead ?? score.events[0]?.line;
-  return attacks(score.events.filter(event => event.line === line));
+function lineAttacks(score: MissionScore) {
+  return byLine(score.events).map(events => ({ line: events[0].line, attacks: attacks(events) }));
 }
 
 /**
- * The lead part plays the same notes in the same rhythm shape as at the
- * opening, only all gaps scaled by one factor other than 1. A few changed
- * notes (an earlier Mission) are allowed; added or removed notes are not.
+ * One part plays the same notes in the same rhythm shape as at the opening,
+ * only all gaps scaled by one factor other than 1. A few changed notes (an
+ * earlier Mission) are allowed; added or removed notes are not.
  */
-function speedChanged(score: MissionScore, opening: MissionScore) {
-  const now = leadPart(score);
-  const before = leadPart(opening);
+function scaled(now: Attack[], before: Attack[]) {
   if (now.length < 3 || before.length < 2) return false;
   const gaps = before.map((attack, index) => (before[(index + 1) % before.length].onset
     + (index + 1 === before.length ? windowCycles : 0)) - attack.onset);
@@ -74,6 +82,15 @@ function speedChanged(score: MissionScore, opening: MissionScore) {
       if (next && Math.abs(next.onset - now[index].onset - scale * gaps[original]) > tolerance) return false;
     }
     return true;
+  });
+}
+
+/** Any part may be sped up or slowed down, compared with the opening part on its line (or any opening part). */
+function speedChanged(score: MissionScore, opening: MissionScore) {
+  const before = lineAttacks(opening);
+  return lineAttacks(score).some(now => {
+    const same = before.filter(part => part.line === now.line);
+    return (same.length ? same : before).some(part => scaled(now.attacks, part.attacks));
   });
 }
 
@@ -120,7 +137,7 @@ function speedSolution(doc: Text, score: MissionScore): TextChange {
 export const alternationMissions: Record<Extract<PairMission, 'alternate' | 'speed'>, MissionDefinition> = {
   // A part beyond the opening changes from cycle to cycle.
   alternate: {
-    check: (score, opening) => alternatingLines(score) > alternatingLines(opening),
+    check: newAlternation,
     solution: doc => appendLine(doc, '$: s("bd <sd hh>")'),
   },
   speed: {

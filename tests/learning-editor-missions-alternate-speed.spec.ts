@@ -56,6 +56,20 @@ test.describe('Mission 9: alternation with <>', () => {
     await expect(strip.getByRole('button', { name: mission(9) })).toHaveAccessibleName(tied);
   });
 
+  test('counts a new alternating part also after the melody was flattened, and Skip passes then too', async ({ page }) => {
+    const { editor, strip } = await openWithDone(page, 8);
+    const flat = '$: note("c4 e4 g4 a4").s("marimba")._staff()';
+    await writeCode(page, editor, flat);
+    const knot = strip.getByRole('button', { name: mission(9) });
+    await expect(knot).not.toHaveAccessibleName(tied);
+    await writeCode(page, editor, flat, '$: s("bd <sd hh>")');
+    await expect(knot).toHaveAccessibleName(tied);
+    await writeCode(page, editor, flat);
+    await strip.getByRole('button', { name: mission(9) }).click();
+    await strip.getByRole('button', { name: skip }).click();
+    await expect(editor.getByRole('textbox')).toContainText('bd <sd hh>');
+  });
+
   test('Skip inserts one undoable line that passes', async ({ page }) => {
     const { editor, strip } = await openWithDone(page, 8);
     const lines = editor.getByRole('textbox').locator('.cm-line');

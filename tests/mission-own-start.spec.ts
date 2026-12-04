@@ -106,6 +106,35 @@ test('Missions check what plays from the own start, and the start survives a rel
   await expect(first).toHaveAccessibleName(tied);
 });
 
+test('Mission 10 counts .fast on the drums of a kept loop, not only on the melody', async ({ page }) => {
+  await keepDrumLoop(page);
+  await page.evaluate(progress => localStorage.setItem('scoreweave.learning-editor.missions', progress),
+    JSON.stringify({ done: ['pitch', 'sound', 'drums', 'hats', 'reverb', 'bass', 'euclid', 'rests', 'alternate'], hatGoal: 16 }));
+  const { editor, strip } = await openEditor(page);
+  await startGroup(strip).getByRole('button', { name: 'My Drum Loop' }).click();
+  const tenth = strip.getByRole('button', { name: mission(10) });
+  await expect(tenth).not.toHaveAccessibleName(tied);
+  await typeCode(page, editor, `${drumLine}.fast(2)`);
+  await expect(tenth).toHaveAccessibleName(tied);
+});
+
+test('the Mission strip with own material keeps Play in view and stays inside the phone at 360x640', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await keepTune(page);
+  await keepDrumLoop(page);
+  const { editor, strip } = await openEditor(page);
+  await expect(startGroup(strip)).toBeVisible();
+  const play = await editor.getByRole('button', { name: /^(Play|Abspielen)$/ }).boundingBox();
+  expect(play!.y + play!.height).toBeLessThanOrEqual(640);
+  const box = await strip.boundingBox();
+  for (const button of await startGroup(strip).getByRole('button').all()) {
+    const at = await button.boundingBox();
+    expect(at!.x).toBeGreaterThanOrEqual(box!.x);
+    expect(at!.x + at!.width).toBeLessThanOrEqual(box!.x + box!.width);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
 test.describe('German phone', () => {
   test.use({ locale: 'de-DE' });
 

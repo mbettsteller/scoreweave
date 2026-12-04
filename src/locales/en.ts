@@ -68,7 +68,7 @@ export const en = {
         hats: 'Make the hi-hats twice as fast.', reverb: 'Give the melody reverb.', bass: 'Get a fitting bass.',
         euclid: 'Make a drum pattern with Euclidean rhythm.', rests: 'Put rests into a rhythm.',
         alternate: 'Make a pattern change every cycle with <>.', speed: 'Change the speed of a part with .fast or .slow.',
-        stack: 'Layer parts with stack.', every: 'Make something special happen now and then with .every.',
+        stack: 'Layer a tone and a drum with stack.', every: 'Make something special happen now and then with .every (every 3 cycles or less often).',
       },
       free: {
         euclid: 'Build a piece around a Euclidean rhythm.', rests: 'Build a piece where silence matters.',

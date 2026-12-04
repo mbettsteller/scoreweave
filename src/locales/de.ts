@@ -69,7 +69,7 @@ export const de = {
         hats: 'Mach die Hihats doppelt so schnell.', reverb: 'Gib der Melodie Hall.', bass: 'Hol dir einen passenden Bass.',
         euclid: 'Bau mit einem euklidischen Rhythmus ein Drum-Pattern.', rests: 'Setz Pausen in einen Rhythmus.',
         alternate: 'Lass ein Pattern mit <> in jedem Cycle wechseln.', speed: 'Ändere mit .fast oder .slow das Tempo eines Teils.',
-        stack: 'Schichte Teile mit stack.', every: 'Lass mit .every ab und zu etwas Besonderes passieren.',
+        stack: 'Schichte einen Ton und ein Drum mit stack.', every: 'Lass mit .every ab und zu etwas Besonderes passieren (alle 3 Cycles oder seltener).',
       },
       free: {
         euclid: 'Bau ein Stück um einen euklidischen Rhythmus.', rests: 'Bau ein Stück, in dem die Stille zählt.',

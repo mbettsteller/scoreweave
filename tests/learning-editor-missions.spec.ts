@@ -14,8 +14,8 @@ const tasks = [
   /^(Put rests into a rhythm|Setz Pausen in einen Rhythmus)\.$/,
   /^(Make a pattern change every cycle with <>|Lass ein Pattern mit <> in jedem Cycle wechseln)\.$/,
   /^(Change the speed of a part with \.fast or \.slow|Ändere mit \.fast oder \.slow das Tempo eines Teils)\.$/,
-  /^(Layer parts with stack|Schichte Teile mit stack)\.$/,
-  /^(Make something special happen now and then with \.every|Lass mit \.every ab und zu etwas Besonderes passieren)\.$/,
+  /^(Layer a tone and a drum with stack|Schichte einen Ton und ein Drum mit stack)\.$/,
+  /^(Make something special happen now and then with \.every \(every 3 cycles or less often\)|Lass mit \.every ab und zu etwas Besonderes passieren \(alle 3 Cycles oder seltener\))\.$/,
 ];
 const freeTasks = [
   /^(Free task|Freie Aufgabe): (Build a piece around a Euclidean rhythm|Bau ein Stück um einen euklidischen Rhythmus)\.$/,
