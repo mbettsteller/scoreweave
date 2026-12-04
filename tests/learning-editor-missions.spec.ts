@@ -10,6 +10,20 @@ const tasks = [
   /^(Make the hi-hats twice as fast|Mach die Hihats doppelt so schnell)\.$/,
   /^(Give the melody reverb|Gib der Melodie Hall)\.$/,
   /^(Get a fitting bass|Hol dir einen passenden Bass)\.$/,
+  /^(Make a drum pattern with Euclidean rhythm|Bau mit einem euklidischen Rhythmus ein Drum-Pattern)\.$/,
+  /^(Put rests into a rhythm|Setz Pausen in einen Rhythmus)\.$/,
+  /^(Make a pattern change every cycle with <>|Lass ein Pattern mit <> in jedem Cycle wechseln)\.$/,
+  /^(Change the speed of a part with \.fast or \.slow|Ändere mit \.fast oder \.slow das Tempo eines Teils)\.$/,
+  /^(Layer parts with stack|Schichte Teile mit stack)\.$/,
+  /^(Make something special happen now and then with \.every|Lass mit \.every ab und zu etwas Besonderes passieren)\.$/,
+];
+const freeTasks = [
+  /^(Free task|Freie Aufgabe): (Build a piece around a Euclidean rhythm|Bau ein Stück um einen euklidischen Rhythmus)\.$/,
+  /^(Free task|Freie Aufgabe): (Build a piece where silence matters|Bau ein Stück, in dem die Stille zählt)\.$/,
+  /^(Free task|Freie Aufgabe): (Build a piece that changes every cycle|Bau ein Stück, das in jedem Cycle wechselt)\.$/,
+  /^(Free task|Freie Aufgabe): (Build a piece with parts at different speeds|Bau ein Stück mit Teilen in verschiedenem Tempo)\.$/,
+  /^(Free task|Freie Aufgabe): (Build a piece from layers|Bau ein Stück aus Schichten)\.$/,
+  /^(Free task|Freie Aufgabe): (Build a piece with a surprise now and then|Bau ein Stück mit einer Überraschung ab und zu)\.$/,
 ];
 const melody = '$: note("<[c4 e4 g4 a4] [g4 f4 d4 c4]>").s("marimba")._staff()';
 const tempo = 'setcpm(112/4)';
@@ -185,15 +199,10 @@ test('learning-editor Skip applies all six examples, each as one undoable edit',
     await expect(strip.getByText(tasks[index])).toBeVisible();
     await strip.getByRole('button', { name: skip }).click();
     await expect(source).toHaveText([tempo, '', ...lines]);
-    if (index < examples.length - 1) {
-      await expect(strip.getByRole('button', { name: mission(index + 1) })).toHaveAccessibleName(tied);
-    } else {
-      await expect(strip).toBeHidden();
-      await expect(editor.getByRole('button', { name: review })).toBeVisible();
-    }
+    await expect(strip.getByRole('button', { name: mission(index + 1) })).toHaveAccessibleName(tied);
+    await expect(strip.getByText(tasks[index + 1])).toBeVisible();
     await editor.getByRole('button', { name: undo }).click();
     await expect(source).toHaveText([tempo, '', ...(examples[index - 1] ?? [melody])]);
-    if (index === examples.length - 1) await editor.getByRole('button', { name: review }).click();
     await selectMission(strip, index + 1);
     await strip.getByRole('button', { name: skip }).click();
     await expect(source).toHaveText([tempo, '', ...lines]);
@@ -253,15 +262,14 @@ test('learning-editor enters the Playground before Mission 1 and counts all resu
   const bass = '$: note("<c2 g2>").s("triangle")';
   await writeCode(page, editor, finalMelody, finalDrums, bass);
   await editor.getByRole('button', { name: resume }).click();
-  await expect(strip).toBeHidden();
-  await expect(editor.getByRole('button', { name: review })).toBeVisible();
+  await expect(strip.getByText(tasks[6])).toBeVisible();
   await expect(editor.getByRole('textbox').locator('.cm-line')).toHaveText([tempo, '', finalMelody, finalDrums, bass]);
 
   await page.reload();
   await openLearningEditor(page);
-  await expect(strip).toBeHidden();
+  await expect(strip.getByText(tasks[6])).toBeVisible();
   await expect(editor.getByRole('textbox').locator('.cm-line')).toHaveText([tempo, '', finalMelody, finalDrums, bass]);
-  await editor.getByRole('button', { name: review }).click();
+  await selectMission(strip, 1);
   await expect(strip.getByText(tasks[0])).toBeVisible();
   for (const number of [1, 2, 3, 4, 5, 6]) {
     await expect(strip.getByRole('button', { name: mission(number) })).toHaveAccessibleName(tied);
@@ -329,4 +337,78 @@ test('learning-editor keeps a multiline Staff Band melody as the target for chec
   const codeLines = editor.getByRole('textbox').locator('.cm-line').filter({ hasText: /\S/ });
   await expect(codeLines).toHaveText([tempo, ...lines.map(line => line.replace('marimba', 'piano'))]);
   await expect(strip.getByText(tasks[2])).toBeVisible();
+});
+
+test('learning-editor keeps progress saved before the path grew to twelve', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('scoreweave.learning-editor.missions',
+    JSON.stringify({ done: ['pitch', 'sound', 'drums', 'hats', 'reverb', 'bass'], hatGoal: 16 })));
+  await page.reload();
+  const editor = await openLearningEditor(page);
+  const strip = path(editor);
+  for (const number of [1, 2, 3, 4, 5, 6]) {
+    await expect(strip.getByRole('button', { name: mission(number) })).toHaveAccessibleName(tied);
+  }
+  for (const number of [7, 8, 9, 10, 11, 12]) {
+    await expect(strip.getByRole('button', { name: mission(number) })).not.toHaveAccessibleName(tied);
+  }
+  await expect(strip.getByText(tasks[6])).toBeVisible();
+});
+
+test('learning-editor shows a free task after Skip that never checks or blocks', async ({ page }) => {
+  const editor = await gotoLearningEditor(page);
+  const strip = path(editor);
+  for (let index = 0; index < 6; index++) {
+    await expect(strip.getByText(tasks[index])).toBeVisible();
+    await expect(strip.getByText(/^(Free task|Freie Aufgabe):/)).toBeHidden();
+    await strip.getByRole('button', { name: skip }).click();
+  }
+  for (let index = 6; index < 12; index++) {
+    await expect(strip.getByText(tasks[index])).toBeVisible();
+    await strip.getByRole('button', { name: skip }).click();
+    await expect(strip.getByRole('button', { name: mission(index + 1) })).toHaveAccessibleName(tied);
+    await expect(strip.getByText(freeTasks[index - 6])).toBeVisible();
+    if (index < 11) {
+      // Next Mission is already open and the learner may play or leave at once.
+      await expect(strip.getByText(tasks[index + 1])).toBeVisible();
+    }
+  }
+  // The strip stays for the last free task, with nothing left to skip.
+  await expect(strip).toBeVisible();
+  await expect(strip.getByRole('button', { name: skip })).toBeHidden();
+  const code = editor.getByRole('textbox');
+  await writeCode(page, editor, melody, '$: s("hh*4")');
+  await expect(strip.getByText(freeTasks[5])).toBeVisible();
+  for (let number = 1; number <= 12; number++) {
+    await expect(strip.getByRole('button', { name: mission(number) })).toHaveAccessibleName(tied);
+  }
+  await expect(code).toContainText('hh*4');
+  await strip.getByRole('button', { name: playground }).click();
+  await expect(strip).toBeHidden();
+  await expect(editor.getByRole('button', { name: review })).toBeVisible();
+  await editor.getByRole('button', { name: review }).click();
+  await expect(strip.getByText(/^(Free task|Freie Aufgabe):/)).toBeHidden();
+  await selectMission(strip, 8);
+  await expect(strip.getByText(tasks[7])).toBeVisible();
+  await expect(strip.getByText(/^(Free task|Freie Aufgabe):/)).toBeHidden();
+});
+
+test('learning-editor fits twelve knots and the free task in the strip at 360x640', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const editor = await gotoLearningEditor(page);
+  const strip = path(editor);
+  for (let index = 0; index < 7; index++) await strip.getByRole('button', { name: skip }).click();
+  await expect(strip.getByText(freeTasks[0])).toBeVisible();
+  const box = await strip.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+  for (let number = 1; number <= 12; number++) {
+    const knot = await strip.getByRole('button', { name: mission(number) }).boundingBox();
+    expect(knot!.x).toBeGreaterThanOrEqual(box!.x);
+    expect(knot!.x + knot!.width).toBeLessThanOrEqual(box!.x + box!.width);
+    expect(knot!.width).toBeGreaterThanOrEqual(44);
+    expect(knot!.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await expect(strip.getByRole('button', { name: skip })).toBeVisible();
 });

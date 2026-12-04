@@ -24,7 +24,7 @@ import { portableStrudelCode, swapVoicesForPiano, usesVoiceName, voiceSoundNames
 import { evaluateLearningDraft } from './learning-draft';
 import { liveSliderExtensions, showLiveSliders } from './live-sliders';
 import { createEditorPlayer } from './player';
-import { checkMissionPath, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
+import { checkMissionPath, hasFreeTask, meetsMission, missionScore, nextMission, type Mission, type MissionProgress } from './mission-path';
 import { missionSolution } from './mission-solution';
 import { setupMissionStrip } from './mission-strip';
 import { clearEditorProgress, loadEditorCode, loadMissionProgress, saveEditorCode, saveMissionProgress, startCode } from './progress';
@@ -173,12 +173,15 @@ export function setupLearningEditor(
   });
 
   let active: Mission | undefined;
+  // The free task shown after a Mission. It is only a note: nothing checks or waits for it.
+  let freeTask: Mission | undefined;
   let progress: MissionProgress = { done: [] };
   let announced = 0;
   const opening = evaluateLearningCode(startCode, undefined, player);
   const openingScore = opening.ok ? missionScore(opening) : undefined;
   const missionStrip = setupMissionStrip(page, labels.missions, mission => {
     active = mission;
+    freeTask = undefined;
     if (pending !== undefined) flushEvaluation();
     else updateMissions(evaluated);
   }, skipMission, reset);
@@ -187,12 +190,14 @@ export function setupLearningEditor(
     if (active && !progress.done.includes(active) && result && openingScore) {
       const next = checkMissionPath(active, progress, missionScore(result), openingScore);
       active = next.active;
+      const finished = next.progress.done.filter(done => !progress.done.includes(done) && hasFreeTask(done));
+      if (finished.length) freeTask = finished[finished.length - 1];
       if (next.progress !== progress) {
         progress = next.progress;
         saveMissionProgress(progress);
       }
     }
-    missionStrip.render(active, progress.done);
+    missionStrip.render(active, progress.done, freeTask);
     if (progress.done.length > announced) {
       announced = progress.done.length;
       void player.playMissionSuccess().catch(() => { /* The tied knot still gives feedback. */ });
@@ -239,9 +244,12 @@ export function setupLearningEditor(
       progress = { ...progress, done: [...progress.done, mission] };
       saveMissionProgress(progress);
     }
+    freeTask = hasFreeTask(mission) ? mission : undefined;
     active = nextMission(progress.done);
-    if (changes) flushEvaluation();
-    else updateMissions(evaluated);
+    // A solution that changes nothing leaves no evaluation pending.
+    const flushing = pending !== undefined;
+    flushEvaluation();
+    if (!flushing) updateMissions(evaluated);
   }
 
   function showSymbols(focused: boolean) {
@@ -440,6 +448,7 @@ export function setupLearningEditor(
     progress = loadMissionProgress();
     announced = progress.done.length;
     active = nextMission(progress.done);
+    freeTask = undefined;
     missionStrip.render(active, progress.done);
     if (opening.ok) player.replace(opening);
     undo.disabled = true;

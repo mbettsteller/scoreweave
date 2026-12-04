@@ -67,7 +67,16 @@ export const de = {
       tasks: {
         pitch: 'Ändere eine Note der Melodie.', sound: 'Gib der Melodie einen anderen Klang.', drums: 'Füg eine Trommel hinzu.',
         hats: 'Mach die Hihats doppelt so schnell.', reverb: 'Gib der Melodie Hall.', bass: 'Hol dir einen passenden Bass.',
+        euclid: 'Bau mit einem euklidischen Rhythmus ein Drum-Pattern.', rests: 'Setz Pausen in einen Rhythmus.',
+        alternate: 'Lass ein Pattern mit <> in jedem Cycle wechseln.', speed: 'Ändere mit .fast oder .slow das Tempo eines Teils.',
+        stack: 'Schichte Teile mit stack.', every: 'Lass mit .every ab und zu etwas Besonderes passieren.',
       },
+      free: {
+        euclid: 'Bau ein Stück um einen euklidischen Rhythmus.', rests: 'Bau ein Stück, in dem die Stille zählt.',
+        alternate: 'Bau ein Stück, das in jedem Cycle wechselt.', speed: 'Bau ein Stück mit Teilen in verschiedenem Tempo.',
+        stack: 'Bau ein Stück aus Schichten.', every: 'Bau ein Stück mit einer Überraschung ab und zu.',
+      },
+      freeTask: 'Freie Aufgabe',
     },
     soundNotices: {
       loading: (sound: string) => `Klang „${sound}“ wird geladen …`,
