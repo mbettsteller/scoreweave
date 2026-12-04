@@ -6,6 +6,8 @@ import { isLearningNode, isLearningPatternProperty, propertyName, walkLearningNo
 import type { LearningError } from './strudel';
 
 const external = new Set(excludedNames);
+// The transpiler rewrites K(...) into a worklet call before names are retained.
+const rewrittenByTranspiler = new Set(['K']);
 const patternFactories = new Set([
   'note', 'freq', 'n', 's', 'sound', 'stack', 'cat', 'slowcat', 'seq', 'sequence',
   'fastcat', 'mini', 'pure', 'h', 'm', 'tidal', 'mondo', 'reify', 'cpm',
@@ -104,13 +106,14 @@ export function analyzeLearningNames(
 
   for (const { identifier } of analysis.globalScope.through) {
     const { name, range, loc } = identifier;
-    if (!range || !loc || !retainedNames.has(range[0]) || Object.hasOwn(bindings, name) || name in globalThis) continue;
+    if (!range || !loc || !(retainedNames.has(range[0]) || rewrittenByTranspiler.has(name)) || Object.hasOwn(bindings, name) || name in globalThis) continue;
     report(name, range[0], range[1], loc.start.line, external.has(name) ? 'external' : 'function');
   }
   walkLearningNodes(program, node => {
     const access = node.type === 'CallExpression' ? node.callee : node;
-    if (access.type !== 'MemberExpression' || !retainedNames.has(access.property.start) || !isPattern(access.object)) return;
+    if (access.type !== 'MemberExpression') return;
     const name = propertyName(access);
+    if (!retainedNames.has(access.property.start) && !(name && rewrittenByTranspiler.has(name)) || !isPattern(access.object)) return;
     if (!name || !access.property.loc || isLearningPatternProperty(name)) return;
     const { start, end, loc } = access.property;
     if (external.has(name)) {

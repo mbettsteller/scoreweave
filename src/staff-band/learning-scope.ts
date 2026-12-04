@@ -9,7 +9,6 @@ import * as soundfonts from '@strudel/soundfonts';
 import * as tidal from '@strudel/tidal';
 import * as mondo from '@strudel/mondo';
 import * as dough from '@strudel/dough';
-import '@strudel/kabelsalat';
 import { getEditorSampleDuration } from '../learning-editor/website-sounds';
 
 // The vendor entry points omit the REPL, its clocks and hardware integrations.

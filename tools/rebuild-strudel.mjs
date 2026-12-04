@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dspExcludedNames, excludeNoiseCraftDsp } from './strudel-dsp-exclusion.mjs';
 import { excludedStrudelNames } from './strudel-excluded-names.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -194,7 +195,10 @@ const compileKabel = code => graph.evaluate(code, { ...graph, ...units }).compil
     'export function getMetadata(source: string): PatternMetadata;',
     '',
   ].join('\n'));
-  writeFileSync(join(staged, 'excluded-names.json'), JSON.stringify(excludedStrudelNames(scratch), null, 2) + '\n');
+  // Drop the Kabelsalat worklet and the Dough engine, then record their names as strudel.cc only.
+  excludeNoiseCraftDsp(staged);
+  writeFileSync(join(staged, 'excluded-names.json'),
+    JSON.stringify([...new Set([...excludedStrudelNames(scratch), ...dspExcludedNames])].sort(), null, 2) + '\n');
   if (process.argv.includes('--check')) {
     const files = directory => readdirSync(directory, { recursive: true, withFileTypes: true })
       .filter(entry => entry.isFile() && !['COMMIT', 'README.md'].includes(entry.name))
