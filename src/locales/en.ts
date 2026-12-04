@@ -107,7 +107,7 @@ export const en = {
       invalidLink: () => 'This link could not be read. Copy the code from strudel.cc and paste it here.',
     },
     pieces: {
-      heading: 'My pieces', name: 'Piece name', keep: 'Keep piece', kept: 'Kept pieces',
+      heading: 'My pieces', name: 'Piece name', keep: 'Keep piece', keepNamed: 'Keep with this name', kept: 'Kept pieces',
       defaultName: (number: number) => `Piece ${number}`,
       keptNamed: (name: string) => `Kept as “${name}”.`,
       alreadyKept: (name: string) => `This code is already kept as “${name}”.`,
