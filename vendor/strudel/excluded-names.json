@@ -1,5 +1,6 @@
 [
   "H",
+  "K",
   "WebMidi",
   "absOriA",
   "absOriB",
@@ -25,6 +26,8 @@
   "csound",
   "csoundm",
   "defaultmidimap",
+  "dough",
+  "doughOutput",
   "enableMotion",
   "enableWebMidi",
   "gamepad",
@@ -37,6 +40,7 @@
   "gravityY",
   "gravityZ",
   "hydra",
+  "initDough",
   "initHydra",
   "loadCSound",
   "loadCsound",

@@ -31,8 +31,8 @@ s('sax').cps(1 / duration)
   }
 });
 
-test('keeps multiline Kabelsalat source intact through evaluation and snapshot decoding', async () => {
-  const { core, evaluate } = await loadLearningRuntime();
+test('keeps multiline Kabelsalat source intact through snapshot decoding', async () => {
+  const { core } = await loadLearningRuntime();
   const { transpiler } = await import('@strudel/transpiler');
   const source = [
     "note('c4').K(() => {",
@@ -43,11 +43,7 @@ test('keeps multiline Kabelsalat source intact through evaluation and snapshot d
 
   const upstream: import('@strudel/core').Pattern = Function('note', transpiler(source).output)(core.note);
   const event = upstream.queryArc(0, 1)[0];
-  const result = evaluate(source);
-  if (!result.ok) throw new Error(result.error.raw);
-  const expectedValue = event.value as { workletSrc: string };
-  expect(expectedValue.workletSrc).toContain('\n');
-  expect(result.patterns[0].pattern.queryArc(0, 1)[0].value).toMatchObject({ workletSrc: expectedValue.workletSrc });
+  expect((event.value as { workletSrc: string }).workletSrc).toContain('\n');
 
   // Vitest's snapshot text after loading its JavaScript template literal.
   const snapshot = [

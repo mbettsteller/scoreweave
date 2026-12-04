@@ -10,14 +10,13 @@ ScoreWeave is licensed under [AGPL-3.0-or-later](LICENSE). The [ScoreWeave lockf
 | `fraction.js` 5.2.1, `nanostores` 0.11.3 | MIT. [Distributed Fraction.js notices](public/notices/Fraction.txt), [distributed Nano Stores notice](public/notices/Nanostores.txt) |
 | `web-tree-sitter` 0.24.7, `tree-sitter-haskell` 0.23.1, `soundfont2` 0.4.0, Peggy 4.2.0 parser runtime | MIT. [Distributed bundled music dependency notices](public/notices/bundled-music-dependencies.txt) |
 | `sfumato` 0.1.2, `chord-voicings` 0.0.1 | ISC, as declared by the respective packages. The distributed notice includes their author attribution and the standard ISC text. [Distributed bundled music dependency notices](public/notices/bundled-music-dependencies.txt) |
-| `@kabelsalat/core` 0.4.0, `@kabelsalat/lib` 0.4.1, `dough-synth` 0.4.1 | AGPL-3.0-or-later. See each package's `LICENSE`. [Kabelsalat source](https://github.com/felixroos/kabelsalat), [Dough source](https://www.npmjs.com/package/dough-synth/v/0.4.1) |
 | `structured-clone-es` 1.0.0 | ISC. See `LICENSE.md` and VexFlow's `licenses/structured-clone-es.md`. |
 | `acorn` 8.19.0 (ScoreWeave) and 8.14.0 (Strudel), `estree-walker` 3.0.3 | MIT. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `escodegen` 2.1.0, `estraverse` 5.3.0, `esutils` 2.0.3 | BSD-2-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `source-map` 0.6.1 | BSD-3-Clause. See [distributed transpiler dependency notices](public/notices/transpiler-dependencies.txt). |
 | `eslint-scope` 8.4.0, `esrecurse` 4.3.0 | BSD-2-Clause. [Distributed learning-code analysis notices](public/notices/learning-code-analysis.txt) |
 
-The build uses Kabelsalat's graph compiler with Strudel's generic audio worklet. ScoreWeave supplies its own player and scheduling.
+The build does not include the Kabelsalat sound engine (graph compiler and generic audio worklet) or the Dough engine (`dough.wasm` and its worklet). They stay out until a replacement with a clear licence exists. Code that uses `K()` or `.dough()` shows a message that it works on strudel.cc only. ScoreWeave supplies its own player and scheduling.
 
 Strudel's SoundFont playback bundles `soundfont2` 0.4.0 through `sfumato`. The upstream SoundFont package also declares 0.5.0, which has the same MIT notice. ScoreWeave installs Fraction.js 5.3.4 for TypeScript declarations. The browser uses the 5.2.1 implementation bundled by Strudel.
 

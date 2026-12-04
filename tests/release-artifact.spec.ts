@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
+import { excludedDspDigests, excludedDspMarkers } from './dsp-exclusion-data';
 import { compareCorpus, loadLearningRuntime } from '../tools/corpus/verify';
 
 const excludedPrograms = [
@@ -20,7 +21,7 @@ const excludedPrograms = [
   },
 ];
 
-test('the served JavaScript includes the audio processor and excludes unused worklets and clock', async ({ page, request }) => {
+test('the served JavaScript includes the audio processor and excludes unused worklets, NoiseCraft-derived DSP and clock', async ({ page, request }) => {
   const scripts = new Set<string>();
   page.on('request', asset => {
     if (asset.resourceType() === 'script') scripts.add(asset.url());
@@ -44,6 +45,7 @@ test('the served JavaScript includes the audio processor and excludes unused wor
 
   const sources: string[] = [];
   const digests: string[] = [];
+  const binaryDigests: string[] = [];
   let foundVoiceWorklet = false;
   for (const path of paths) {
     const asset = await request.get(path);
@@ -56,6 +58,11 @@ test('the served JavaScript includes the audio processor and excludes unused wor
     if (/\/voice-capture\.worklet-[^/]+\.js$/.test(path)) {
       expect(source).toMatch(/registerProcessor\(\s*["']voice-capture["']/);
       foundVoiceWorklet = true;
+    }
+    for (const match of source.matchAll(/data:application\/wasm;base64,([A-Za-z0-9+/=]+)/gi)) {
+      const decoded = Buffer.from(match[1], 'base64');
+      binaryDigests.push(createHash('sha256').update(decoded).digest('hex'));
+      sources.push(decoded.toString('latin1'));
     }
     const inlineJavaScript = /data:(?:application|text)\/javascript(?:;charset=[^;,]+)?;base64,([A-Za-z0-9+/=]+)/gi;
     for (const match of source.matchAll(inlineJavaScript)) {
@@ -71,7 +78,12 @@ test('the served JavaScript includes the audio processor and excludes unused wor
     expect.soft(digests, name + ' digest').not.toContain(digest);
   }
   expect(sources.some(source => /registerProcessor\(\s*["']envelope-processor["']/.test(source))).toBe(true);
-  expect(sources.some(source => /registerProcessor\(\s*["']generic-processor["']/.test(source))).toBe(true);
+  for (const { name, marker } of excludedDspMarkers) {
+    expect.soft(sources.some(source => marker.test(source)), name).toBe(false);
+  }
+  for (const [name, digest] of Object.entries(excludedDspDigests)) {
+    expect.soft([...digests, ...binaryDigests], name).not.toContain(digest);
+  }
   expect(sources.some(source => /requestMIDIAccess\(|navigator\.serial\b/.test(source))).toBe(false);
 });
 

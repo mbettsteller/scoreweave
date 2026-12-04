@@ -116,17 +116,10 @@ test('keeps scalar patterns as scalar events', () => {
   }
 });
 
-test('accepts Kabelsalat calls with names resolved by its compiler', () => {
-  const result = evaluate('s("saw").K(audioin())');
-  expect(result.patterns[0].pattern.queryArc(0, 1).map(event => event.value))
-    .toMatchObject([{ s: 'saw', workletSrc: 'audioin()' }]);
-});
-
-test('still checks JavaScript names passed to a Kabelsalat pattern placeholder', () => {
-  const source = '$: s("saw").K(S(notepat("c4")))';
-  expect(evaluateLearningCode(source)).toMatchObject({
-    ok: false, error: { kind: 'function', functionName: 'notepat', position: source.indexOf('notepat') },
-  });
+test('explains Kabelsalat calls as strudel.cc only and keeps the other lines', () => {
+  const result = evaluate('$: s("saw").K(audioin())\n$: s("hh")');
+  expect(result.warnings?.map(({ kind, functionName }) => [kind, functionName])).toEqual([['external', 'K']]);
+  expect(result.patterns.map(({ sounds }) => sounds)).toEqual([['hh']]);
 });
 
 test('explains omitted MIDI bindings on their dependent lines', () => {
