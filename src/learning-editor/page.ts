@@ -19,8 +19,8 @@ import { drawDrumStrip, drumStripSources, type DrumStripSource } from './drum-st
 import { createCodeEditor, type CodeLocations } from './editor';
 import { codeHelp } from './help-card';
 import { strudelLinkPaste } from './link-paste';
-import { readShareFragment, shareUrl, type SharedCode } from './share-link';
-import { swapVoicesForPiano, usesVoiceName } from '../staff-band/portable-code';
+import { readShareFragment, shareUrl, strudelCcUrl, type SharedCode } from './share-link';
+import { portableStrudelCode, swapVoicesForPiano, usesVoiceName } from '../staff-band/portable-code';
 import { evaluateLearningDraft } from './learning-draft';
 import { liveSliderExtensions, showLiveSliders } from './live-sliders';
 import { createEditorPlayer } from './player';
@@ -53,6 +53,7 @@ export function setupLearningEditor(
   const drums = page.querySelector<HTMLButtonElement>('#learning-editor-drums')!;
   const tuneButton = page.querySelector<HTMLButtonElement>('#learning-editor-tune')!;
   const shareButton = page.querySelector<HTMLButtonElement>('#learning-editor-share')!;
+  const strudelButton = page.querySelector<HTMLButtonElement>('#learning-editor-strudel')!;
   const status = page.querySelector<HTMLElement>('#learning-editor-status')!;
   const returnButton = page.querySelector<HTMLButtonElement>('#learning-editor-back')!;
   const frame = page.querySelector<HTMLElement>('.learning-editor-frame')!;
@@ -118,6 +119,7 @@ export function setupLearningEditor(
   drums.textContent = labels.openAsDrums;
   tuneButton.textContent = labels.openAsTune;
   shareButton.textContent = labels.share.button;
+  strudelButton.textContent = labels.share.openOnStrudel;
   returnButton.textContent = copy.backstage.back;
   symbols.setAttribute('aria-label', labels.symbols);
 
@@ -580,6 +582,15 @@ export function setupLearningEditor(
     } catch {
       window.prompt(labels.share.copyByHand, url);
     }
+  });
+
+  // Opens the same portable code on strudel.cc, where own sounds are not known and play as piano.
+  strudelButton.addEventListener('click', () => {
+    if (!editor) return;
+    flushEvaluation();
+    const source = portableStrudelCode(editor.view.state.doc.toString(), voiceNamesInCode());
+    window.open(strudelCcUrl(source), '_blank', 'noopener,noreferrer');
+    status.textContent = labels.share.strudelNote;
   });
 
   function stop() {

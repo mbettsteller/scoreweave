@@ -117,6 +117,8 @@ export const en = {
       opened: 'Code opened from a shared link.',
       openedVoices: 'Code opened from a shared link. The sender\u2019s own voices play as piano here.',
       replace: 'Replace your current code with the code from this shared link?',
+      openOnStrudel: 'Open on strudel.cc',
+      strudelNote: 'Opened on strudel.cc. Your own sounds do not play on strudel.cc; they play as piano there.',
       unreadable: 'This shared link could not be read. Ask your friend to share it again.',
     },
     heading: 'Code',

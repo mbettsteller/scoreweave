@@ -42,6 +42,7 @@ declare module '@strudel/core' {
   export const strudelScope: Record<string, unknown>;
   export function registerControl(name: string): Record<string, (value: unknown) => Pattern>;
   export function hash2code(hash: string): string;
+  export function code2hash(code: string): string;
   export function setDefaultJoin(alignment: string): void;
   type PatternFunction = (...args: unknown[]) => Pattern;
   export const add: PatternFunction, arp: PatternFunction, beat: PatternFunction, chord: PatternFunction, chunk: PatternFunction,

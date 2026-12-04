@@ -1,3 +1,5 @@
+import { code2hash } from '@strudel/core';
+
 // A share link keeps the code in the URL fragment, which a browser never sends to a server.
 const prefix = '#share=';
 const voicesFlag = '&voices=1';
@@ -32,4 +34,9 @@ export function readShareFragment(hash: string): SharedCode | 'invalid' | undefi
   } catch {
     return 'invalid';
   }
+}
+
+/** The address that opens the code on strudel.cc; the code travels in the fragment, as strudel.cc itself writes it. */
+export function strudelCcUrl(code: string) {
+  return `https://strudel.cc/#${code2hash(code)}`;
 }
