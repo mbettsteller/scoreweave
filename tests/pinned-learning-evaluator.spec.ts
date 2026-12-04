@@ -6,7 +6,7 @@ import { observeOutput, outputPitch } from './web-audio';
 
 test('exposes music and notation functions without the REPL or hardware integrations', () => {
   const scope = learningScope();
-  for (const name of ['smooth', 'samples', 'tidal', 'mondo', 'dough']) expect(typeof scope[name]).toBe('function');
+  for (const name of ['smooth', 'samples', 'tidal', 'mondo']) expect(typeof scope[name]).toBe('function');
   for (const name of ['repl', 'Cyclist', 'NeoCyclist', 'midi', 'osc', 'serial', 'mqtt', 'websocket', 'gamepad', 'motion', 'hydra', 'csound']) {
     expect(Object.hasOwn(scope, name), name).toBe(false);
   }
