@@ -415,6 +415,8 @@ export const de = {
     prompt: 'Zieh eine Note nach oben oder unten.',
   },
   footer: {
+    impressum: 'Impressum',
+    privacy: 'Datenschutz',
     strudel: 'Strudel',
     source: 'Quellcode',
     licenses: 'Licenses and credits',  // the notices page is English only

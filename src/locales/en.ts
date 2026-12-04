@@ -414,6 +414,8 @@ export const en = {
     prompt: 'Drag a note up or down.',
   },
   footer: {
+    impressum: 'Legal notice',
+    privacy: 'Privacy',
     strudel: 'Strudel',
     source: 'Source code',
     licenses: 'Licenses and credits',
