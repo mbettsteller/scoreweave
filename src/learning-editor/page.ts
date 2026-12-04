@@ -32,7 +32,7 @@ import { retryEditorSoundLoads } from './sound-loading';
 import { registeredEditorSoundNames } from './sound-names';
 import { prepareEditorPrebake } from './sound-prebake';
 import { createEditorSampleBindings, soundMapNeedsNetwork, type SoundNotice } from './sound-sources';
-import { hasSavedMyVoice, refreshMyVoice } from './my-voice';
+import { hasSavedMyVoice, keptVoiceNames, refreshMyVoice } from './my-voice';
 import { prepareEditorSounds } from './sounds';
 import type { VisualSource } from './visual-sources';
 import { drawLearningVisual } from './visual-view';
@@ -268,6 +268,8 @@ export function setupLearningEditor(
     }
   }
 
+  const voiceSignature = () => `${hasSavedMyVoice()} ${[...keptVoiceNames()].sort().join()}`;
+
   function showDiagnostics(issues: readonly EditorDiagnostic[] = []) {
     const [issue] = issues;
     const messages = labels.diagnostics;
@@ -324,7 +326,7 @@ export function setupLearningEditor(
     }
     const title = evaluation.metadata?.title;
     document.title = title ? `${title} · ${editorTitle}` : editorTitle;
-    const warnings = explainSoundWarnings(evaluation.patterns, registeredEditorSoundNames(), hasSavedMyVoice());
+    const warnings = explainSoundWarnings(evaluation.patterns, registeredEditorSoundNames(), hasSavedMyVoice(), keptVoiceNames());
     if (!mapsReady) warnings.clear();
     showDiagnostics([...(evaluation.warnings ?? []).map(warning => explainLearningError(warning, source)), ...warnings.values()]);
     const result = warnings.size
@@ -598,11 +600,11 @@ export function setupLearningEditor(
     try {
       // A voice kept in Backstage after the editor opened is picked up here, so the first play is not silent.
       // Only code that names the voice waits for the device read; other code starts without delay.
-      if (editor && /my_voice/i.test(editor.view.state.doc.toString())) {
-        const hadVoice = hasSavedMyVoice();
+      if (editor && /my_voice|voice_/i.test(editor.view.state.doc.toString())) {
+        const hadVoices = voiceSignature();
         await refreshMyVoice();
         if (request !== transportRequest) return;
-        if (hadVoice !== hasSavedMyVoice()) evaluate(editor.view.state.doc.toString());
+        if (hadVoices !== voiceSignature()) evaluate(editor.view.state.doc.toString());
       }
       while (asyncEvaluation) {
         await asyncEvaluation;
