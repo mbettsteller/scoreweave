@@ -6,6 +6,8 @@ services:
     environment:
       # Only set this when the backend port is restricted to the reverse proxy.
       SCOREWEAVE_TRUSTED_PROXY_IP: "${SCOREWEAVE_TRUSTED_PROXY_IP:-}"
+      # Leave empty until the public domain serves HTTPS only (see docs/security-headers.md).
+      SCOREWEAVE_HSTS_MAX_AGE: "${SCOREWEAVE_HSTS_MAX_AGE:-}"
     read_only: true
     cap_drop:
       - ALL

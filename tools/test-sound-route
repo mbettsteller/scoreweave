@@ -70,6 +70,16 @@ start_proxy -v "$name-cache:/var/cache/scoreweave/sounds"
 check untrusted-tls
 podman rm -f --time 2 "$name-proxy" >/dev/null
 
+# HSTS is opt-in. A bad value stops the container, a good one adds the header everywhere.
+if podman run --rm --pull=never --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=8m,mode=1777 \
+    -e SCOREWEAVE_HSTS_MAX_AGE='1; includeSubDomains' "$image" >/dev/null 2>&1; then
+    echo "A malformed SCOREWEAVE_HSTS_MAX_AGE was accepted" >&2
+    exit 1
+fi
+start_proxy -v "$name-cache:/var/cache/scoreweave/sounds" -v "$trust" -e SCOREWEAVE_HSTS_MAX_AGE=300
+check hsts
+podman rm -f --time 2 "$name-proxy" >/dev/null
+
 # Lower each limit independently so the fixture exercises rejection with a few local requests.
 trusted_peer=$(podman inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$name-upstream")
 test -n "$trusted_peer"

@@ -26,4 +26,16 @@ if [ -n "$trusted_proxy_ip" ]; then
         "$trusted_proxy_ip" > /tmp/scoreweave-real-ip.conf
 fi
 
+# HSTS is off. Set SCOREWEAVE_HSTS_MAX_AGE (seconds) only once the public name serves HTTPS only.
+# Start with a short value. A long one locks browsers to HTTPS for that long.
+: > /tmp/scoreweave-hsts.conf
+hsts_max_age=${SCOREWEAVE_HSTS_MAX_AGE:-}
+if [ -n "$hsts_max_age" ]; then
+    if ! printf '%s\n' "$hsts_max_age" | grep -Eq '^[0-9]{1,9}$'; then
+        echo 'SCOREWEAVE_HSTS_MAX_AGE must be a number of seconds' >&2
+        exit 1
+    fi
+    printf 'add_header Strict-Transport-Security "max-age=%s" always;\n' "$hsts_max_age" > /tmp/scoreweave-hsts.conf
+fi
+
 exec nginx "$@"

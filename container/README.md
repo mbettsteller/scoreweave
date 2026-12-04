@@ -11,3 +11,5 @@ nginx uses a **1 GiB eviction target**. Back the production cache with a **1.25 
 The container uses its runtime's DNS resolver and the system CA store. Production needs DNS and outbound HTTPS to the four upstream hosts. Static pages can be served without working upstream access.
 
 Run `tools/test-sound-route <locally-built ScoreWeave image>` with rootless Podman and OpenSSL. The test uses a local Node image and an isolated Podman network with a TLS mock. It lowers each download limit separately to exercise rejection and scales the cache target to 1 MiB on a 2 MiB test filesystem for the eviction check.
+
+Security headers, the Content Security Policy and the optional `SCOREWEAVE_HSTS_MAX_AGE` setting are described in [docs/security-headers.md](../docs/security-headers.md). The same test checks them.

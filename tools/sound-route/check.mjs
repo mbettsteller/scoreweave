@@ -66,6 +66,81 @@ async function checkAppCachePolicy() {
   console.log('Served the offline worker and the page with a revalidating Cache-Control');
 }
 
+const securityHeaders = {
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'x-frame-options': 'DENY',
+};
+
+// Every built response carries these, and none of them is duplicated by a block's own headers.
+function checkSecurityHeaders(response, label) {
+  for (const [header, value] of Object.entries(securityHeaders)) {
+    assert.deepEqual(response.headersDistinct[header], [value], `${label}: ${header}`);
+  }
+  const permissions = response.headersDistinct['permissions-policy'];
+  assert.equal(permissions?.length, 1, `${label}: one Permissions-Policy`);
+  assert.match(permissions[0], /(?:^|, )microphone=\(self\)(?:,|$)/, `${label}: microphone allowed for the app only`);
+  assert.match(permissions[0], /(?:^|, )camera=\(\)(?:,|$)/, `${label}: camera denied`);
+  assert.equal(response.headers['strict-transport-security'], undefined, `${label}: HSTS stays off by default`);
+}
+
+async function checkAppSecurityHeaders() {
+  const page = await send('/');
+  assert.equal(page.status, 200);
+  const robots = page.body.match(/<meta[^>]+name="robots"[^>]*>/i)?.[0] ?? '';
+  assert.match(robots, /noindex/);
+  assert.match(robots, /nofollow/);
+  assert.equal(page.headers['x-robots-tag'], undefined, 'noindex stays in the page, not in a header');
+  const assetPath = page.body.match(/(?:src|href)="(?:\.?\/)?(assets\/[^"]+)"/)?.[1];
+  assert.ok(assetPath, 'the built page links a hashed asset');
+  const responses = {
+    page,
+    worker: await send('/service-worker.js'),
+    asset: await send(`/${assetPath}`),
+    missing: await send('/missing-page'),
+    soundsRoot: await send('/sounds'),
+    rejectedSound: await send('/sounds/outside.invalid/kick.wav'),
+    preflight: await send(`${cdn}/range.wav`, { method: 'OPTIONS', headers: {
+      Origin: 'https://outside.invalid',
+      'Access-Control-Request-Method': 'GET',
+    } }),
+    redirect: await send(`${cdn}/redirect`),
+  };
+  for (const [label, response] of Object.entries(responses)) checkSecurityHeaders(response, label);
+
+  for (const label of ['page', 'worker', 'asset', 'missing', 'soundsRoot', 'rejectedSound']) {
+    const { headersDistinct } = responses[label];
+    assert.deepEqual(headersDistinct['content-security-policy'],
+      ["frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"], `${label}: enforced policy`);
+    const [full] = headersDistinct['content-security-policy-report-only'] ?? [];
+    assert.ok(full, `${label}: report-only policy`);
+    for (const directive of ["default-src 'self'", "worker-src 'self' data: blob:", "frame-ancestors 'none'",
+      "'wasm-unsafe-eval'", "connect-src 'self'"]) {
+      assert.ok(full.includes(directive), `${label}: ${directive}`);
+    }
+  }
+  // The sound route keeps its own sandbox policy and does not pick up the app policy.
+  for (const label of ['preflight', 'redirect']) {
+    assert.equal(responses[label].headers['content-security-policy-report-only'], undefined, label);
+  }
+  const sound = await send(`${cdn}/headers.wav`);
+  assert.equal(sound.status, 200);
+  checkSecurityHeaders(sound, 'sound');
+  assert.deepEqual(sound.headersDistinct['content-security-policy'], ["sandbox; default-src 'none'"]);
+  assert.equal(sound.headers['content-security-policy-report-only'], undefined);
+  console.log('Sent security headers on the page, assets, errors and the sound route, with HSTS off and noindex in place');
+}
+
+async function checkHsts() {
+  const page = await send('/');
+  assert.deepEqual(page.headersDistinct['strict-transport-security'], ['max-age=300']);
+  const missing = await send('/missing-page');
+  assert.deepEqual(missing.headersDistinct['strict-transport-security'], ['max-age=300']);
+  const sound = await send(`${cdn}/headers.wav`);
+  assert.deepEqual(sound.headersDistinct['strict-transport-security'], ['max-age=300']);
+  console.log('Sent HSTS only after SCOREWEAVE_HSTS_MAX_AGE was set');
+}
+
 async function checkRoute() {
   await checkAppCachePolicy();
   assert.deepEqual(await upstreamRequests(), [], 'loading the app does not fetch sound data');
@@ -182,6 +257,8 @@ async function checkRoute() {
     assert.equal(response.headers['x-sound-cache'], 'MISS');
   }
   console.log('Rejected other authorities, ambiguous paths, unsupported methods and redirects');
+  // Last, because it fetches a sound and a redirect from the upstream.
+  await checkAppSecurityHeaders();
 }
 
 async function fillCache() {
@@ -207,6 +284,9 @@ switch (process.argv[3]) {
     break;
   case 'eviction':
     await checkEviction();
+    break;
+  case 'hsts':
+    await checkHsts();
     break;
   case 'untrusted-tls':
     assert.equal((await send(`${cdn}/untrusted.wav`)).status, 502);
