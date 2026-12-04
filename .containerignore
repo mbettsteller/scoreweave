@@ -18,3 +18,5 @@
 !vendor/
 !vendor/strudel/
 !vendor/strudel/**
+!source/
+!.source-archive.tar.gz

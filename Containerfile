@@ -16,6 +16,8 @@ LABEL org.opencontainers.image.title="Scoreloom" \
       org.opencontainers.image.revision="${REVISION}"
 COPY container/nginx.conf /etc/nginx/nginx.conf
 COPY container/sound-route.conf /etc/nginx/sound-route.conf
+COPY container/security-headers.conf /etc/nginx/security-headers.conf
+COPY container/app-policy.conf /etc/nginx/app-policy.conf
 COPY container/start-nginx /usr/local/bin/start-nginx
 COPY --from=build /app/dist/ /srv/scoreweave/
 USER 0
