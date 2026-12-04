@@ -176,3 +176,62 @@
     animation: none !important;
   }
 }
+
+.learning-pieces {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.learning-pieces h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.learning-pieces-keep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.learning-pieces-name {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: 44px;
+}
+
+.learning-pieces-keep button,
+.learning-pieces-row button {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.learning-pieces-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.learning-pieces-list[hidden] {
+  display: none;
+}
+
+.learning-pieces-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.learning-pieces-open {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.learning-pieces-status {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.learning-pieces-status:empty {
+  display: none;
+}
