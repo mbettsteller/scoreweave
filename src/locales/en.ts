@@ -413,5 +413,22 @@ export const en = {
   introJoinIn: {
     prompt: 'Drag a note up or down.',
   },
-  legal: { impressum: 'Legal notice', privacy: 'Privacy' },
+  footer: {
+    impressum: 'Legal notice',
+    privacy: 'Privacy',
+    strudel: 'Strudel',
+    source: 'Source code',
+    licenses: 'Licenses and credits',
+  },
+  source: {
+    heading: (name: string) => `${name} source code`,
+    intro: (name: string) => `${name} is free software under the GNU Affero General Public License. This page names the exact version of the source code that is running here.`,
+    commit: 'Running commit:',
+    download: 'Download the source archive',
+    browse: 'Browse this commit',
+    dirty: 'This build was made from a working tree with changes that are not in this commit.',
+    unknown: 'This build does not record its commit, so no matching source is offered.',
+    back: (name: string) => `Back to ${name}`,
+    licenses: 'Licenses and credits',
+  },
 };

@@ -11,7 +11,7 @@ for (const [locale, impressum, privacy] of [['en-US', 'Legal notice', 'Privacy']
 
     test('links both legal pages by name', async ({ page }) => {
       await page.goto('/');
-      const footer = page.locator('footer').last();
+      const footer = page.locator('footer');
       await expect(footer.getByRole('link', { name: impressum, exact: true })).toHaveAttribute('href', './legal/impressum.html');
       await expect(footer.getByRole('link', { name: privacy, exact: true })).toHaveAttribute('href', './legal/datenschutz.html');
     });

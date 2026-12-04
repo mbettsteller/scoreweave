@@ -25,7 +25,7 @@ test('the first screen and tab title say Scoreloom, never ScoreWeave', async ({ 
   await page.goto('/');
   await expect(page).toHaveTitle(/Scoreloom/);
   await expect(page.locator('.brand')).toHaveText('Scoreloom');
-  await expect(page.locator('footer')).toContainText('Scoreloom source code');
+  await expect(page.locator('footer')).toContainText('Source code');
   expect(await page.locator('body').innerText()).not.toMatch(oldName);
   expect(await page.title()).not.toMatch(oldName);
 });
