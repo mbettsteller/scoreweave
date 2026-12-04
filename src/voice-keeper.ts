@@ -1,6 +1,7 @@
 import type { en } from './locales/en';
 import { downloadVoiceSound } from './voice-export';
-import { voicePictures, type VoicePicture } from './voice-pictures';
+import { rememberSelectedVoice } from './selected-voice';
+import { voiceCodeName, voicePictures, type VoicePicture } from './voice-pictures';
 import type { VoiceSound, VoiceSoundEdit } from './voice-sound';
 import { deleteKeptVoice, keepVoice, listKeptVoices, updateKeptVoice, type KeptVoiceSound } from './voice-storage';
 
@@ -22,6 +23,7 @@ export function setupVoiceKeeper(
   const confirm = root.querySelector<HTMLElement>('#demo-voice-delete-confirm')!;
   const yes = confirm.querySelector<HTMLButtonElement>('#demo-voice-delete-yes')!;
   const no = confirm.querySelector<HTMLButtonElement>('#demo-voice-delete-no')!;
+  const codeName = root.querySelector<HTMLElement>('#demo-voice-code-name')!;
   const status = root.querySelector<HTMLElement>('#demo-voice-keep-status')!;
 
   keep.textContent = copy.keep;
@@ -67,6 +69,9 @@ export function setupVoiceKeeper(
   function refresh() {
     row.hidden = entries.length === 0;
     keep.hidden = current === undefined || keptId !== undefined;
+    const keptEntry = entries.find(kept => kept.id === keptId);
+    codeName.hidden = !keptEntry;
+    if (keptEntry) codeName.textContent = copy.inCode(voiceCodeName(keptEntry.picture));
     const hideKeptActions = keptId === undefined || !confirm.hidden;
     edit.hidden = hideKeptActions;
     exportVoice.hidden = hideKeptActions;
@@ -91,6 +96,7 @@ export function setupVoiceKeeper(
   function setCurrent(sound?: VoiceSound, id?: number) {
     current = sound;
     keptId = id;
+    if (id !== undefined) rememberSelectedVoice(id);
     showPicker(false);
     confirm.hidden = true;
     status.textContent = '';

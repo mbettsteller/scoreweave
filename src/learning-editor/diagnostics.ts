@@ -1,6 +1,7 @@
 import { tokenizer, type Token } from 'acorn';
 import { learningFunctionNames } from '../staff-band/learning-expressions';
 import type { LearningError, LearningLine } from '../staff-band/strudel';
+import { voiceCodeNames } from '../voice-pictures';
 import { soundMapNeedsNetwork } from './sound-sources';
 
 export type EditorDiagnostic = {
@@ -9,7 +10,7 @@ export type EditorDiagnostic = {
   end?: number;
   severity: 'error' | 'warning';
   key: 'missingQuote' | 'missingBracket' | 'extraBracket' | 'missingDot' | 'miniCharacter'
-    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'noSavedVoice' | 'soundMapOffline'
+    | 'unknownFunction' | 'externalFunction' | 'invalidNote' | 'germanNote' | 'unknownSound' | 'noSavedVoice' | 'voiceNotKept' | 'soundMapOffline'
     | 'shortLink' | 'invalidLink' | 'interruptedCode' | 'heavyPattern' | 'generic';
   detail?: string;
   suggestion?: string;
@@ -140,13 +141,19 @@ export function explainLearningError(error: LearningError, source: string): Edit
   return { ...diagnosis, key: 'generic', raw: error.raw };
 }
 
-export function explainSoundWarnings(patterns: readonly LearningLine[], names: readonly string[], voiceSaved = true) {
+export function explainSoundWarnings(patterns: readonly LearningLine[], names: readonly string[], voiceSaved = true,
+  keptVoices?: ReadonlySet<string>) {
   const warnings = new Map<number, EditorDiagnostic>();
   const known = new Set(names);
   for (const { line, sounds } of patterns) {
     if (warnings.has(line)) continue;
     if (!voiceSaved && sounds.some(name => name.toLowerCase() === 'my_voice')) {
       warnings.set(line, { line, severity: 'warning', key: 'noSavedVoice' });
+      continue;
+    }
+    const unkept = keptVoices && sounds.find(name => voiceCodeNames.includes(name.toLowerCase()) && !keptVoices.has(name.toLowerCase()));
+    if (unkept !== undefined) {
+      warnings.set(line, { line, severity: 'warning', key: 'voiceNotKept', detail: unkept.toLowerCase() });
       continue;
     }
     const lineSounds = sounds.map(name => name.toLowerCase());
