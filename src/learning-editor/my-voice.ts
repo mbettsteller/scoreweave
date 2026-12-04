@@ -11,6 +11,9 @@ const c4Frequency = 261.6256;
 let saved: VoiceSound | undefined;
 let rendered: { sampleRate: number; buffer: AudioBuffer } | undefined;
 
+/** Every voice name that plays in code; a share link swaps all of them for piano. */
+export const voiceNamesInCode = (): string[] => [myVoiceName];
+
 export const hasSavedMyVoice = () => saved !== undefined;
 
 /** Reads the newest kept Voice Sound from the device. Without one, `my_voice` stays silent. */
